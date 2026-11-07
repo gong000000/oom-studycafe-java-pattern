@@ -1,0 +1,25 @@
+/target/
+AGENTS.md
+
+# macOS
+.DS_Store
+._*
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+Desktop.ini
+
+# Linux
+.directory
+.nfs*
+
+# NetBeans local settings
+nbproject/private/
+
+# Local AI reference documents
+/.ai-context/
+
+# Runtime data (직렬화 파일은 커밋하지 않는다)
+/data/*.dat

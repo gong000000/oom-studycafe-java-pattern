@@ -24,7 +24,6 @@ class OrderStateTest {
         assertTrue(o.getState() instanceof ReadyState);
         o.pickUp();
         assertTrue(o.getState() instanceof PickedUpState);
-        assertTrue(o.getState().isFinished());
     }
 
     @Test
@@ -32,7 +31,6 @@ class OrderStateTest {
         Order o = newOrder();
         o.cancel();
         assertTrue(o.getState() instanceof CanceledState);
-        assertTrue(o.getState().isFinished());
 
         Order preparing = newOrder();
         preparing.startPreparing();

@@ -8,7 +8,7 @@ import cse.oom.team14.order.state.PickedUpState;
 import cse.oom.team14.order.state.PreparingState;
 import cse.oom.team14.order.state.ReadyState;
 import cse.oom.team14.order.state.ReceivedState;
-import cse.oom.team14.seat.model.Member;
+import cse.oom.team14.member.model.Member;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 

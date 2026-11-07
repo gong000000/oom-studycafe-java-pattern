@@ -6,12 +6,10 @@ import java.awt.Color;
 public class EmptyState implements SeatState {
     private static final long serialVersionUID = 1L;
 
-    
     public static final EmptyState INSTANCE = new EmptyState();
 
     private EmptyState() { }
 
-    
     private Object readResolve() { return INSTANCE; }
 
     @Override public String getName() { return "빈좌석"; }

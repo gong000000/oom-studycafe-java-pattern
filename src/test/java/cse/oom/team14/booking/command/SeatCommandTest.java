@@ -71,7 +71,6 @@ class SeatCommandTest {
         assertRoundTrip(new CleanCommand(s), s, CleaningState.class, EmptyState.class);
     }
 
-    
     @Test
     void undoMustNotOverwriteStateChangedAfterwards() {
         Seat seat = new Seat(1, 1, 1);

@@ -1,0 +1,45 @@
+package cse.oom.team14.seat.model;
+
+import cse.oom.team14.seat.state.OccupiedState;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class SeatTest {
+    @Test
+    void displayName() {
+        assertEquals("1F A-3", new Seat(3, 1, 1).getDisplayName());
+        assertEquals("2F B-9", new Seat(9, 2, 2).getDisplayName());
+    }
+
+    
+    @Test
+    void seatStateSurvivesSerialization() throws Exception {
+        Seat seat = new Seat(5, 1, 2);
+        seat.reserve();
+        seat.checkIn();
+        List<Seat> list = new ArrayList<>(List.of(seat));
+
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
+            oos.writeObject(list);
+        }
+        @SuppressWarnings("unchecked")
+        List<Seat> restored;
+        try (ObjectInputStream ois = new ObjectInputStream(new ByteArrayInputStream(baos.toByteArray()))) {
+            restored = (List<Seat>) ois.readObject();
+        }
+
+        Seat r = restored.get(0);
+        assertEquals(5, r.getSeatNumber());
+        assertEquals(2, r.getZone());
+        assertTrue(r.getState() instanceof OccupiedState);
+        r.checkOut();
+        assertEquals("퇴실정리중", r.getStateName());
+    }
+}

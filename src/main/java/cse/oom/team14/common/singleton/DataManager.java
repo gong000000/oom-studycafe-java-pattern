@@ -1,5 +1,6 @@
 package cse.oom.team14.common.singleton;
 
+import cse.oom.team14.seat.model.Member;
 import cse.oom.team14.seat.model.Seat;
 import java.io.File;
 import java.io.FileInputStream;
@@ -42,20 +43,25 @@ public final class DataManager implements Serializable {
         return obj == null ? new ArrayList<>() : (List<Seat>) obj;
     }
 
-    public synchronized void saveMembers(Object members) throws IOException {
-        writeObject(MEMBERS_FILE, members);
+    public synchronized void saveMembers(List<Member> members) throws IOException {
+        writeObject(MEMBERS_FILE, new ArrayList<>(members));
     }
 
-    public synchronized Object loadMembers() throws IOException, ClassNotFoundException {
-        return readObject(MEMBERS_FILE);
+    @SuppressWarnings("unchecked")
+    public synchronized List<Member> loadMembers() throws IOException, ClassNotFoundException {
+        Object obj = readObject(MEMBERS_FILE);
+        return obj == null ? new ArrayList<>() : (List<Member>) obj;
     }
 
-    public synchronized void saveOrders(Object orders) throws IOException {
-        writeObject(ORDERS_FILE, orders);
+    
+    public synchronized void saveOrders(List<? extends Serializable> orders) throws IOException {
+        writeObject(ORDERS_FILE, new ArrayList<>(orders));
     }
 
-    public synchronized Object loadOrders() throws IOException, ClassNotFoundException {
-        return readObject(ORDERS_FILE);
+    @SuppressWarnings("unchecked")
+    public synchronized List<? extends Serializable> loadOrders() throws IOException, ClassNotFoundException {
+        Object obj = readObject(ORDERS_FILE);
+        return obj == null ? new ArrayList<Serializable>() : (List<? extends Serializable>) obj;
     }
 
     private void writeObject(String path, Object data) throws IOException {

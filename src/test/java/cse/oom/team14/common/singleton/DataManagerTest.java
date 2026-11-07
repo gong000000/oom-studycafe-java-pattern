@@ -23,6 +23,26 @@ class DataManagerTest {
         assertSame(before, after);
     }
 
+    @Test
+    void testGetInstanceSameAcrossThreads() throws Exception {
+        int n = 32;
+        DataManager[] results = new DataManager[n];
+        Thread[] threads = new Thread[n];
+        for (int i = 0; i < n; i++) {
+            final int idx = i;
+            threads[i] = new Thread(() -> results[idx] = DataManager.getInstance());
+        }
+        for (Thread t : threads) t.start();
+        for (Thread t : threads) t.join();
+        for (DataManager r : results) assertSame(results[0], r);
+    }
+
+    @Test
+    void testConstructorIsPrivate() throws Exception {
+        var ctor = DataManager.class.getDeclaredConstructors()[0];
+        assertTrue(java.lang.reflect.Modifier.isPrivate(ctor.getModifiers()));
+    }
+
     private byte[] serialize(Object o) throws Exception {
         try (var baos = new ByteArrayOutputStream();
              var oos = new ObjectOutputStream(baos)) {

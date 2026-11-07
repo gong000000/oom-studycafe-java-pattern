@@ -37,4 +37,82 @@ class SeatStateTest {
     void testConstructorRejectsBadValues() {
         assertThrows(IllegalArgumentException.class, () -> new Seat(0, 1, 1));
     }
+
+    @Test
+    void awayAndBackTransition() {
+        Seat seat = new Seat(4, 1, 1);
+        seat.reserve();
+        seat.checkIn();
+        seat.goOut();
+        assertTrue(seat.getState() instanceof AwayState);
+        seat.back();
+        assertTrue(seat.getState() instanceof OccupiedState);
+    }
+
+    @Test
+    void cancelledReservationCanBeReserved() {
+        Seat seat = new Seat(5, 1, 1);
+        seat.reserve();
+        seat.cancel();
+        seat.reserve();
+        assertTrue(seat.getState() instanceof ReservedState);
+    }
+
+    @Test
+    void awayStateRejectsEverythingExceptBack() {
+        Seat seat = new Seat(6, 1, 1);
+        seat.reserve(); seat.checkIn(); seat.goOut();
+        assertThrows(IllegalStateException.class, seat::reserve);
+        assertThrows(IllegalStateException.class, seat::cancel);
+        assertThrows(IllegalStateException.class, seat::checkIn);
+        assertThrows(IllegalStateException.class, seat::checkOut);
+        assertThrows(IllegalStateException.class, seat::goOut);
+        assertThrows(IllegalStateException.class, seat::clean);
+        assertTrue(seat.getState() instanceof AwayState);
+    }
+
+    @Test
+    void cleaningStateOnlyAllowsClean() {
+        Seat seat = new Seat(7, 1, 1);
+        seat.reserve(); seat.checkIn(); seat.checkOut();
+        assertThrows(IllegalStateException.class, seat::reserve);
+        assertThrows(IllegalStateException.class, seat::checkIn);
+        assertThrows(IllegalStateException.class, seat::goOut);
+        assertThrows(IllegalStateException.class, seat::back);
+        assertThrows(IllegalStateException.class, seat::checkOut);
+        seat.clean();
+        assertTrue(seat.isVacant());
+    }
+
+    @Test
+    void occupiedAndReservedRejectInvalidActions() {
+        Seat seat = new Seat(8, 1, 1);
+        seat.reserve();
+        assertThrows(IllegalStateException.class, seat::reserve);
+        assertThrows(IllegalStateException.class, seat::checkOut);
+        assertThrows(IllegalStateException.class, seat::goOut);
+        seat.checkIn();
+        assertThrows(IllegalStateException.class, seat::reserve);
+        assertThrows(IllegalStateException.class, seat::cancel);
+        assertThrows(IllegalStateException.class, seat::checkIn);
+        assertThrows(IllegalStateException.class, seat::back);
+        assertThrows(IllegalStateException.class, seat::clean);
+    }
+
+    @Test
+    void onlyEmptyStateIsVacant() {
+        Seat seat = new Seat(9, 1, 1);
+        assertTrue(seat.isVacant());
+        seat.reserve();   assertFalse(seat.isVacant());
+        seat.checkIn();   assertFalse(seat.isVacant());
+        seat.goOut();     assertFalse(seat.isVacant());
+        seat.back();
+        seat.checkOut();  assertFalse(seat.isVacant());
+        seat.clean();     assertTrue(seat.isVacant());
+    }
+
+    @Test
+    void changeStateRejectsNull() {
+        assertThrows(IllegalArgumentException.class, () -> new Seat(1, 1, 1).changeState(null));
+    }
 }

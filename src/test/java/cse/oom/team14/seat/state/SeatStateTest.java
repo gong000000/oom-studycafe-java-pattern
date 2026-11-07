@@ -115,4 +115,25 @@ class SeatStateTest {
     void changeStateRejectsNull() {
         assertThrows(IllegalArgumentException.class, () -> new Seat(1, 1, 1).changeState(null));
     }
+
+    @Test
+    void seatStatesAreSharedFlyweights() {
+        Seat a = new Seat(1, 1, 1);
+        Seat b = new Seat(2, 1, 1);
+        assertSame(EmptyState.INSTANCE, a.getState());
+        assertSame(a.getState(), b.getState());
+        a.reserve();
+        b.reserve();
+        assertSame(ReservedState.INSTANCE, a.getState());
+        assertSame(a.getState(), b.getState());
+        a.checkIn();
+        assertSame(OccupiedState.INSTANCE, a.getState());
+        a.goOut();
+        assertSame(AwayState.INSTANCE, a.getState());
+        a.back();
+        a.checkOut();
+        assertSame(CleaningState.INSTANCE, a.getState());
+        a.clean();
+        assertSame(EmptyState.INSTANCE, a.getState());
+    }
 }

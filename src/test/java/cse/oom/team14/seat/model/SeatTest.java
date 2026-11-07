@@ -39,6 +39,7 @@ class SeatTest {
         assertEquals(5, r.getSeatNumber());
         assertEquals(2, r.getZone());
         assertTrue(r.getState() instanceof OccupiedState);
+        assertSame(OccupiedState.INSTANCE, r.getState());
         r.checkOut();
         assertEquals("퇴실정리중", r.getStateName());
     }

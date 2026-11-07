@@ -4,6 +4,8 @@ import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.state.EmptyState;
 import cse.oom.team14.seat.state.OccupiedState;
 import cse.oom.team14.seat.state.ReservedState;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -91,5 +93,134 @@ class CommandManagerTest {
     @Test
     void nullCommandRejected() {
         assertThrows(IllegalArgumentException.class, () -> new CommandManager().execute(null));
+    }
+
+    @Test
+    void redoReappliesUndoneCommand() {
+        Seat seat = new Seat(1, 1, 1);
+        CommandManager m = new CommandManager();
+        m.execute(new ReserveCommand(seat));
+        m.execute(new CheckInCommand(seat));
+
+        m.undo();
+        assertTrue(seat.getState() instanceof ReservedState);
+        assertTrue(m.canRedo());
+
+        Command redone = m.redo();
+        assertTrue(seat.getState() instanceof OccupiedState);
+        assertEquals("1F A-1 — 입실", redone.getDescription());
+        assertFalse(m.canRedo());
+        assertEquals(2, m.size());
+        m.undo();
+        assertTrue(seat.getState() instanceof ReservedState);
+    }
+
+    @Test
+    void redoWalksForwardInReverseOfUndoOrder() {
+        Seat seat = new Seat(1, 1, 1);
+        CommandManager m = new CommandManager();
+        m.execute(new ReserveCommand(seat));
+        m.execute(new CheckInCommand(seat));
+        m.execute(new GoOutCommand(seat));
+        m.undo();
+        m.undo();
+        m.undo();
+        assertTrue(seat.getState() instanceof EmptyState);
+        m.redo();
+        assertTrue(seat.getState() instanceof ReservedState);
+        m.redo();
+        assertTrue(seat.getState() instanceof OccupiedState);
+        m.redo();
+        assertEquals("외출", seat.getStateName());
+    }
+
+    @Test
+    void newCommandClearsRedoHistory() {
+        Seat seat = new Seat(1, 1, 1);
+        CommandManager m = new CommandManager();
+        m.execute(new ReserveCommand(seat));
+        m.undo();
+        assertTrue(m.canRedo());
+        m.execute(new ReserveCommand(seat));
+        assertFalse(m.canRedo());
+        assertThrows(IllegalStateException.class, m::redo);
+    }
+
+    @Test
+    void redoOnEmptyHistoryThrows() {
+        assertThrows(IllegalStateException.class, () -> new CommandManager().redo());
+    }
+
+    @Test
+    void failedRedoIsDropped() {
+        Seat seat = new Seat(1, 1, 1);
+        CommandManager m = new CommandManager();
+        m.execute(new ReserveCommand(seat));
+        m.undo();
+        seat.reserve();
+        assertThrows(IllegalStateException.class, m::redo);
+        assertFalse(m.canRedo());
+        assertEquals(0, m.size());
+    }
+
+    @Test
+    void clearEmptiesBothStacks() {
+        Seat seat = new Seat(1, 1, 1);
+        CommandManager m = new CommandManager();
+        m.execute(new ReserveCommand(seat));
+        m.execute(new CheckInCommand(seat));
+        m.undo();
+        m.clear();
+        assertFalse(m.canUndo());
+        assertFalse(m.canRedo());
+    }
+
+    @Test
+    void logSinkReceivesExecuteUndoRedoAndFailures() {
+        List<String> log = new ArrayList<>();
+        Seat seat = new Seat(1, 1, 1);
+        CommandManager m = new CommandManager(log::add);
+
+        m.execute(new ReserveCommand(seat));
+        m.undo();
+        m.redo();
+        assertThrows(IllegalStateException.class, () -> m.execute(new ReserveCommand(seat)));
+
+        assertEquals(4, log.size());
+        assertEquals("EXECUTE | 1F A-1 — 예약", log.get(0));
+        assertEquals("UNDO | 1F A-1 — 예약", log.get(1));
+        assertEquals("REDO | 1F A-1 — 예약", log.get(2));
+        assertTrue(log.get(3).startsWith("EXECUTE FAILED | 1F A-1 — 예약 | "));
+    }
+
+    @Test
+    void failingLogSinkDoesNotBreakCommands() {
+        Seat seat = new Seat(1, 1, 1);
+        CommandManager m = new CommandManager(line -> { throw new IllegalArgumentException("disk full"); });
+        m.execute(new ReserveCommand(seat));
+        assertTrue(seat.getState() instanceof ReservedState);
+        m.undo();
+        assertTrue(seat.getState() instanceof EmptyState);
+    }
+
+    @Test
+    void seatAndOrderCommandsShareOneHistory() {
+        Seat seat = new Seat(1, 1, 1);
+        cse.oom.team14.order.model.OrderBook book = new cse.oom.team14.order.model.OrderBook();
+        cse.oom.team14.order.model.Order order = book.createOrder(
+                new cse.oom.team14.seat.model.Member("m1", "홍길동", "010"),
+                cse.oom.team14.order.model.Drink.LATTE);
+        CommandManager m = new CommandManager();
+
+        m.execute(new ReserveCommand(seat));
+        m.execute(new PlaceOrderCommand(book, order));
+        m.execute(new StartPreparingCommand(order));
+        assertEquals("제조중", order.getStateName());
+
+        m.undo();
+        m.undo();
+        assertEquals(0, book.size());
+        m.undo();
+        assertTrue(seat.getState() instanceof EmptyState);
     }
 }

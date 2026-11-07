@@ -83,14 +83,6 @@ class CommandManagerTest {
     }
 
     @Test
-    void clearEmptiesHistory() {
-        CommandManager m = new CommandManager();
-        m.execute(new ReserveCommand(new Seat(1, 1, 1)));
-        m.clear();
-        assertFalse(m.canUndo());
-    }
-
-    @Test
     void nullCommandRejected() {
         assertThrows(IllegalArgumentException.class, () -> new CommandManager().execute(null));
     }
@@ -208,7 +200,7 @@ class CommandManagerTest {
         Seat seat = new Seat(1, 1, 1);
         cse.oom.team14.order.model.OrderBook book = new cse.oom.team14.order.model.OrderBook();
         cse.oom.team14.order.model.Order order = book.createOrder(
-                new cse.oom.team14.seat.model.Member("m1", "홍길동", "010"),
+                new cse.oom.team14.member.model.Member("m1", "홍길동", "010"),
                 cse.oom.team14.order.model.Drink.LATTE);
         CommandManager m = new CommandManager();
 

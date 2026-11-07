@@ -3,7 +3,7 @@ package cse.oom.team14.common.singleton;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
 import cse.oom.team14.order.state.PreparingState;
-import cse.oom.team14.seat.model.Member;
+import cse.oom.team14.member.model.Member;
 import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.state.ReservedState;
 import java.io.ByteArrayInputStream;
@@ -70,7 +70,6 @@ class DataManagerTest {
 
     private interface DirTest { void run(DataManager dm) throws Exception; }
 
-    
     private void withTempDataDir(DirTest test) throws Exception {
         Path dir = Files.createTempDirectory("studycafe-test");
         String old = System.getProperty(DataManager.DATA_DIR_PROPERTY);

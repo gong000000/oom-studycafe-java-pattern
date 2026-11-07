@@ -1,5 +1,6 @@
 package cse.oom.team14.seat.model;
 
+import cse.oom.team14.seat.state.EmptyState;
 import cse.oom.team14.seat.state.OccupiedState;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -17,8 +18,8 @@ class SeatTest {
         assertEquals("2F B-9", new Seat(9, 2, 2).getDisplayName());
     }
 
-    
     @Test
+    @SuppressWarnings("unchecked")
     void seatStateSurvivesSerialization() throws Exception {
         Seat seat = new Seat(5, 1, 2);
         seat.reserve();
@@ -29,7 +30,6 @@ class SeatTest {
         try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
             oos.writeObject(list);
         }
-        @SuppressWarnings("unchecked")
         List<Seat> restored;
         try (ObjectInputStream ois = new ObjectInputStream(new ByteArrayInputStream(baos.toByteArray()))) {
             restored = (List<Seat>) ois.readObject();
@@ -42,5 +42,20 @@ class SeatTest {
         assertSame(OccupiedState.INSTANCE, r.getState());
         r.checkOut();
         assertEquals("퇴실정리중", r.getStateName());
+    }
+
+    @Test
+    void displayNameSupportsMoreThanTwoZones() {
+        assertEquals("1F C-4", new Seat(4, 1, 3).getDisplayName());
+    }
+
+    @Test
+    void resetReturnsAnyStateToEmpty() {
+        Seat seat = new Seat(1, 1, 1);
+        seat.reserve();
+        seat.checkIn();
+        seat.reset();
+        assertSame(EmptyState.INSTANCE, seat.getState());
+        seat.reserve();
     }
 }

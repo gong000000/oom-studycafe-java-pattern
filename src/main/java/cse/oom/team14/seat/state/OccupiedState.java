@@ -6,12 +6,10 @@ import java.awt.Color;
 public class OccupiedState implements SeatState {
     private static final long serialVersionUID = 1L;
 
-    
     public static final OccupiedState INSTANCE = new OccupiedState();
 
     private OccupiedState() { }
 
-    
     private Object readResolve() { return INSTANCE; }
 
     @Override public String getName() { return "사용중"; }

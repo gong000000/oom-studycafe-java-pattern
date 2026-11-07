@@ -1,6 +1,6 @@
 package cse.oom.team14.order.model;
 
-import cse.oom.team14.seat.model.Member;
+import cse.oom.team14.member.model.Member;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -11,7 +11,6 @@ public class OrderBook {
 
     public OrderBook() { }
 
-    
     public OrderBook(List<Order> loaded) {
         for (Order order : loaded) {
             orders.add(order);
@@ -19,7 +18,6 @@ public class OrderBook {
         }
     }
 
-    
     public Order createOrder(Member member, Drink drink) {
         if (member == null) throw new IllegalArgumentException("member must not be null");
         return new Order(nextId++, member.getMemberId(), member.getName(), drink);

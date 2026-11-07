@@ -1,4 +1,4 @@
-package cse.oom.team14.seat.model;
+package cse.oom.team14.member.model;
 
 import java.io.Serializable;
 

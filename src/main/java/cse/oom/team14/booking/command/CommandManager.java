@@ -17,7 +17,6 @@ public class CommandManager {
         this.logSink = (logSink != null) ? logSink : line -> { };
     }
 
-    
     public void execute(Command command) {
         if (command == null) throw new IllegalArgumentException("command must not be null");
         try {
@@ -31,7 +30,6 @@ public class CommandManager {
         log("EXECUTE", command);
     }
 
-    
     public Command undo() {
         if (undoStack.isEmpty()) {
             throw new IllegalStateException("되돌릴 내역이 없습니다.");
@@ -48,7 +46,6 @@ public class CommandManager {
         return command;
     }
 
-    
     public Command redo() {
         if (redoStack.isEmpty()) {
             throw new IllegalStateException("다시 실행할 내역이 없습니다.");
@@ -68,7 +65,6 @@ public class CommandManager {
     public boolean canUndo() { return !undoStack.isEmpty(); }
     public boolean canRedo() { return !redoStack.isEmpty(); }
     public int size() { return undoStack.size(); }
-    public int redoSize() { return redoStack.size(); }
 
     public void clear() {
         undoStack.clear();
@@ -83,12 +79,9 @@ public class CommandManager {
         emit(action + " FAILED | " + command.getDescription() + " | " + e.getMessage());
     }
 
-    
     private void emit(String line) {
         try {
             logSink.accept(line);
-        } catch (RuntimeException ignored) {
-
-        }
+        } catch (RuntimeException ignored) { }
     }
 }

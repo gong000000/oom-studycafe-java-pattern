@@ -6,12 +6,10 @@ import java.awt.Color;
 public class ReservedState implements SeatState {
     private static final long serialVersionUID = 1L;
 
-    
     public static final ReservedState INSTANCE = new ReservedState();
 
     private ReservedState() { }
 
-    
     private Object readResolve() { return INSTANCE; }
 
     @Override public String getName() { return "예약"; }

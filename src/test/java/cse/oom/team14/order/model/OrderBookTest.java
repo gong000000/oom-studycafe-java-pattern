@@ -1,6 +1,6 @@
 package cse.oom.team14.order.model;
 
-import cse.oom.team14.seat.model.Member;
+import cse.oom.team14.member.model.Member;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;

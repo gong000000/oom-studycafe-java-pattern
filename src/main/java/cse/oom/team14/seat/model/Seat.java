@@ -30,6 +30,7 @@ public class Seat implements Serializable {
     public void back()     { state.back(this); }
     public void clean()    { state.clean(this); }
 
+    
     public void changeState(SeatState next) {
         if (next == null) throw new IllegalArgumentException("next state must not be null");
         this.state = next;
@@ -42,6 +43,12 @@ public class Seat implements Serializable {
     public int getSeatNumber() { return seatNumber; }
     public int getFloor() { return floor; }
     public int getZone() { return zone; }
+
+    
+    public String getDisplayName() {
+        String zoneName = (zone == 1) ? "A" : "B";
+        return floor + "F " + zoneName + "-" + seatNumber;
+    }
 
     @Override
     public String toString() {

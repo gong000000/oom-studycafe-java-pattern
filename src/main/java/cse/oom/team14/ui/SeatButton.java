@@ -15,9 +15,7 @@ public class SeatButton extends JButton {
 
     public void refresh() {
         setBackground(seat.getStateColor());
-        String zoneName = (seat.getZone() == 1) ? "A" : "B";
-        setText(seat.getFloor() + "F " + zoneName + "-" + seat.getSeatNumber()
-                + " (" + seat.getStateName() + ")");
+        setText(seat.getDisplayName() + " (" + seat.getStateName() + ")");
         setToolTipText(seat.toString());
     }
 

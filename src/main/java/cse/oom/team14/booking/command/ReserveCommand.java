@@ -1,24 +1,14 @@
 package cse.oom.team14.booking.command;
 
 import cse.oom.team14.seat.model.Seat;
-import cse.oom.team14.seat.state.EmptyState;
 
-public class ReserveCommand implements Command {
-    private final Seat seat;
-    private boolean executed;
-
+public class ReserveCommand extends SeatCommand {
     public ReserveCommand(Seat seat) {
-        this.seat = seat;
+        super(seat, "예약");
     }
 
-    @Override public void execute() {
+    @Override
+    protected void doExecute() {
         seat.reserve();
-        executed = true;
-    }
-
-    @Override public void undo() {
-        if (!executed) return;
-        seat.changeState(new EmptyState());
-        executed = false;
     }
 }

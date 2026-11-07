@@ -10,10 +10,8 @@ import cse.oom.team14.booking.command.CommandManager;
 import cse.oom.team14.booking.command.GoOutCommand;
 import cse.oom.team14.booking.command.ReserveCommand;
 import cse.oom.team14.common.singleton.DataManager;
-import cse.oom.team14.order.model.Order;
 import cse.oom.team14.order.model.OrderBook;
-import cse.oom.team14.seat.model.Member;
-import cse.oom.team14.seat.model.MemberRegistry;
+import cse.oom.team14.member.model.MemberRegistry;
 import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.state.AwayState;
 import cse.oom.team14.seat.state.CleaningState;
@@ -30,6 +28,7 @@ import java.awt.GridLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -76,38 +75,33 @@ public class StudyCafeFrame extends JFrame {
         });
     }
 
+    private interface Loader<T> {
+        List<T> load() throws IOException, ClassNotFoundException;
+    }
+
+    private <T> List<T> loadOrEmpty(String what, Loader<T> loader) {
+        try {
+            return loader.load();
+        } catch (Exception e) {
+            System.out.println(what + " 파일을 읽지 못해 기본값으로 시작합니다: " + e.getMessage());
+            return List.of();
+        }
+    }
+
     private void loadData() {
         DataManager dm = DataManager.getInstance();
 
-        List<Seat> loadedSeats = List.of();
-        try {
-            loadedSeats = dm.loadSeats();
-        } catch (Exception e) {
-            System.out.println("좌석 load 실패 (처음 실행이면 정상): " + e.getMessage());
-        }
-        if (loadedSeats != null && !loadedSeats.isEmpty()) {
-            seats.addAll(loadedSeats);
-        } else {
+        List<Seat> loadedSeats = loadOrEmpty("좌석", dm::loadSeats);
+        if (loadedSeats.isEmpty()) {
             for (int i = 1; i <= 6; i++) seats.add(new Seat(i, 1, 1));
             for (int i = 7; i <= 12; i++) seats.add(new Seat(i, 1, 2));
+        } else {
+            seats.addAll(loadedSeats);
         }
-        if (!seats.isEmpty()) selectedSeat = seats.get(0);
+        selectedSeat = seats.get(0);
 
-        List<Member> loadedMembers = List.of();
-        try {
-            loadedMembers = dm.loadMembers();
-        } catch (Exception e) {
-            System.out.println("회원 load 실패 (처음 실행이면 정상): " + e.getMessage());
-        }
-        memberRegistry = new MemberRegistry(loadedMembers);
-
-        List<Order> loadedOrders = List.of();
-        try {
-            loadedOrders = dm.loadOrders();
-        } catch (Exception e) {
-            System.out.println("주문 load 실패 (처음 실행이면 정상): " + e.getMessage());
-        }
-        orderBook = new OrderBook(loadedOrders);
+        memberRegistry = new MemberRegistry(loadOrEmpty("회원", dm::loadMembers));
+        orderBook = new OrderBook(loadOrEmpty("주문", dm::loadOrders));
     }
 
     private void saveData(String reason) {
@@ -116,13 +110,12 @@ public class StudyCafeFrame extends JFrame {
             dm.saveSeats(seats);
             dm.saveMembers(memberRegistry.getMembers());
             dm.saveOrders(orderBook.getOrders());
-            saveLabel.setText("저장 완료 (" + reason + ", " + java.time.LocalTime.now() + ") — data/ 폴더");
+            saveLabel.setText("저장 완료 (" + reason + ", " + LocalTime.now() + ") — data/ 폴더");
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(this, "저장 실패: " + ex.getMessage());
         }
     }
 
-    
     private void writeCommandLog(String line) {
         try {
             DataManager.getInstance().appendCommandLog(line);
@@ -154,7 +147,7 @@ public class StudyCafeFrame extends JFrame {
             SeatButton button = new SeatButton(seat);
             button.addActionListener(e -> {
                 selectedSeat = seat;
-                refreshAll();
+                refreshSeats();
             });
             buttons.add(button);
             grid.add(button);
@@ -197,15 +190,8 @@ public class StudyCafeFrame extends JFrame {
         add(bottom, BorderLayout.SOUTH);
     }
 
-    
     private JButton commandButton(String label, Function<Seat, Command> factory) {
-        return plainButton(label, () -> {
-            if (selectedSeat == null) {
-                JOptionPane.showMessageDialog(this, "먼저 좌석을 선택하세요.");
-                return;
-            }
-            runCommand(factory.apply(selectedSeat));
-        });
+        return plainButton(label, () -> runCommand(factory.apply(selectedSeat)));
     }
 
     private JButton plainButton(String label, Runnable action) {
@@ -257,11 +243,9 @@ public class StudyCafeFrame extends JFrame {
     }
 
     private void doReset() {
-        for (Seat seat : seats) {
-            seat.changeState(EmptyState.INSTANCE);
-        }
+        seats.forEach(Seat::reset);
         commandManager.clear();
-        selectedSeat = seats.isEmpty() ? null : seats.get(0);
+        selectedSeat = seats.get(0);
         logLine("좌석 초기화 (되돌리기/다시실행 이력도 비움)");
         refreshAll();
         saveData("초기화");
@@ -297,18 +281,19 @@ public class StudyCafeFrame extends JFrame {
         saveData("자동");
     }
 
-    private void refreshAll() {
+    private void refreshSeats() {
         for (SeatButton button : buttons) {
             button.refresh();
         }
-        orderPanel.refresh();
-        if (selectedSeat != null) {
-            selectedLabel.setText("선택: " + selectedSeat.getDisplayName()
-                    + "  상태: " + selectedSeat.getStateName());
-        }
+        selectedLabel.setText("선택: " + selectedSeat.getDisplayName()
+                + "  상태: " + selectedSeat.getStateName());
     }
 
-    
+    private void refreshAll() {
+        refreshSeats();
+        orderPanel.refresh();
+    }
+
     private static final class ColorIcon implements Icon {
         private static final int SIZE = 14;
         private final Color color;

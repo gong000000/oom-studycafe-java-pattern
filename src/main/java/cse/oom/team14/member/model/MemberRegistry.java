@@ -1,4 +1,4 @@
-package cse.oom.team14.seat.model;
+package cse.oom.team14.member.model;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -6,12 +6,11 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
-public class MemberRegistry {
+public final class MemberRegistry {
     private final List<Member> members = new ArrayList<>();
 
     public MemberRegistry() { }
 
-    
     public MemberRegistry(Collection<Member> loaded) {
         for (Member member : loaded) {
             if (find(member.getMemberId()).isEmpty()) members.add(member);

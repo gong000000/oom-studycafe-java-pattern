@@ -1,7 +1,7 @@
 package cse.oom.team14.common.singleton;
 
 import cse.oom.team14.order.model.Order;
-import cse.oom.team14.seat.model.Member;
+import cse.oom.team14.member.model.Member;
 import cse.oom.team14.seat.model.Seat;
 import java.io.File;
 import java.io.FileInputStream;
@@ -43,36 +43,35 @@ public final class DataManager implements Serializable {
     }
 
     public synchronized void saveSeats(List<Seat> seats) throws IOException {
-        writeObject(SEATS_FILE, new ArrayList<>(seats));
+        writeFile(SEATS_FILE, new ArrayList<>(seats));
     }
 
     @SuppressWarnings("unchecked")
     public synchronized List<Seat> loadSeats() throws IOException, ClassNotFoundException {
-        Object obj = readObject(SEATS_FILE);
+        Object obj = readFile(SEATS_FILE);
         return obj == null ? new ArrayList<>() : (List<Seat>) obj;
     }
 
     public synchronized void saveMembers(List<Member> members) throws IOException {
-        writeObject(MEMBERS_FILE, new ArrayList<>(members));
+        writeFile(MEMBERS_FILE, new ArrayList<>(members));
     }
 
     @SuppressWarnings("unchecked")
     public synchronized List<Member> loadMembers() throws IOException, ClassNotFoundException {
-        Object obj = readObject(MEMBERS_FILE);
+        Object obj = readFile(MEMBERS_FILE);
         return obj == null ? new ArrayList<>() : (List<Member>) obj;
     }
 
     public synchronized void saveOrders(List<Order> orders) throws IOException {
-        writeObject(ORDERS_FILE, new ArrayList<>(orders));
+        writeFile(ORDERS_FILE, new ArrayList<>(orders));
     }
 
     @SuppressWarnings("unchecked")
     public synchronized List<Order> loadOrders() throws IOException, ClassNotFoundException {
-        Object obj = readObject(ORDERS_FILE);
+        Object obj = readFile(ORDERS_FILE);
         return obj == null ? new ArrayList<>() : (List<Order>) obj;
     }
 
-    
     public synchronized void appendCommandLog(String line) throws IOException {
         File dir = dataDir();
         dir.mkdirs();
@@ -94,7 +93,7 @@ public final class DataManager implements Serializable {
         return new File(System.getProperty(DATA_DIR_PROPERTY, DEFAULT_DATA_DIR));
     }
 
-    private void writeObject(String fileName, Object data) throws IOException {
+    private void writeFile(String fileName, Object data) throws IOException {
         File dir = dataDir();
         dir.mkdirs();
         try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(new File(dir, fileName)))) {
@@ -102,7 +101,7 @@ public final class DataManager implements Serializable {
         }
     }
 
-    private Object readObject(String fileName) throws IOException, ClassNotFoundException {
+    private Object readFile(String fileName) throws IOException, ClassNotFoundException {
         File f = new File(dataDir(), fileName);
         if (!f.exists()) {
             return null;

@@ -29,7 +29,6 @@ public class Order implements Serializable {
     public void pickUp()          { state.pickUp(this); }
     public void cancel()          { state.cancel(this); }
 
-    
     public void changeState(OrderState next) {
         if (next == null) throw new IllegalArgumentException("next state must not be null");
         this.state = next;
@@ -44,7 +43,6 @@ public class Order implements Serializable {
     public Drink getDrink() { return drink; }
     public int getPrice() { return drink.getPrice(); }
 
-    
     public String getDisplayName() {
         return "주문 #" + orderId + " " + drink.getLabel();
     }

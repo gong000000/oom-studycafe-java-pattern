@@ -9,16 +9,12 @@ public abstract class StateCommand<S> implements Command {
         this.label = label;
     }
 
-    
     protected abstract S currentState();
 
-    
     protected abstract void restoreState(S state);
 
-    
     protected abstract String subject();
 
-    
     protected abstract void doExecute();
 
     @Override

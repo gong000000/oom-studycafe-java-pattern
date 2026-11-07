@@ -18,6 +18,4 @@ public class SeatButton extends JButton {
         setText(seat.getDisplayName() + " (" + seat.getStateName() + ")");
         setToolTipText(seat.toString());
     }
-
-    public Seat getSeat() { return seat; }
 }

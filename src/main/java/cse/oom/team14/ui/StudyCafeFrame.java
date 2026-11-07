@@ -10,6 +10,10 @@ import cse.oom.team14.booking.command.CommandManager;
 import cse.oom.team14.booking.command.GoOutCommand;
 import cse.oom.team14.booking.command.ReserveCommand;
 import cse.oom.team14.common.singleton.DataManager;
+import cse.oom.team14.order.model.Order;
+import cse.oom.team14.order.model.OrderBook;
+import cse.oom.team14.seat.model.Member;
+import cse.oom.team14.seat.model.MemberRegistry;
 import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.state.AwayState;
 import cse.oom.team14.seat.state.CleaningState;
@@ -37,13 +41,17 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
 
 public class StudyCafeFrame extends JFrame {
     private final List<Seat> seats = new ArrayList<>();
     private final List<SeatButton> buttons = new ArrayList<>();
-    private final CommandManager commandManager = new CommandManager();
+    private final CommandManager commandManager = new CommandManager(this::writeCommandLog);
+    private MemberRegistry memberRegistry;
+    private OrderBook orderBook;
+    private OrderPanel orderPanel;
     private Seat selectedSeat;
     private JLabel selectedLabel;
     private JTextArea logArea;
@@ -54,8 +62,8 @@ public class StudyCafeFrame extends JFrame {
         setLayout(new BorderLayout());
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
-        loadOrCreateSeats();
-        buildSeatGrid();
+        loadData();
+        buildCenterTabs();
         buildControlBar();
         buildLogAndLegend();
         refreshAll();
@@ -63,34 +71,78 @@ public class StudyCafeFrame extends JFrame {
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
-                saveSeats("종료");
+                saveData("종료");
             }
         });
     }
 
-    private void loadOrCreateSeats() {
+    private void loadData() {
         DataManager dm = DataManager.getInstance();
-        List<Seat> loaded = List.of();
+
+        List<Seat> loadedSeats = List.of();
         try {
-            loaded = dm.loadSeats();
+            loadedSeats = dm.loadSeats();
         } catch (Exception e) {
-            System.out.println("load 실패 (처음 실행이면 정상): " + e.getMessage());
+            System.out.println("좌석 load 실패 (처음 실행이면 정상): " + e.getMessage());
         }
-        if (loaded != null && !loaded.isEmpty()) {
-            seats.addAll(loaded);
+        if (loadedSeats != null && !loadedSeats.isEmpty()) {
+            seats.addAll(loadedSeats);
         } else {
             for (int i = 1; i <= 6; i++) seats.add(new Seat(i, 1, 1));
             for (int i = 7; i <= 12; i++) seats.add(new Seat(i, 1, 2));
         }
         if (!seats.isEmpty()) selectedSeat = seats.get(0);
+
+        List<Member> loadedMembers = List.of();
+        try {
+            loadedMembers = dm.loadMembers();
+        } catch (Exception e) {
+            System.out.println("회원 load 실패 (처음 실행이면 정상): " + e.getMessage());
+        }
+        memberRegistry = new MemberRegistry(loadedMembers);
+
+        List<Order> loadedOrders = List.of();
+        try {
+            loadedOrders = dm.loadOrders();
+        } catch (Exception e) {
+            System.out.println("주문 load 실패 (처음 실행이면 정상): " + e.getMessage());
+        }
+        orderBook = new OrderBook(loadedOrders);
     }
 
-    private void buildSeatGrid() {
+    private void saveData(String reason) {
+        DataManager dm = DataManager.getInstance();
+        try {
+            dm.saveSeats(seats);
+            dm.saveMembers(memberRegistry.getMembers());
+            dm.saveOrders(orderBook.getOrders());
+            saveLabel.setText("저장 완료 (" + reason + ", " + java.time.LocalTime.now() + ") — data/ 폴더");
+        } catch (IOException ex) {
+            JOptionPane.showMessageDialog(this, "저장 실패: " + ex.getMessage());
+        }
+    }
+
+    
+    private void writeCommandLog(String line) {
+        try {
+            DataManager.getInstance().appendCommandLog(line);
+        } catch (IOException e) {
+            System.err.println("명령 이력 저장 실패: " + e.getMessage());
+        }
+    }
+
+    private void buildCenterTabs() {
         JPanel gridPanel = new JPanel(new GridLayout(1, 2, 12, 6));
         gridPanel.setBorder(BorderFactory.createTitledBorder("좌석 현황"));
         gridPanel.add(zonePanel("A구역(1~6)", 1));
         gridPanel.add(zonePanel("B구역(7~12)", 2));
-        add(new JScrollPane(gridPanel), BorderLayout.CENTER);
+
+        orderPanel = new OrderPanel(orderBook, memberRegistry, this::runCommand, () -> saveData("회원 등록"));
+
+        JTabbedPane tabs = new JTabbedPane();
+        tabs.addTab("좌석", new JScrollPane(gridPanel));
+        tabs.addTab("음료 주문", orderPanel);
+        add(tabs, BorderLayout.CENTER);
     }
 
     private JPanel zonePanel(String title, int zone) {
@@ -119,20 +171,27 @@ public class StudyCafeFrame extends JFrame {
         selectedLabel.setFont(new Font("SansSerif", Font.BOLD, 14));
         bottom.add(selectedLabel, BorderLayout.NORTH);
 
-        JPanel actions = new JPanel(new GridLayout(2, 5, 6, 6));
-        actions.add(commandButton("예약하기", ReserveCommand::new));
-        actions.add(commandButton("입실하기", CheckInCommand::new));
-        actions.add(commandButton("외출하기", GoOutCommand::new));
-        actions.add(commandButton("복귀하기", BackCommand::new));
-        actions.add(commandButton("퇴실하기", CheckOutCommand::new));
-        actions.add(commandButton("청소완료", CleanCommand::new));
-        actions.add(commandButton("예약취소", CancelCommand::new));
-        actions.add(plainButton("되돌리기(Undo)", this::doUndo));
-        actions.add(plainButton("저장하기", () -> saveSeats("수동")));
-        actions.add(plainButton("초기화", this::doReset));
+        JPanel seatActions = new JPanel(new GridLayout(1, 7, 6, 6));
+        seatActions.add(commandButton("예약하기", ReserveCommand::new));
+        seatActions.add(commandButton("입실하기", CheckInCommand::new));
+        seatActions.add(commandButton("외출하기", GoOutCommand::new));
+        seatActions.add(commandButton("복귀하기", BackCommand::new));
+        seatActions.add(commandButton("퇴실하기", CheckOutCommand::new));
+        seatActions.add(commandButton("청소완료", CleanCommand::new));
+        seatActions.add(commandButton("예약취소", CancelCommand::new));
+
+        JPanel globalActions = new JPanel(new GridLayout(1, 4, 6, 6));
+        globalActions.add(plainButton("되돌리기(Undo)", this::doUndo));
+        globalActions.add(plainButton("다시실행(Redo)", this::doRedo));
+        globalActions.add(plainButton("저장하기", () -> saveData("수동")));
+        globalActions.add(plainButton("좌석 초기화", this::doReset));
+
+        JPanel actions = new JPanel(new GridLayout(2, 1, 6, 6));
+        actions.add(seatActions);
+        actions.add(globalActions);
         bottom.add(actions, BorderLayout.CENTER);
 
-        saveLabel = new JLabel("저장 파일: data/seats.dat");
+        saveLabel = new JLabel("저장 폴더: data/ (명령 이력: data/command.log)");
         bottom.add(saveLabel, BorderLayout.SOUTH);
 
         add(bottom, BorderLayout.SOUTH);
@@ -175,31 +234,37 @@ public class StudyCafeFrame extends JFrame {
         try {
             Command undone = commandManager.undo();
             logLine(undone.getDescription() + " 되돌리기 완료");
-            afterChange();
         } catch (IllegalStateException ex) {
             logLine("되돌리기 실패: " + ex.getMessage());
             JOptionPane.showMessageDialog(this, ex.getMessage());
         }
+        afterChange();
+    }
+
+    private void doRedo() {
+        if (!commandManager.canRedo()) {
+            JOptionPane.showMessageDialog(this, "다시 실행할 내역이 없습니다.");
+            return;
+        }
+        try {
+            Command redone = commandManager.redo();
+            logLine(redone.getDescription() + " 다시 실행 완료");
+        } catch (IllegalStateException ex) {
+            logLine("다시 실행 실패: " + ex.getMessage());
+            JOptionPane.showMessageDialog(this, ex.getMessage());
+        }
+        afterChange();
     }
 
     private void doReset() {
         for (Seat seat : seats) {
-            seat.changeState(new EmptyState());
+            seat.changeState(EmptyState.INSTANCE);
         }
         commandManager.clear();
         selectedSeat = seats.isEmpty() ? null : seats.get(0);
-        logLine("좌석 초기화");
+        logLine("좌석 초기화 (되돌리기/다시실행 이력도 비움)");
         refreshAll();
-        saveSeats("초기화");
-    }
-
-    private void saveSeats(String reason) {
-        try {
-            DataManager.getInstance().saveSeats(seats);
-            saveLabel.setText("저장 완료 (" + reason + ", " + java.time.LocalTime.now() + ") — data/seats.dat");
-        } catch (IOException ex) {
-            JOptionPane.showMessageDialog(this, "저장 실패: " + ex.getMessage());
-        }
+        saveData("초기화");
     }
 
     private void buildLogAndLegend() {
@@ -211,10 +276,10 @@ public class StudyCafeFrame extends JFrame {
         east.add(new JScrollPane(logArea), BorderLayout.CENTER);
 
         JPanel legend = new JPanel(new GridLayout(0, 1, 2, 2));
-        legend.setBorder(BorderFactory.createTitledBorder("범례"));
+        legend.setBorder(BorderFactory.createTitledBorder("좌석 범례"));
         List<SeatState> legendStates = List.of(
-                new EmptyState(), new ReservedState(), new OccupiedState(),
-                new AwayState(), new CleaningState());
+                EmptyState.INSTANCE, ReservedState.INSTANCE, OccupiedState.INSTANCE,
+                AwayState.INSTANCE, CleaningState.INSTANCE);
         for (SeatState state : legendStates) {
             legend.add(new JLabel(state.getName(), new ColorIcon(state.getColor()), SwingConstants.LEFT));
         }
@@ -229,13 +294,14 @@ public class StudyCafeFrame extends JFrame {
 
     private void afterChange() {
         refreshAll();
-        saveSeats("자동");
+        saveData("자동");
     }
 
     private void refreshAll() {
         for (SeatButton button : buttons) {
             button.refresh();
         }
+        orderPanel.refresh();
         if (selectedSeat != null) {
             selectedLabel.setText("선택: " + selectedSeat.getDisplayName()
                     + "  상태: " + selectedSeat.getStateName());

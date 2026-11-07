@@ -1,5 +1,6 @@
 package cse.oom.team14.common.singleton;
 
+import cse.oom.team14.order.model.Order;
 import cse.oom.team14.seat.model.Member;
 import cse.oom.team14.seat.model.Seat;
 import java.io.File;
@@ -8,15 +9,23 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.io.OutputStreamWriter;
 import java.io.Serializable;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
 public final class DataManager implements Serializable {
     private static final long serialVersionUID = 1L;
-    private static final String SEATS_FILE = "data/seats.dat";
-    private static final String MEMBERS_FILE = "data/members.dat";
-    private static final String ORDERS_FILE = "data/orders.dat";
+    public static final String DATA_DIR_PROPERTY = "studycafe.data.dir";
+    private static final String DEFAULT_DATA_DIR = "data";
+    private static final String SEATS_FILE = "seats.dat";
+    private static final String MEMBERS_FILE = "members.dat";
+    private static final String ORDERS_FILE = "orders.dat";
+    private static final String COMMAND_LOG_FILE = "command.log";
 
     private DataManager() {
     }
@@ -53,30 +62,52 @@ public final class DataManager implements Serializable {
         return obj == null ? new ArrayList<>() : (List<Member>) obj;
     }
 
-    
-    public synchronized void saveOrders(List<? extends Serializable> orders) throws IOException {
+    public synchronized void saveOrders(List<Order> orders) throws IOException {
         writeObject(ORDERS_FILE, new ArrayList<>(orders));
     }
 
     @SuppressWarnings("unchecked")
-    public synchronized List<? extends Serializable> loadOrders() throws IOException, ClassNotFoundException {
+    public synchronized List<Order> loadOrders() throws IOException, ClassNotFoundException {
         Object obj = readObject(ORDERS_FILE);
-        return obj == null ? new ArrayList<Serializable>() : (List<? extends Serializable>) obj;
+        return obj == null ? new ArrayList<>() : (List<Order>) obj;
     }
 
-    private void writeObject(String path, Object data) throws IOException {
-        new File("data").mkdirs();
-        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(path))) {
+    
+    public synchronized void appendCommandLog(String line) throws IOException {
+        File dir = dataDir();
+        dir.mkdirs();
+        try (Writer w = new OutputStreamWriter(
+                new FileOutputStream(new File(dir, COMMAND_LOG_FILE), true), StandardCharsets.UTF_8)) {
+            w.write(LocalDateTime.now() + " | " + line + System.lineSeparator());
+        }
+    }
+
+    public synchronized List<String> readCommandLog() throws IOException {
+        File f = new File(dataDir(), COMMAND_LOG_FILE);
+        if (!f.exists()) {
+            return new ArrayList<>();
+        }
+        return new ArrayList<>(Files.readAllLines(f.toPath(), StandardCharsets.UTF_8));
+    }
+
+    private File dataDir() {
+        return new File(System.getProperty(DATA_DIR_PROPERTY, DEFAULT_DATA_DIR));
+    }
+
+    private void writeObject(String fileName, Object data) throws IOException {
+        File dir = dataDir();
+        dir.mkdirs();
+        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(new File(dir, fileName)))) {
             oos.writeObject(data);
         }
     }
 
-    private Object readObject(String path) throws IOException, ClassNotFoundException {
-        File f = new File(path);
+    private Object readObject(String fileName) throws IOException, ClassNotFoundException {
+        File f = new File(dataDir(), fileName);
         if (!f.exists()) {
             return null;
         }
-        try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(path))) {
+        try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(f))) {
             return ois.readObject();
         }
     }

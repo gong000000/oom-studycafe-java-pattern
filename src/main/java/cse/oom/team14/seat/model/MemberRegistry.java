@@ -1,0 +1,38 @@
+package cse.oom.team14.seat.model;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+
+public class MemberRegistry {
+    private final List<Member> members = new ArrayList<>();
+
+    public MemberRegistry() { }
+
+    
+    public MemberRegistry(Collection<Member> loaded) {
+        for (Member member : loaded) {
+            if (find(member.getMemberId()).isEmpty()) members.add(member);
+        }
+    }
+
+    public void register(Member member) {
+        if (member == null) throw new IllegalArgumentException("member must not be null");
+        if (find(member.getMemberId()).isPresent()) {
+            throw new IllegalArgumentException("이미 등록된 회원 ID입니다: " + member.getMemberId());
+        }
+        members.add(member);
+    }
+
+    public Optional<Member> find(String memberId) {
+        return members.stream().filter(m -> m.getMemberId().equals(memberId)).findFirst();
+    }
+
+    public List<Member> getMembers() {
+        return Collections.unmodifiableList(new ArrayList<>(members));
+    }
+
+    public int size() { return members.size(); }
+}

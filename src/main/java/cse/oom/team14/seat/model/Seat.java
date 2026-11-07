@@ -19,7 +19,7 @@ public class Seat implements Serializable {
         this.seatNumber = seatNumber;
         this.floor = floor;
         this.zone = zone;
-        this.state = new EmptyState();
+        this.state = EmptyState.INSTANCE;
     }
 
     public void reserve()  { state.reserve(this); }

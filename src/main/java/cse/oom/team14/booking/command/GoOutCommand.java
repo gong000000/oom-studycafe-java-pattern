@@ -8,7 +8,7 @@ public class GoOutCommand extends SeatCommand {
     }
 
     @Override
-    protected void doExecute() {
+    protected void perform() {
         seat.goOut();
     }
 }

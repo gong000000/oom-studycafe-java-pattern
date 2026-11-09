@@ -8,7 +8,7 @@ public class CleanCommand extends SeatCommand {
     }
 
     @Override
-    protected void doExecute() {
+    protected void perform() {
         seat.clean();
     }
 }

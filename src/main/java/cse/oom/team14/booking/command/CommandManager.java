@@ -2,19 +2,18 @@ package cse.oom.team14.booking.command;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 public class CommandManager {
     private final Deque<Command> undoStack = new ArrayDeque<>();
     private final Deque<Command> redoStack = new ArrayDeque<>();
-    private final Consumer<String> logSink;
+    private final List<CommandListener> listeners = new CopyOnWriteArrayList<>();
 
-    public CommandManager() {
-        this(line -> { });
-    }
-
-    public CommandManager(Consumer<String> logSink) {
-        this.logSink = (logSink != null) ? logSink : line -> { };
+    public void addListener(CommandListener listener) {
+        if (listener == null) throw new IllegalArgumentException("listener must not be null");
+        listeners.add(listener);
     }
 
     public void execute(Command command) {
@@ -22,12 +21,12 @@ public class CommandManager {
         try {
             command.execute();
         } catch (RuntimeException e) {
-            logFailure("EXECUTE", command, e);
+            fire(l -> l.onFailed("EXECUTE", command, e));
             throw e;
         }
         undoStack.push(command);
         redoStack.clear();
-        log("EXECUTE", command);
+        fire(l -> l.onExecuted(command));
     }
 
     public Command undo() {
@@ -38,11 +37,11 @@ public class CommandManager {
         try {
             command.undo();
         } catch (RuntimeException e) {
-            logFailure("UNDO", command, e);
+            fire(l -> l.onFailed("UNDO", command, e));
             throw e;
         }
         redoStack.push(command);
-        log("UNDO", command);
+        fire(l -> l.onUndone(command));
         return command;
     }
 
@@ -54,11 +53,11 @@ public class CommandManager {
         try {
             command.execute();
         } catch (RuntimeException e) {
-            logFailure("REDO", command, e);
+            fire(l -> l.onFailed("REDO", command, e));
             throw e;
         }
         undoStack.push(command);
-        log("REDO", command);
+        fire(l -> l.onRedone(command));
         return command;
     }
 
@@ -71,17 +70,11 @@ public class CommandManager {
         redoStack.clear();
     }
 
-    private void log(String action, Command command) {
-        emit(action + " | " + command.getDescription());
-    }
-
-    private void logFailure(String action, Command command, RuntimeException e) {
-        emit(action + " FAILED | " + command.getDescription() + " | " + e.getMessage());
-    }
-
-    private void emit(String line) {
-        try {
-            logSink.accept(line);
-        } catch (RuntimeException ignored) { }
+    private void fire(Consumer<CommandListener> event) {
+        for (CommandListener listener : listeners) {
+            try {
+                event.accept(listener);
+            } catch (RuntimeException ignored) { }
+        }
     }
 }

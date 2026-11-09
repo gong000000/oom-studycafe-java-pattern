@@ -8,7 +8,7 @@ public class CheckInCommand extends SeatCommand {
     }
 
     @Override
-    protected void doExecute() {
+    protected void perform() {
         seat.checkIn();
     }
 }

@@ -113,7 +113,7 @@ class OrderStateTest {
         assertThrows(IllegalArgumentException.class, () -> new Order(0, "m1", "a", Drink.LATTE));
         assertThrows(IllegalArgumentException.class, () -> new Order(1, " ", "a", Drink.LATTE));
         assertThrows(IllegalArgumentException.class, () -> new Order(1, "m1", "a", null));
-        assertThrows(IllegalArgumentException.class, () -> newOrder().changeState(null));
+        assertThrows(IllegalArgumentException.class, () -> newOrder().restore(null));
     }
 
     @Test
@@ -121,5 +121,39 @@ class OrderStateTest {
         assertEquals("m1", new Order(1, "m1", null, Drink.LATTE).getMemberName());
         assertEquals("주문 #1 아메리카노", newOrder().getDisplayName());
         assertEquals(3000, newOrder().getPrice());
+    }
+
+    @Test
+    void illegalTransitionMessageNamesTheCurrentState() {
+        Order o = newOrder();
+        IllegalStateException e = assertThrows(IllegalStateException.class, o::pickUp);
+        assertTrue(e.getMessage().contains("접수"));
+        assertTrue(e.getMessage().contains("수령"));
+    }
+
+    @Test
+    void everyStateAllowsExactlyItsOwnTransitions() {
+        int[] allowed = {2, 1, 1, 0, 0};
+        OrderState[] states = {ReceivedState.INSTANCE, PreparingState.INSTANCE, ReadyState.INSTANCE,
+                PickedUpState.INSTANCE, CanceledState.INSTANCE};
+        for (int i = 0; i < states.length; i++) {
+            int ok = 0;
+            for (int action = 0; action < 4; action++) ok += tryAction(states[i], action) ? 1 : 0;
+            assertEquals(allowed[i], ok);
+        }
+    }
+
+    private boolean tryAction(OrderState state, int action) {
+        try {
+            switch (action) {
+                case 0 -> state.startPreparing();
+                case 1 -> state.finishPreparing();
+                case 2 -> state.pickUp();
+                default -> state.cancel();
+            }
+            return true;
+        } catch (IllegalStateException e) {
+            return false;
+        }
     }
 }

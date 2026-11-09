@@ -1,5 +1,9 @@
 package cse.oom.team14.booking.command;
 
+import cse.oom.team14.member.model.Member;
+import cse.oom.team14.order.model.Drink;
+import cse.oom.team14.order.model.Order;
+import cse.oom.team14.order.model.OrderBook;
 import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.state.EmptyState;
 import cse.oom.team14.seat.state.OccupiedState;
@@ -67,8 +71,8 @@ class CommandManagerTest {
         m.execute(new ReserveCommand(a));
         m.execute(new ReserveCommand(b));
         m.undo();
-        assertTrue(b.isVacant());
-        assertFalse(a.isVacant());
+        assertSame(EmptyState.INSTANCE, b.getState());
+        assertNotSame(EmptyState.INSTANCE, a.getState());
     }
 
     @Test
@@ -168,44 +172,99 @@ class CommandManagerTest {
     }
 
     @Test
-    void logSinkReceivesExecuteUndoRedoAndFailures() {
-        List<String> log = new ArrayList<>();
+    void listenersReceiveExecuteUndoRedoAndFailureEvents() {
+        List<String> events = new ArrayList<>();
         Seat seat = new Seat(1, 1, 1);
-        CommandManager m = new CommandManager(log::add);
+        CommandManager m = new CommandManager();
+        m.addListener(new CommandListener() {
+            @Override public void onExecuted(Command c) { events.add("EXECUTED " + c.getDescription()); }
+            @Override public void onUndone(Command c)   { events.add("UNDONE " + c.getDescription()); }
+            @Override public void onRedone(Command c)   { events.add("REDONE " + c.getDescription()); }
+            @Override public void onFailed(String action, Command c, RuntimeException cause) {
+                events.add("FAILED " + action + " " + c.getDescription());
+            }
+        });
 
         m.execute(new ReserveCommand(seat));
         m.undo();
         m.redo();
         assertThrows(IllegalStateException.class, () -> m.execute(new ReserveCommand(seat)));
 
-        assertEquals(4, log.size());
-        assertEquals("EXECUTE | 1F A-1 — 예약", log.get(0));
-        assertEquals("UNDO | 1F A-1 — 예약", log.get(1));
-        assertEquals("REDO | 1F A-1 — 예약", log.get(2));
-        assertTrue(log.get(3).startsWith("EXECUTE FAILED | 1F A-1 — 예약 | "));
+        assertEquals(List.of(
+                "EXECUTED 1F A-1 — 예약",
+                "UNDONE 1F A-1 — 예약",
+                "REDONE 1F A-1 — 예약",
+                "FAILED EXECUTE 1F A-1 — 예약"), events);
     }
 
     @Test
-    void failingLogSinkDoesNotBreakCommands() {
+    void failedUndoAndRedoAreReported() {
+        List<String> failures = new ArrayList<>();
         Seat seat = new Seat(1, 1, 1);
-        CommandManager m = new CommandManager(line -> { throw new IllegalArgumentException("disk full"); });
+        CommandManager m = new CommandManager();
+        m.addListener(new CommandListener() {
+            @Override public void onFailed(String action, Command c, RuntimeException cause) { failures.add(action); }
+        });
+
+        m.execute(new ReserveCommand(seat));
+        seat.checkIn();
+        assertThrows(IllegalStateException.class, m::undo);
+
+        Seat other = new Seat(2, 1, 1);
+        m.execute(new ReserveCommand(other));
+        m.undo();
+        other.reserve();
+        assertThrows(IllegalStateException.class, m::redo);
+
+        assertEquals(List.of("UNDO", "REDO"), failures);
+    }
+
+    @Test
+    void failingListenerDoesNotBreakCommandsOrOtherListeners() {
+        int[] notified = {0};
+        Seat seat = new Seat(1, 1, 1);
+        CommandManager m = new CommandManager();
+        m.addListener(new CommandListener() {
+            @Override public void onExecuted(Command c) { throw new IllegalArgumentException("disk full"); }
+            @Override public void onUndone(Command c)   { throw new IllegalArgumentException("disk full"); }
+        });
+        m.addListener(new CommandListener() {
+            @Override public void onExecuted(Command c) { notified[0]++; }
+            @Override public void onUndone(Command c)   { notified[0]++; }
+        });
+
         m.execute(new ReserveCommand(seat));
         assertTrue(seat.getState() instanceof ReservedState);
         m.undo();
         assertTrue(seat.getState() instanceof EmptyState);
+        assertEquals(2, notified[0]);
+    }
+
+    @Test
+    void listenersAreNotifiedInRegistrationOrder() {
+        List<String> order = new ArrayList<>();
+        CommandManager m = new CommandManager();
+        m.addListener(new CommandListener() { @Override public void onExecuted(Command c) { order.add("first"); } });
+        m.addListener(new CommandListener() { @Override public void onExecuted(Command c) { order.add("second"); } });
+        m.execute(new ReserveCommand(new Seat(1, 1, 1)));
+        assertEquals(List.of("first", "second"), order);
+    }
+
+    @Test
+    void addListenerRejectsNull() {
+        assertThrows(IllegalArgumentException.class, () -> new CommandManager().addListener(null));
     }
 
     @Test
     void seatAndOrderCommandsShareOneHistory() {
         Seat seat = new Seat(1, 1, 1);
-        cse.oom.team14.order.model.OrderBook book = new cse.oom.team14.order.model.OrderBook();
-        cse.oom.team14.order.model.Order order = book.createOrder(
-                new cse.oom.team14.member.model.Member("m1", "홍길동", "010"),
-                cse.oom.team14.order.model.Drink.LATTE);
+        OrderBook book = new OrderBook();
+        Member member = new Member("m1", "홍길동", "010");
         CommandManager m = new CommandManager();
 
         m.execute(new ReserveCommand(seat));
-        m.execute(new PlaceOrderCommand(book, order));
+        m.execute(new PlaceOrderCommand(book, member, Drink.LATTE));
+        Order order = book.getOrders().get(0);
         m.execute(new StartPreparingCommand(order));
         assertEquals("제조중", order.getStateName());
 

@@ -30,7 +30,7 @@ class SeatStateTest {
         assertThrows(IllegalStateException.class, seat::cancel);
         seat.reserve();
         seat.cancel();
-        assertTrue(seat.isVacant());
+        assertSame(EmptyState.INSTANCE, seat.getState());
     }
 
     @Test
@@ -81,7 +81,7 @@ class SeatStateTest {
         assertThrows(IllegalStateException.class, seat::back);
         assertThrows(IllegalStateException.class, seat::checkOut);
         seat.clean();
-        assertTrue(seat.isVacant());
+        assertSame(EmptyState.INSTANCE, seat.getState());
     }
 
     @Test
@@ -102,18 +102,18 @@ class SeatStateTest {
     @Test
     void onlyEmptyStateIsVacant() {
         Seat seat = new Seat(9, 1, 1);
-        assertTrue(seat.isVacant());
-        seat.reserve();   assertFalse(seat.isVacant());
-        seat.checkIn();   assertFalse(seat.isVacant());
-        seat.goOut();     assertFalse(seat.isVacant());
+        assertSame(EmptyState.INSTANCE, seat.getState());
+        seat.reserve();   assertNotSame(EmptyState.INSTANCE, seat.getState());
+        seat.checkIn();   assertNotSame(EmptyState.INSTANCE, seat.getState());
+        seat.goOut();     assertNotSame(EmptyState.INSTANCE, seat.getState());
         seat.back();
-        seat.checkOut();  assertFalse(seat.isVacant());
-        seat.clean();     assertTrue(seat.isVacant());
+        seat.checkOut();  assertNotSame(EmptyState.INSTANCE, seat.getState());
+        seat.clean();     assertSame(EmptyState.INSTANCE, seat.getState());
     }
 
     @Test
-    void changeStateRejectsNull() {
-        assertThrows(IllegalArgumentException.class, () -> new Seat(1, 1, 1).changeState(null));
+    void restoreRejectsNull() {
+        assertThrows(IllegalArgumentException.class, () -> new Seat(1, 1, 1).restore(null));
     }
 
     @Test
@@ -135,5 +135,49 @@ class SeatStateTest {
         assertSame(CleaningState.INSTANCE, a.getState());
         a.clean();
         assertSame(EmptyState.INSTANCE, a.getState());
+    }
+
+    @Test
+    void illegalTransitionMessageNamesTheCurrentState() {
+        Seat seat = new Seat(1, 1, 1);
+        IllegalStateException e = assertThrows(IllegalStateException.class, seat::checkIn);
+        assertTrue(e.getMessage().contains("빈좌석"));
+        assertTrue(e.getMessage().contains("입실"));
+    }
+
+    @Test
+    void everyStateAllowsExactlyItsOwnTransitions() {
+
+        int[] allowed = {1, 2, 2, 1, 1};
+        SeatState[] states = {EmptyState.INSTANCE, ReservedState.INSTANCE, OccupiedState.INSTANCE,
+                AwayState.INSTANCE, CleaningState.INSTANCE};
+        for (int i = 0; i < states.length; i++) {
+            int ok = 0;
+            ok += tryAction(states[i], 0) ? 1 : 0;
+            ok += tryAction(states[i], 1) ? 1 : 0;
+            ok += tryAction(states[i], 2) ? 1 : 0;
+            ok += tryAction(states[i], 3) ? 1 : 0;
+            ok += tryAction(states[i], 4) ? 1 : 0;
+            ok += tryAction(states[i], 5) ? 1 : 0;
+            ok += tryAction(states[i], 6) ? 1 : 0;
+            assertEquals(allowed[i], ok);
+        }
+    }
+
+    private boolean tryAction(SeatState state, int action) {
+        try {
+            switch (action) {
+                case 0 -> state.reserve();
+                case 1 -> state.cancel();
+                case 2 -> state.checkIn();
+                case 3 -> state.checkOut();
+                case 4 -> state.goOut();
+                case 5 -> state.back();
+                default -> state.clean();
+            }
+            return true;
+        } catch (IllegalStateException e) {
+            return false;
+        }
     }
 }

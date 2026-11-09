@@ -2,6 +2,7 @@ package cse.oom.team14.seat.model;
 
 import cse.oom.team14.seat.state.EmptyState;
 import cse.oom.team14.seat.state.OccupiedState;
+import cse.oom.team14.seat.state.ReservedState;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
@@ -57,5 +58,13 @@ class SeatTest {
         seat.reset();
         assertSame(EmptyState.INSTANCE, seat.getState());
         seat.reserve();
+    }
+
+    @Test
+    void restoreSetsGivenStateAndRejectsNull() {
+        Seat seat = new Seat(1, 1, 1);
+        seat.restore(ReservedState.INSTANCE);
+        assertSame(ReservedState.INSTANCE, seat.getState());
+        assertThrows(IllegalArgumentException.class, () -> seat.restore(null));
     }
 }

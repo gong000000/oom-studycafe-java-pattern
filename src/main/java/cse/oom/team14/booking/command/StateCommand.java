@@ -1,6 +1,6 @@
 package cse.oom.team14.booking.command;
 
-public abstract class StateCommand<S> implements Command {
+public abstract class StateCommand<S> extends AbstractCommand {
     private final String label;
     private S stateBefore;
     private S stateAfter;
@@ -15,30 +15,22 @@ public abstract class StateCommand<S> implements Command {
 
     protected abstract String subject();
 
-    protected abstract void doExecute();
+    protected abstract void perform();
 
     @Override
-    public final void execute() {
-        if (stateBefore != null) {
-            throw new IllegalStateException("이미 실행된 명령입니다.");
-        }
+    protected final void doExecute() {
         S before = currentState();
-        doExecute();
+        perform();
         this.stateBefore = before;
         this.stateAfter = currentState();
     }
 
     @Override
-    public final void undo() {
-        if (stateBefore == null) {
-            throw new IllegalStateException("실행되지 않았거나 이미 되돌린 명령입니다.");
-        }
+    protected final void doUndo() {
         if (currentState() != stateAfter) {
             throw new IllegalStateException("이후 상태가 바뀌어 되돌릴 수 없습니다.");
         }
         restoreState(stateBefore);
-        stateBefore = null;
-        stateAfter = null;
     }
 
     @Override

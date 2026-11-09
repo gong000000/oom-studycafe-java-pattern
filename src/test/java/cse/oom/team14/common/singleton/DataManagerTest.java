@@ -1,15 +1,15 @@
 package cse.oom.team14.common.singleton;
 
+import cse.oom.team14.booking.command.CommandFileLogger;
+import cse.oom.team14.booking.command.CommandManager;
+import cse.oom.team14.booking.command.ReserveCommand;
+import cse.oom.team14.common.DataStore;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
 import cse.oom.team14.order.state.PreparingState;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.state.ReservedState;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,11 +26,8 @@ class DataManagerTest {
     }
 
     @Test
-    void testSerializeKeepsSingleton() throws Exception {
-        DataManager before = DataManager.getInstance();
-        byte[] bytes = serialize(before);
-        DataManager after = (DataManager) deserialize(bytes);
-        assertSame(before, after);
+    void testDataManagerIsADataStore() {
+        assertTrue(DataManager.getInstance() instanceof DataStore);
     }
 
     @Test
@@ -51,21 +48,6 @@ class DataManagerTest {
     void testConstructorIsPrivate() throws Exception {
         var ctor = DataManager.class.getDeclaredConstructors()[0];
         assertTrue(java.lang.reflect.Modifier.isPrivate(ctor.getModifiers()));
-    }
-
-    private byte[] serialize(Object o) throws Exception {
-        try (var baos = new ByteArrayOutputStream();
-             var oos = new ObjectOutputStream(baos)) {
-            oos.writeObject(o);
-            return baos.toByteArray();
-        }
-    }
-
-    private Object deserialize(byte[] bytes) throws Exception {
-        try (var bais = new ByteArrayInputStream(bytes);
-             var ois = new ObjectInputStream(bais)) {
-            return ois.readObject();
-        }
     }
 
     private interface DirTest { void run(DataManager dm) throws Exception; }
@@ -136,17 +118,18 @@ class DataManagerTest {
     }
 
     @Test
-    void commandManagerLogsToFileThroughDataManager() throws Exception {
+    void commandManagerLogsToFileThroughFileLogger() throws Exception {
         withTempDataDir(dm -> {
-            cse.oom.team14.booking.command.CommandManager m = new cse.oom.team14.booking.command.CommandManager(line -> {
-                try { dm.appendCommandLog(line); } catch (java.io.IOException e) { throw new RuntimeException(e); }
-            });
+            CommandManager m = new CommandManager();
+            m.addListener(new CommandFileLogger(dm));
             Seat seat = new Seat(3, 1, 1);
-            m.execute(new cse.oom.team14.booking.command.ReserveCommand(seat));
+            m.execute(new ReserveCommand(seat));
             m.undo();
             m.redo();
             List<String> lines = dm.readCommandLog();
             assertEquals(3, lines.size());
+            assertTrue(lines.get(0).endsWith("| EXECUTE | 1F A-3 — 예약"));
+            assertTrue(lines.get(1).endsWith("| UNDO | 1F A-3 — 예약"));
             assertTrue(lines.get(2).endsWith("| REDO | 1F A-3 — 예약"));
         });
     }

@@ -13,6 +13,6 @@ public abstract class OrderCommand extends StateCommand<OrderState> {
     }
 
     @Override protected OrderState currentState() { return order.getState(); }
-    @Override protected void restoreState(OrderState state) { order.changeState(state); }
+    @Override protected void restoreState(OrderState state) { order.restore(state); }
     @Override protected String subject() { return order.getDisplayName(); }
 }

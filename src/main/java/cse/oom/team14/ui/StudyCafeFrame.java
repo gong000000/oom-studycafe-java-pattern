@@ -6,10 +6,13 @@ import cse.oom.team14.booking.command.CheckInCommand;
 import cse.oom.team14.booking.command.CheckOutCommand;
 import cse.oom.team14.booking.command.CleanCommand;
 import cse.oom.team14.booking.command.Command;
+import cse.oom.team14.booking.command.CommandFileLogger;
+import cse.oom.team14.booking.command.CommandListener;
 import cse.oom.team14.booking.command.CommandManager;
 import cse.oom.team14.booking.command.GoOutCommand;
 import cse.oom.team14.booking.command.ReserveCommand;
-import cse.oom.team14.common.singleton.DataManager;
+import cse.oom.team14.booking.command.ResetSeatsCommand;
+import cse.oom.team14.common.DataStore;
 import cse.oom.team14.order.model.OrderBook;
 import cse.oom.team14.member.model.MemberRegistry;
 import cse.oom.team14.seat.model.Seat;
@@ -47,7 +50,8 @@ import javax.swing.SwingConstants;
 public class StudyCafeFrame extends JFrame {
     private final List<Seat> seats = new ArrayList<>();
     private final List<SeatButton> buttons = new ArrayList<>();
-    private final CommandManager commandManager = new CommandManager(this::writeCommandLog);
+    private final DataStore store;
+    private final CommandManager commandManager = new CommandManager();
     private MemberRegistry memberRegistry;
     private OrderBook orderBook;
     private OrderPanel orderPanel;
@@ -56,8 +60,10 @@ public class StudyCafeFrame extends JFrame {
     private JTextArea logArea;
     private JLabel saveLabel;
 
-    public StudyCafeFrame() {
+    public StudyCafeFrame(DataStore store) {
         super("무인 스터디카페 좌석 및 음료 예약 시스템");
+        if (store == null) throw new IllegalArgumentException("store must not be null");
+        this.store = store;
         setLayout(new BorderLayout());
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
@@ -65,6 +71,7 @@ public class StudyCafeFrame extends JFrame {
         buildCenterTabs();
         buildControlBar();
         buildLogAndLegend();
+        registerCommandListeners();
         refreshAll();
 
         addWindowListener(new WindowAdapter() {
@@ -89,9 +96,7 @@ public class StudyCafeFrame extends JFrame {
     }
 
     private void loadData() {
-        DataManager dm = DataManager.getInstance();
-
-        List<Seat> loadedSeats = loadOrEmpty("좌석", dm::loadSeats);
+        List<Seat> loadedSeats = loadOrEmpty("좌석", store::loadSeats);
         if (loadedSeats.isEmpty()) {
             for (int i = 1; i <= 6; i++) seats.add(new Seat(i, 1, 1));
             for (int i = 7; i <= 12; i++) seats.add(new Seat(i, 1, 2));
@@ -100,27 +105,18 @@ public class StudyCafeFrame extends JFrame {
         }
         selectedSeat = seats.get(0);
 
-        memberRegistry = new MemberRegistry(loadOrEmpty("회원", dm::loadMembers));
-        orderBook = new OrderBook(loadOrEmpty("주문", dm::loadOrders));
+        memberRegistry = new MemberRegistry(loadOrEmpty("회원", store::loadMembers));
+        orderBook = new OrderBook(loadOrEmpty("주문", store::loadOrders));
     }
 
     private void saveData(String reason) {
-        DataManager dm = DataManager.getInstance();
         try {
-            dm.saveSeats(seats);
-            dm.saveMembers(memberRegistry.getMembers());
-            dm.saveOrders(orderBook.getOrders());
+            store.saveSeats(seats);
+            store.saveMembers(memberRegistry.getMembers());
+            store.saveOrders(orderBook.getOrders());
             saveLabel.setText("저장 완료 (" + reason + ", " + LocalTime.now() + ") — data/ 폴더");
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(this, "저장 실패: " + ex.getMessage());
-        }
-    }
-
-    private void writeCommandLog(String line) {
-        try {
-            DataManager.getInstance().appendCommandLog(line);
-        } catch (IOException e) {
-            System.err.println("명령 이력 저장 실패: " + e.getMessage());
         }
     }
 
@@ -204,10 +200,7 @@ public class StudyCafeFrame extends JFrame {
     private void runCommand(Command command) {
         try {
             commandManager.execute(command);
-            logLine(command.getDescription() + " 완료");
-            afterChange();
         } catch (IllegalStateException ex) {
-            logLine(command.getDescription() + " 실패: " + ex.getMessage());
             JOptionPane.showMessageDialog(this, ex.getMessage());
         }
     }
@@ -218,13 +211,10 @@ public class StudyCafeFrame extends JFrame {
             return;
         }
         try {
-            Command undone = commandManager.undo();
-            logLine(undone.getDescription() + " 되돌리기 완료");
+            commandManager.undo();
         } catch (IllegalStateException ex) {
-            logLine("되돌리기 실패: " + ex.getMessage());
             JOptionPane.showMessageDialog(this, ex.getMessage());
         }
-        afterChange();
     }
 
     private void doRedo() {
@@ -233,22 +223,38 @@ public class StudyCafeFrame extends JFrame {
             return;
         }
         try {
-            Command redone = commandManager.redo();
-            logLine(redone.getDescription() + " 다시 실행 완료");
+            commandManager.redo();
         } catch (IllegalStateException ex) {
-            logLine("다시 실행 실패: " + ex.getMessage());
             JOptionPane.showMessageDialog(this, ex.getMessage());
         }
-        afterChange();
     }
 
     private void doReset() {
-        seats.forEach(Seat::reset);
-        commandManager.clear();
-        selectedSeat = seats.get(0);
-        logLine("좌석 초기화 (되돌리기/다시실행 이력도 비움)");
-        refreshAll();
-        saveData("초기화");
+        runCommand(new ResetSeatsCommand(seats));
+    }
+
+    private void registerCommandListeners() {
+        commandManager.addListener(new CommandFileLogger(store));
+        commandManager.addListener(new CommandListener() {
+            @Override public void onExecuted(Command command) { report(command.getDescription() + " 완료"); }
+            @Override public void onUndone(Command command)   { report(command.getDescription() + " 되돌리기 완료"); }
+            @Override public void onRedone(Command command)   { report(command.getDescription() + " 다시 실행 완료"); }
+
+            @Override
+            public void onFailed(String action, Command command, RuntimeException cause) {
+                String what = switch (action) {
+                    case "UNDO" -> "되돌리기";
+                    case "REDO" -> "다시 실행";
+                    default -> "실행";
+                };
+                logLine(command.getDescription() + " " + what + " 실패: " + cause.getMessage());
+            }
+        });
+    }
+
+    private void report(String message) {
+        logLine(message);
+        afterChange();
     }
 
     private void buildLogAndLegend() {
@@ -265,7 +271,7 @@ public class StudyCafeFrame extends JFrame {
                 EmptyState.INSTANCE, ReservedState.INSTANCE, OccupiedState.INSTANCE,
                 AwayState.INSTANCE, CleaningState.INSTANCE);
         for (SeatState state : legendStates) {
-            legend.add(new JLabel(state.getName(), new ColorIcon(state.getColor()), SwingConstants.LEFT));
+            legend.add(new JLabel(state.getName(), new ColorIcon(SeatPalette.of(state)), SwingConstants.LEFT));
         }
         east.add(legend, BorderLayout.SOUTH);
 

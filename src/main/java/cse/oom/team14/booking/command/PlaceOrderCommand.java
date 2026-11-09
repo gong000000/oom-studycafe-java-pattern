@@ -1,40 +1,44 @@
 package cse.oom.team14.booking.command;
 
+import cse.oom.team14.member.model.Member;
+import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
 import cse.oom.team14.order.model.OrderBook;
 import cse.oom.team14.order.state.ReceivedState;
 
-public class PlaceOrderCommand implements Command {
+public final class PlaceOrderCommand extends AbstractCommand {
     private final OrderBook orderBook;
-    private final Order order;
-    private boolean executed;
+    private final Member member;
+    private final Drink drink;
+    private Order order;
 
-    public PlaceOrderCommand(OrderBook orderBook, Order order) {
+    public PlaceOrderCommand(OrderBook orderBook, Member member, Drink drink) {
         if (orderBook == null) throw new IllegalArgumentException("orderBook must not be null");
-        if (order == null) throw new IllegalArgumentException("order must not be null");
+        if (member == null) throw new IllegalArgumentException("member must not be null");
+        if (drink == null) throw new IllegalArgumentException("drink must not be null");
         this.orderBook = orderBook;
-        this.order = order;
+        this.member = member;
+        this.drink = drink;
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new IllegalStateException("이미 실행된 명령입니다.");
+    protected void doExecute() {
+        if (order == null) order = orderBook.createOrder(member, drink);
         orderBook.add(order);
-        executed = true;
     }
 
     @Override
-    public void undo() {
-        if (!executed) throw new IllegalStateException("실행되지 않았거나 이미 되돌린 명령입니다.");
+    protected void doUndo() {
         if (order.getState() != ReceivedState.INSTANCE) {
             throw new IllegalStateException("이미 처리가 시작된 주문은 접수를 되돌릴 수 없습니다.");
         }
         orderBook.remove(order);
-        executed = false;
     }
 
     @Override
     public String getDescription() {
-        return order.getDisplayName() + " — 주문 (" + order.getMemberName() + ")";
+        String who = (member.getName() == null || member.getName().isBlank()) ? member.getMemberId() : member.getName();
+        String what = (order == null) ? "주문 — " + drink.getLabel() : order.getDisplayName() + " — 주문";
+        return what + " (" + who + ")";
     }
 }

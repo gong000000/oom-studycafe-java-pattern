@@ -8,7 +8,7 @@ public class CancelOrderCommand extends OrderCommand {
     }
 
     @Override
-    protected void doExecute() {
+    protected void perform() {
         order.cancel();
     }
 }

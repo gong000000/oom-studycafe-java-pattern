@@ -8,7 +8,7 @@ public class StartPreparingCommand extends OrderCommand {
     }
 
     @Override
-    protected void doExecute() {
+    protected void perform() {
         order.startPreparing();
     }
 }

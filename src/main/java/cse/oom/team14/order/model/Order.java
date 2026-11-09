@@ -2,7 +2,6 @@ package cse.oom.team14.order.model;
 
 import cse.oom.team14.order.state.OrderState;
 import cse.oom.team14.order.state.ReceivedState;
-import java.awt.Color;
 import java.io.Serializable;
 
 public class Order implements Serializable {
@@ -24,19 +23,18 @@ public class Order implements Serializable {
         this.state = ReceivedState.INSTANCE;
     }
 
-    public void startPreparing()  { state.startPreparing(this); }
-    public void finishPreparing() { state.finishPreparing(this); }
-    public void pickUp()          { state.pickUp(this); }
-    public void cancel()          { state.cancel(this); }
+    public void startPreparing()  { state = state.startPreparing(); }
+    public void finishPreparing() { state = state.finishPreparing(); }
+    public void pickUp()          { state = state.pickUp(); }
+    public void cancel()          { state = state.cancel(); }
 
-    public void changeState(OrderState next) {
-        if (next == null) throw new IllegalArgumentException("next state must not be null");
-        this.state = next;
+    public void restore(OrderState previous) {
+        if (previous == null) throw new IllegalArgumentException("previous state must not be null");
+        this.state = previous;
     }
 
     public OrderState getState() { return state; }
     public String getStateName() { return state.getName(); }
-    public Color getStateColor() { return state.getColor(); }
     public int getOrderId() { return orderId; }
     public String getMemberId() { return memberId; }
     public String getMemberName() { return memberName; }

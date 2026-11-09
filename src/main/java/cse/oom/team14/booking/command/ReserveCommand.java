@@ -8,7 +8,7 @@ public class ReserveCommand extends SeatCommand {
     }
 
     @Override
-    protected void doExecute() {
+    protected void perform() {
         seat.reserve();
     }
 }

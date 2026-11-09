@@ -16,44 +16,52 @@ class OrderCommandTest {
     private final Member member = new Member("m1", "홍길동", "010-0000-0000");
 
     private Order placedOrder(OrderBook book) {
-        Order order = book.createOrder(member, Drink.AMERICANO);
-        new PlaceOrderCommand(book, order).execute();
-        return order;
+        new PlaceOrderCommand(book, member, Drink.AMERICANO).execute();
+        return book.getOrders().get(book.size() - 1);
     }
 
     @Test
-    void placeOrderAddsAndUndoRemoves() {
+    void placeOrderCreatesOrderInsideCommandAndUndoRemoves() {
         OrderBook book = new OrderBook();
-        Order order = book.createOrder(member, Drink.LATTE);
-        Command place = new PlaceOrderCommand(book, order);
+        Command place = new PlaceOrderCommand(book, member, Drink.LATTE);
+        assertEquals(0, book.size());
 
         place.execute();
         assertEquals(1, book.size());
-        assertTrue(book.getOrders().contains(order));
+        assertEquals(1, book.getOrders().get(0).getOrderId());
+        assertEquals("m1", book.getOrders().get(0).getMemberId());
 
         place.undo();
         assertEquals(0, book.size());
     }
 
     @Test
-    void placeOrderCanBeRedoneAfterUndo() {
+    void creatingCommandDoesNotConsumeOrderId() {
         OrderBook book = new OrderBook();
-        Order order = book.createOrder(member, Drink.LATTE);
+        new PlaceOrderCommand(book, member, Drink.LATTE);
+        new PlaceOrderCommand(book, member, Drink.LATTE).execute();
+        assertEquals(1, book.getOrders().get(0).getOrderId());
+    }
+
+    @Test
+    void placeOrderCanBeRedoneAfterUndoWithSameOrder() {
+        OrderBook book = new OrderBook();
         CommandManager m = new CommandManager();
-        m.execute(new PlaceOrderCommand(book, order));
+        m.execute(new PlaceOrderCommand(book, member, Drink.LATTE));
+        Order first = book.getOrders().get(0);
         m.undo();
         m.redo();
         assertEquals(1, book.size());
-        assertSame(order, book.getOrders().get(0));
+        assertSame(first, book.getOrders().get(0));
+        assertEquals(1, first.getOrderId());
     }
 
     @Test
     void placeOrderUndoBlockedOnceProcessingStarted() {
         OrderBook book = new OrderBook();
-        Order order = book.createOrder(member, Drink.LATTE);
-        Command place = new PlaceOrderCommand(book, order);
+        Command place = new PlaceOrderCommand(book, member, Drink.LATTE);
         place.execute();
-        order.startPreparing();
+        book.getOrders().get(0).startPreparing();
 
         assertThrows(IllegalStateException.class, place::undo);
         assertEquals(1, book.size());
@@ -62,34 +70,43 @@ class OrderCommandTest {
     @Test
     void placeOrderCannotRunTwiceOrUndoBeforeRun() {
         OrderBook book = new OrderBook();
-        Order order = book.createOrder(member, Drink.LATTE);
-        Command place = new PlaceOrderCommand(book, order);
+        Command place = new PlaceOrderCommand(book, member, Drink.LATTE);
         assertThrows(IllegalStateException.class, place::undo);
         place.execute();
         assertThrows(IllegalStateException.class, place::execute);
     }
 
     @Test
-    void placeOrderDescription() {
+    void placeOrderDescriptionBeforeAndAfterExecute() {
         OrderBook book = new OrderBook();
-        Order order = book.createOrder(member, Drink.AMERICANO);
-        assertEquals("주문 #1 아메리카노 — 주문 (홍길동)", new PlaceOrderCommand(book, order).getDescription());
+        Command place = new PlaceOrderCommand(book, member, Drink.AMERICANO);
+        assertEquals("주문 — 아메리카노 (홍길동)", place.getDescription());
+        place.execute();
+        assertEquals("주문 #1 아메리카노 — 주문 (홍길동)", place.getDescription());
+    }
+
+    @Test
+    void placeOrderDescriptionFallsBackToMemberIdWhenNameMissing() {
+        OrderBook book = new OrderBook();
+        Member anonymous = new Member("m9", null, "010");
+        assertEquals("주문 — 아메리카노 (m9)", new PlaceOrderCommand(book, anonymous, Drink.AMERICANO).getDescription());
     }
 
     @Test
     void placeOrderRejectsNulls() {
         OrderBook book = new OrderBook();
-        assertThrows(IllegalArgumentException.class, () -> new PlaceOrderCommand(null, book.createOrder(member, Drink.LATTE)));
-        assertThrows(IllegalArgumentException.class, () -> new PlaceOrderCommand(book, null));
+        assertThrows(IllegalArgumentException.class, () -> new PlaceOrderCommand(null, member, Drink.LATTE));
+        assertThrows(IllegalArgumentException.class, () -> new PlaceOrderCommand(book, null, Drink.LATTE));
+        assertThrows(IllegalArgumentException.class, () -> new PlaceOrderCommand(book, member, null));
     }
 
     @Test
     void fullOrderLifecycleThroughCommandsAndBack() {
         OrderBook book = new OrderBook();
-        Order order = book.createOrder(member, Drink.AMERICANO);
         CommandManager m = new CommandManager();
 
-        m.execute(new PlaceOrderCommand(book, order));
+        m.execute(new PlaceOrderCommand(book, member, Drink.AMERICANO));
+        Order order = book.getOrders().get(0);
         m.execute(new StartPreparingCommand(order));
         m.execute(new FinishPreparingCommand(order));
         m.execute(new PickUpCommand(order));

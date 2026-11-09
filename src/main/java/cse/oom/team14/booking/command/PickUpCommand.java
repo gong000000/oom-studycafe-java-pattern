@@ -8,7 +8,7 @@ public class PickUpCommand extends OrderCommand {
     }
 
     @Override
-    protected void doExecute() {
+    protected void perform() {
         order.pickUp();
     }
 }

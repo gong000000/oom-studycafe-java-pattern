@@ -1,7 +1,8 @@
 package cse.oom.team14.common.singleton;
 
-import cse.oom.team14.order.model.Order;
+import cse.oom.team14.common.DataStore;
 import cse.oom.team14.member.model.Member;
+import cse.oom.team14.order.model.Order;
 import cse.oom.team14.seat.model.Seat;
 import java.io.File;
 import java.io.FileInputStream;
@@ -18,8 +19,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class DataManager implements Serializable {
-    private static final long serialVersionUID = 1L;
+public final class DataManager implements DataStore {
     public static final String DATA_DIR_PROPERTY = "studycafe.data.dir";
     private static final String DEFAULT_DATA_DIR = "data";
     private static final String SEATS_FILE = "seats.dat";
@@ -38,40 +38,16 @@ public final class DataManager implements Serializable {
         return Holder.INSTANCE;
     }
 
-    private Object readResolve() {
-        return getInstance();
-    }
+    @Override public synchronized void saveSeats(List<Seat> seats) throws IOException { saveList(SEATS_FILE, seats); }
+    @Override public synchronized List<Seat> loadSeats() throws IOException, ClassNotFoundException { return loadList(SEATS_FILE); }
 
-    public synchronized void saveSeats(List<Seat> seats) throws IOException {
-        writeFile(SEATS_FILE, new ArrayList<>(seats));
-    }
+    @Override public synchronized void saveMembers(List<Member> members) throws IOException { saveList(MEMBERS_FILE, members); }
+    @Override public synchronized List<Member> loadMembers() throws IOException, ClassNotFoundException { return loadList(MEMBERS_FILE); }
 
-    @SuppressWarnings("unchecked")
-    public synchronized List<Seat> loadSeats() throws IOException, ClassNotFoundException {
-        Object obj = readFile(SEATS_FILE);
-        return obj == null ? new ArrayList<>() : (List<Seat>) obj;
-    }
+    @Override public synchronized void saveOrders(List<Order> orders) throws IOException { saveList(ORDERS_FILE, orders); }
+    @Override public synchronized List<Order> loadOrders() throws IOException, ClassNotFoundException { return loadList(ORDERS_FILE); }
 
-    public synchronized void saveMembers(List<Member> members) throws IOException {
-        writeFile(MEMBERS_FILE, new ArrayList<>(members));
-    }
-
-    @SuppressWarnings("unchecked")
-    public synchronized List<Member> loadMembers() throws IOException, ClassNotFoundException {
-        Object obj = readFile(MEMBERS_FILE);
-        return obj == null ? new ArrayList<>() : (List<Member>) obj;
-    }
-
-    public synchronized void saveOrders(List<Order> orders) throws IOException {
-        writeFile(ORDERS_FILE, new ArrayList<>(orders));
-    }
-
-    @SuppressWarnings("unchecked")
-    public synchronized List<Order> loadOrders() throws IOException, ClassNotFoundException {
-        Object obj = readFile(ORDERS_FILE);
-        return obj == null ? new ArrayList<>() : (List<Order>) obj;
-    }
-
+    @Override
     public synchronized void appendCommandLog(String line) throws IOException {
         File dir = dataDir();
         dir.mkdirs();
@@ -81,6 +57,7 @@ public final class DataManager implements Serializable {
         }
     }
 
+    @Override
     public synchronized List<String> readCommandLog() throws IOException {
         File f = new File(dataDir(), COMMAND_LOG_FILE);
         if (!f.exists()) {
@@ -93,21 +70,22 @@ public final class DataManager implements Serializable {
         return new File(System.getProperty(DATA_DIR_PROPERTY, DEFAULT_DATA_DIR));
     }
 
-    private void writeFile(String fileName, Object data) throws IOException {
+    private <T extends Serializable> void saveList(String fileName, List<T> items) throws IOException {
         File dir = dataDir();
         dir.mkdirs();
         try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(new File(dir, fileName)))) {
-            oos.writeObject(data);
+            oos.writeObject(new ArrayList<>(items));
         }
     }
 
-    private Object readFile(String fileName) throws IOException, ClassNotFoundException {
+    @SuppressWarnings("unchecked")
+    private <T> List<T> loadList(String fileName) throws IOException, ClassNotFoundException {
         File f = new File(dataDir(), fileName);
         if (!f.exists()) {
-            return null;
+            return new ArrayList<>();
         }
         try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(f))) {
-            return ois.readObject();
+            return (List<T>) ois.readObject();
         }
     }
 }

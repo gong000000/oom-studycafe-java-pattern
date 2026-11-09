@@ -8,7 +8,7 @@ public class CancelCommand extends SeatCommand {
     }
 
     @Override
-    protected void doExecute() {
+    protected void perform() {
         seat.cancel();
     }
 }

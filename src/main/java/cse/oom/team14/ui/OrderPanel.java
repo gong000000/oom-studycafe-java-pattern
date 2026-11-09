@@ -106,8 +106,7 @@ public class OrderPanel extends JPanel {
             return;
         }
         Drink drink = (Drink) drinkCombo.getSelectedItem();
-        Order order = orderBook.createOrder(member, drink);
-        commandRunner.accept(new PlaceOrderCommand(orderBook, order));
+        commandRunner.accept(new PlaceOrderCommand(orderBook, member, drink));
     }
 
     private void registerMember() {
@@ -186,7 +185,7 @@ public class OrderPanel extends JPanel {
             if (value instanceof Order o) {
                 label.setText(String.format("#%d   %s   ·   %s   %,d원   [%s]",
                         o.getOrderId(), o.getMemberName(), o.getDrink().getLabel(), o.getPrice(), o.getStateName()));
-                if (!isSelected) label.setForeground(o.getStateColor());
+                if (!isSelected) label.setForeground(OrderPalette.of(o.getState()));
             }
             return label;
         }

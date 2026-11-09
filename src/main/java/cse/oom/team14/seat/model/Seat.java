@@ -2,7 +2,6 @@ package cse.oom.team14.seat.model;
 
 import cse.oom.team14.seat.state.EmptyState;
 import cse.oom.team14.seat.state.SeatState;
-import java.awt.Color;
 import java.io.Serializable;
 
 public class Seat implements Serializable {
@@ -22,25 +21,23 @@ public class Seat implements Serializable {
         this.state = EmptyState.INSTANCE;
     }
 
-    public void reserve()  { state.reserve(this); }
-    public void cancel()   { state.cancel(this); }
-    public void checkIn()  { state.checkIn(this); }
-    public void checkOut() { state.checkOut(this); }
-    public void goOut()    { state.goOut(this); }
-    public void back()     { state.back(this); }
-    public void clean()    { state.clean(this); }
+    public void reserve()  { state = state.reserve(); }
+    public void cancel()   { state = state.cancel(); }
+    public void checkIn()  { state = state.checkIn(); }
+    public void checkOut() { state = state.checkOut(); }
+    public void goOut()    { state = state.goOut(); }
+    public void back()     { state = state.back(); }
+    public void clean()    { state = state.clean(); }
 
-    public void reset()    { this.state = EmptyState.INSTANCE; }
+    public void reset() { this.state = EmptyState.INSTANCE; }
 
-    public void changeState(SeatState next) {
-        if (next == null) throw new IllegalArgumentException("next state must not be null");
-        this.state = next;
+    public void restore(SeatState previous) {
+        if (previous == null) throw new IllegalArgumentException("previous state must not be null");
+        this.state = previous;
     }
 
     public SeatState getState() { return state; }
     public String getStateName() { return state.getName(); }
-    public Color getStateColor() { return state.getColor(); }
-    public boolean isVacant() { return state.isEmpty(); }
     public int getSeatNumber() { return seatNumber; }
     public int getFloor() { return floor; }
     public int getZone() { return zone; }

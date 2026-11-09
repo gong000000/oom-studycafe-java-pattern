@@ -13,6 +13,6 @@ public abstract class SeatCommand extends StateCommand<SeatState> {
     }
 
     @Override protected SeatState currentState() { return seat.getState(); }
-    @Override protected void restoreState(SeatState state) { seat.changeState(state); }
+    @Override protected void restoreState(SeatState state) { seat.restore(state); }
     @Override protected String subject() { return seat.getDisplayName(); }
 }

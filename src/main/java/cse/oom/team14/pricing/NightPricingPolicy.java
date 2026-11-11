@@ -15,10 +15,6 @@ public record NightPricingPolicy(ZoneId zone, LocalTime startsAt, LocalTime ends
         }
     }
 
-    public static NightPricingPolicy demonstration() {
-        return new NightPricingPolicy(ZoneId.of("Asia/Seoul"), LocalTime.of(22, 0), LocalTime.of(6, 0), 20);
-    }
-
     boolean includes(TimeRange reservation) {
         LocalDate arrivalDate = reservation.start().atZone(zone).toLocalDate();
         return windowContains(arrivalDate, reservation) || windowContains(arrivalDate.minusDays(1), reservation);

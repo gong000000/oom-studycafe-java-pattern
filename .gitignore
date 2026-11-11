@@ -23,3 +23,7 @@ nbproject/private/
 
 # Runtime data (직렬화 파일은 커밋하지 않는다)
 /data/*.dat
+/data/*.log
+
+# 첨부 파일
+*.zip

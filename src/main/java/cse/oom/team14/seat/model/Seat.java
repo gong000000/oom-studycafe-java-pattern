@@ -42,9 +42,16 @@ public class Seat implements Serializable {
     public int getFloor() { return floor; }
     public int getZone() { return zone; }
 
+    public String getSeatKey() {
+        return floor + "F/" + zoneName() + "/" + seatNumber;
+    }
+
     public String getDisplayName() {
-        char zoneName = (char) ('A' + zone - 1);
-        return floor + "F " + zoneName + "-" + seatNumber;
+        return floor + "F " + zoneName() + "-" + seatNumber;
+    }
+
+    private char zoneName() {
+        return (char) ('A' + zone - 1);
     }
 
     @Override

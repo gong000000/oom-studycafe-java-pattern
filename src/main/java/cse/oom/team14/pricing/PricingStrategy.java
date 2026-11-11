@@ -1,5 +1,7 @@
 package cse.oom.team14.pricing;
 
-interface PricingStrategy {
+public interface PricingStrategy {
+    String id();
+    boolean supports(PricingRequest request);
     PricingQuote calculate(PricingRequest request);
 }

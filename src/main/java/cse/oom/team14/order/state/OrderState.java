@@ -8,4 +8,6 @@ public interface OrderState extends Serializable {
     OrderState finishPreparing();
     OrderState pickUp();
     OrderState cancel();
+
+    default boolean isReceived() { return false; }
 }

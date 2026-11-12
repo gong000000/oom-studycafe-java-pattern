@@ -3,6 +3,7 @@ package cse.oom.team14.booking.command;
 import cse.oom.team14.common.DataStore;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.order.model.Order;
+import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.seat.model.Seat;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -11,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CommandFileLoggerTest {
-    
+
     private static final class InMemoryStore implements DataStore {
         final List<String> lines = new ArrayList<>();
         boolean failOnAppend;
@@ -27,6 +28,8 @@ class CommandFileLoggerTest {
         @Override public List<Member> loadMembers() { return new ArrayList<>(); }
         @Override public void saveOrders(List<Order> orders) { }
         @Override public List<Order> loadOrders() { return new ArrayList<>(); }
+        @Override public void saveReservations(List<Reservation> reservations) { }
+        @Override public List<Reservation> loadReservations() { return new ArrayList<>(); }
     }
 
     @Test

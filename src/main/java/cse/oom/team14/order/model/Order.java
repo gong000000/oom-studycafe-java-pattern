@@ -33,6 +33,7 @@ public class Order implements Serializable {
         this.state = previous;
     }
 
+    public boolean isReceived() { return state.isReceived(); }
     public OrderState getState() { return state; }
     public String getStateName() { return state.getName(); }
     public int getOrderId() { return orderId; }

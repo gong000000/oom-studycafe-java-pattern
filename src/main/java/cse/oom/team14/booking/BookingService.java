@@ -1,30 +1,38 @@
 package cse.oom.team14.booking;
 
 import cse.oom.team14.booking.command.CancelCommand;
+import cse.oom.team14.booking.command.CheckInCommand;
+import cse.oom.team14.booking.command.ClearReservationsCommand;
+import cse.oom.team14.booking.command.Command;
 import cse.oom.team14.booking.command.CommandManager;
+import cse.oom.team14.booking.command.MacroCommand;
+import cse.oom.team14.booking.command.PutReservationCommand;
+import cse.oom.team14.booking.command.RemoveReservationCommand;
 import cse.oom.team14.booking.command.ReserveCommand;
+import cse.oom.team14.booking.command.ResetSeatsCommand;
+import cse.oom.team14.pricing.PriceQuoter;
 import cse.oom.team14.pricing.PricingQuote;
 import cse.oom.team14.pricing.PricingRequest;
-import cse.oom.team14.pricing.PricingService;
 import cse.oom.team14.pricing.TicketSelection;
 import cse.oom.team14.pricing.TimeRange;
+import cse.oom.team14.reservation.model.Reservation;
+import cse.oom.team14.reservation.model.ReservationBook;
 import cse.oom.team14.seat.model.Seat;
-import cse.oom.team14.seat.state.ReservedState;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 public final class BookingService {
-    private final PricingService pricing;
-    private final CommandManager commandManager;
-    private final Map<String, Reservation> reservations = new LinkedHashMap<>();
+    private final PriceQuoter pricing;
+    private final CommandManager commands;
+    private final ReservationBook book;
 
-    public BookingService(PricingService pricing, CommandManager commandManager) {
+    public BookingService(PriceQuoter pricing, CommandManager commands, ReservationBook book) {
         if (pricing == null) throw new IllegalArgumentException("요금 서비스가 필요합니다.");
-        if (commandManager == null) throw new IllegalArgumentException("명령 관리자가 필요합니다.");
+        if (commands == null) throw new IllegalArgumentException("명령 관리자가 필요합니다.");
+        if (book == null) throw new IllegalArgumentException("예약 기록 저장소가 필요합니다.");
         this.pricing = pricing;
-        this.commandManager = commandManager;
+        this.commands = commands;
+        this.book = book;
     }
 
     public PricingQuote quote(Seat seat, TimeRange period, TicketSelection selection) {
@@ -32,27 +40,44 @@ public final class BookingService {
     }
 
     public Reservation reserve(String memberId, Seat seat, TimeRange period, TicketSelection selection) {
-        PricingQuote quote = quote(seat, period, selection);
-        commandManager.execute(new ReserveCommand(seat));
-        Reservation reservation = new Reservation(memberId, seat.getSeatKey(), period,
-                quote.seatFeeWon(), quote.strategyId());
-        reservations.put(seat.getSeatKey(), reservation);
+                PricingQuote quote = quote(seat, period, selection);
+        Reservation reservation = new Reservation(memberId, seat.getSeatKey(), period, quote.charge());
+        commands.execute(new MacroCommand(
+                seat.getDisplayName() + " — 예약 (" + memberId + ", " + quote.seatFeeWon() + "원, " + quote.policyName() + ")",
+                List.of(new ReserveCommand(seat), new PutReservationCommand(book, reservation))));
         return reservation;
     }
 
     public void cancel(Seat seat) {
-        commandManager.execute(new CancelCommand(seat));
-        reservations.remove(seat.getSeatKey());
+        commands.execute(withRecordRemoval(seat, "예약취소", new CancelCommand(seat)));
+    }
+
+    public void checkIn(Seat seat) {
+        commands.execute(withRecordRemoval(seat, "입실", new CheckInCommand(seat)));
+    }
+
+    public void resetSeats(List<Seat> seats) {
+        commands.execute(new MacroCommand("좌석 전체 초기화",
+                List.of(new ResetSeatsCommand(seats), new ClearReservationsCommand(book))));
     }
 
     public Optional<Reservation> find(Seat seat) {
-        if (!(seat.getState() instanceof ReservedState)) {
-            return Optional.empty();
-        }
-        return Optional.ofNullable(reservations.get(seat.getSeatKey()));
+        return book.find(seat.getSeatKey());
     }
 
     public List<Reservation> reservations() {
-        return List.copyOf(reservations.values());
+        return book.all();
+    }
+
+    public void restore(List<Reservation> saved) {
+        book.putAll(saved);
+    }
+
+    private Command withRecordRemoval(Seat seat, String label, Command seatCommand) {
+        if (book.find(seat.getSeatKey()).isEmpty()) {
+            return seatCommand;
+        }
+        return new MacroCommand(seat.getDisplayName() + " — " + label,
+                List.of(seatCommand, new RemoveReservationCommand(book, seat.getSeatKey())));
     }
 }

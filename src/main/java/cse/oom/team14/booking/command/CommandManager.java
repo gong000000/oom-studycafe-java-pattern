@@ -21,7 +21,7 @@ public class CommandManager {
         try {
             command.execute();
         } catch (RuntimeException e) {
-            fire(l -> l.onFailed("EXECUTE", command, e));
+            fire(l -> l.onFailed(CommandAction.EXECUTE, command, e));
             throw e;
         }
         undoStack.push(command);
@@ -37,7 +37,7 @@ public class CommandManager {
         try {
             command.undo();
         } catch (RuntimeException e) {
-            fire(l -> l.onFailed("UNDO", command, e));
+            fire(l -> l.onFailed(CommandAction.UNDO, command, e));
             throw e;
         }
         redoStack.push(command);
@@ -53,7 +53,7 @@ public class CommandManager {
         try {
             command.execute();
         } catch (RuntimeException e) {
-            fire(l -> l.onFailed("REDO", command, e));
+            fire(l -> l.onFailed(CommandAction.REDO, command, e));
             throw e;
         }
         undoStack.push(command);
@@ -74,7 +74,9 @@ public class CommandManager {
         for (CommandListener listener : listeners) {
             try {
                 event.accept(listener);
-            } catch (RuntimeException ignored) { }
+            } catch (RuntimeException e) {
+                System.err.println("명령 리스너 오류(" + listener.getClass().getSimpleName() + "): " + e);
+            }
         }
     }
 }

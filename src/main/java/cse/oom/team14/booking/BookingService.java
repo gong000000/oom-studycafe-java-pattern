@@ -1,10 +1,14 @@
 package cse.oom.team14.booking;
 
+import cse.oom.team14.booking.command.BackCommand;
 import cse.oom.team14.booking.command.CancelCommand;
 import cse.oom.team14.booking.command.CheckInCommand;
+import cse.oom.team14.booking.command.CheckOutCommand;
+import cse.oom.team14.booking.command.CleanCommand;
 import cse.oom.team14.booking.command.ClearReservationsCommand;
 import cse.oom.team14.booking.command.Command;
 import cse.oom.team14.booking.command.CommandManager;
+import cse.oom.team14.booking.command.GoOutCommand;
 import cse.oom.team14.booking.command.MacroCommand;
 import cse.oom.team14.booking.command.PutReservationCommand;
 import cse.oom.team14.booking.command.RemoveReservationCommand;
@@ -40,7 +44,7 @@ public final class BookingService {
     }
 
     public Reservation reserve(String memberId, Seat seat, TimeRange period, TicketSelection selection) {
-                PricingQuote quote = quote(seat, period, selection);
+        PricingQuote quote = quote(seat, period, selection);
         Reservation reservation = new Reservation(memberId, seat.getSeatKey(), period, quote.charge());
         commands.execute(new MacroCommand(
                 seat.getDisplayName() + " — 예약 (" + memberId + ", " + quote.seatFeeWon() + "원, " + quote.policyName() + ")",
@@ -55,6 +59,11 @@ public final class BookingService {
     public void checkIn(Seat seat) {
         commands.execute(withRecordRemoval(seat, "입실", new CheckInCommand(seat)));
     }
+
+    public void goOut(Seat seat)    { commands.execute(new GoOutCommand(seat)); }
+    public void back(Seat seat)     { commands.execute(new BackCommand(seat)); }
+    public void checkOut(Seat seat) { commands.execute(new CheckOutCommand(seat)); }
+    public void clean(Seat seat)    { commands.execute(new CleanCommand(seat)); }
 
     public void resetSeats(List<Seat> seats) {
         commands.execute(new MacroCommand("좌석 전체 초기화",

@@ -49,6 +49,36 @@ class BookingServiceTest {
     }
 
     @Test
+    void everySeatActionGoesThroughTheServiceAndIsUndoable() {
+        Seat seat = new Seat(8, 1, 1);
+        reserve(seat);
+        service.checkIn(seat);
+        service.goOut(seat);
+        assertEquals("외출", seat.getStateName());
+        service.back(seat);
+        assertEquals("사용중", seat.getStateName());
+        service.checkOut(seat);
+        assertEquals("퇴실정리중", seat.getStateName());
+        service.clean(seat);
+        assertTrue(seat.isEmpty());
+        assertEquals(6, commandManager.size());
+
+        commandManager.undo();
+        assertEquals("퇴실정리중", seat.getStateName());
+        commandManager.undo();
+        assertEquals("사용중", seat.getStateName());
+    }
+
+    @Test
+    void aRejectedSeatActionIsNotRecorded() {
+        Seat seat = new Seat(9, 1, 1);
+
+        assertThrows(IllegalStateException.class, () -> service.goOut(seat));
+
+        assertEquals(0, commandManager.size());
+    }
+
+    @Test
     void reservePricesTheTicketAndMovesTheSeatToReserved() {
         Seat seat = new Seat(3, 1, 1);
 

@@ -7,7 +7,7 @@ import cse.oom.team14.seat.model.Seat;
 import java.io.IOException;
 import java.util.List;
 
-public interface DataStore {
+public interface DataStore extends CommandLogStore {
     void saveSeats(List<Seat> seats) throws IOException;
     List<Seat> loadSeats() throws IOException, ClassNotFoundException;
 
@@ -19,7 +19,4 @@ public interface DataStore {
 
     void saveReservations(List<Reservation> reservations) throws IOException;
     List<Reservation> loadReservations() throws IOException, ClassNotFoundException;
-
-    void appendCommandLog(String line) throws IOException;
-    List<String> readCommandLog() throws IOException;
 }

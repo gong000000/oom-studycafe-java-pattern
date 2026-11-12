@@ -1,12 +1,12 @@
 package cse.oom.team14.booking.command;
 
-import cse.oom.team14.common.DataStore;
+import cse.oom.team14.common.CommandLogStore;
 import java.io.IOException;
 
 public final class CommandFileLogger implements CommandListener {
-    private final DataStore store;
+    private final CommandLogStore store;
 
-    public CommandFileLogger(DataStore store) {
+    public CommandFileLogger(CommandLogStore store) {
         if (store == null) throw new IllegalArgumentException("store must not be null");
         this.store = store;
     }
@@ -16,8 +16,8 @@ public final class CommandFileLogger implements CommandListener {
     @Override public void onRedone(Command command)   { write("REDO | " + command.getDescription()); }
 
     @Override
-    public void onFailed(String action, Command command, RuntimeException cause) {
-        write(action + " FAILED | " + command.getDescription() + " | " + cause.getMessage());
+    public void onFailed(CommandAction action, Command command, RuntimeException cause) {
+        write(action.name() + " FAILED | " + command.getDescription() + " | " + cause.getMessage());
     }
 
     private void write(String line) {

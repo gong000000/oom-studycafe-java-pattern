@@ -1,5 +1,6 @@
 package cse.oom.team14.booking.command;
 
+import cse.oom.team14.common.CommandLogStore;
 import cse.oom.team14.common.DataStore;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.order.model.Order;
@@ -62,6 +63,21 @@ class CommandFileLoggerTest {
         m.execute(new ReserveCommand(seat));
         assertEquals("예약", seat.getStateName());
         assertTrue(store.lines.isEmpty());
+    }
+
+    @Test
+    void worksWithAnyMinimalCommandLogStore() {
+        List<String> lines = new ArrayList<>();
+        CommandLogStore minimal = new CommandLogStore() {
+            @Override public void appendCommandLog(String line) { lines.add(line); }
+            @Override public List<String> readCommandLog() { return lines; }
+        };
+        CommandManager m = new CommandManager();
+        m.addListener(new CommandFileLogger(minimal));
+
+        m.execute(new ReserveCommand(new Seat(1, 1, 1)));
+
+        assertEquals(List.of("EXECUTE | 1F A-1 — 예약"), lines);
     }
 
     @Test

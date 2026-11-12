@@ -1,8 +1,5 @@
 package cse.oom.team14.pricing;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-
 public final class NightDiscountDecorator implements PricingStrategy {
     private final PricingStrategy base;
     private final NightPricingPolicy policy;
@@ -28,9 +25,8 @@ public final class NightDiscountDecorator implements PricingStrategy {
         if (!policy.includes(request.reservation())) {
             return quote;
         }
-        BigDecimal multiplier = BigDecimal.valueOf(100 - policy.discountPercent()).movePointLeft(2);
-        long discountedFee = BigDecimal.valueOf(quote.seatFeeWon()).multiply(multiplier)
-                .setScale(0, RoundingMode.DOWN).longValueExact();
-        return PricingQuote.of(this, discountedFee, request);
+        long discountedFee = quote.seatFeeWon() * (100 - policy.discountPercent()) / 100;
+        Charge charge = new Charge(id(), quote.policyName() + " + " + displayName(), discountedFee);
+        return new PricingQuote(charge, request);
     }
 }

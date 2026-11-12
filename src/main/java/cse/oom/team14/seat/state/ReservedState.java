@@ -9,7 +9,7 @@ public final class ReservedState extends AbstractSeatState {
 
     private Object readResolve() { return INSTANCE; }
 
-    @Override public String getName() { return "예약"; }
+    @Override public SeatStatus status() { return SeatStatus.RESERVED; }
     @Override public SeatState cancel() { return EmptyState.INSTANCE; }
     @Override public SeatState checkIn() { return OccupiedState.INSTANCE; }
 }

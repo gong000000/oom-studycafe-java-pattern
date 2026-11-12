@@ -2,6 +2,7 @@ package cse.oom.team14.pricing;
 
 import java.time.Duration;
 import static cse.oom.team14.pricing.PricingRejectedException.Reason.TICKET_DURATION_EXCEEDED;
+import static cse.oom.team14.pricing.PricingRejectedException.Reason.UNSUPPORTED_TICKET;
 
 public final class HourlyStrategy implements PricingStrategy {
     private final PriceList prices;
@@ -21,7 +22,9 @@ public final class HourlyStrategy implements PricingStrategy {
 
     @Override
     public PricingQuote calculate(PricingRequest request) {
-        TicketSelection.SingleUse ticket = (TicketSelection.SingleUse) request.selection();
+        if (!(request.selection() instanceof TicketSelection.SingleUse ticket)) {
+            throw new PricingRejectedException(UNSUPPORTED_TICKET);
+        }
         long price = prices.singleUsePrice(ticket.hours());
         if (request.reservation().duration().compareTo(Duration.ofHours(ticket.hours())) > 0) {
             throw new PricingRejectedException(TICKET_DURATION_EXCEEDED);

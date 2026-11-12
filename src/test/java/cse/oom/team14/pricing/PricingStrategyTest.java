@@ -52,7 +52,7 @@ class PricingStrategyTest {
                 SEAT_KEY, new TicketSelection.SingleUse(2)));
 
         assertEquals("NIGHT_DISCOUNT", quote.strategyId());
-        assertEquals("심야할인", quote.policyName());
+        assertEquals("시간제 + 심야할인", quote.policyName());
         assertEquals(2_400, quote.seatFeeWon());
     }
 
@@ -62,7 +62,7 @@ class PricingStrategyTest {
                 range("2026-11-10T22:00", "2026-11-11T00:00"), SEAT_KEY, new TicketSelection.SingleUse(4)));
 
         assertEquals("NIGHT_DISCOUNT", quote.strategyId());
-        assertEquals("심야할인", quote.policyName());
+        assertEquals("시간제 + 심야할인", quote.policyName());
         assertEquals(4_500, quote.seatFeeWon());
     }
 
@@ -203,6 +203,7 @@ class PricingStrategyTest {
                 SEAT_KEY, new TicketSelection.SingleUse(2)));
 
         assertEquals(7_000, quote.seatFeeWon());
+        assertEquals("정가 + 심야할인", quote.policyName());
         assertTrue(decorated.supports(new PricingRequest(range("2026-11-10T10:00", "2026-11-10T12:00"),
                 SEAT_KEY, new TicketSelection.SingleUse(2))));
     }
@@ -220,6 +221,39 @@ class PricingStrategyTest {
         assertEquals("HOURLY", new HourlyStrategy(PRICES).id());
         assertEquals("PERIOD_PASS", new PeriodPassStrategy(PRICES).id());
         assertEquals("NIGHT_DISCOUNT", new NightDiscountDecorator(new HourlyStrategy(PRICES), nightPolicy(20)).id());
+    }
+
+    @Test
+    void decoratorsStackAndKeepTheBasePolicyName() {
+        var stacked = new NightDiscountDecorator(
+                new NightDiscountDecorator(new HourlyStrategy(PRICES), nightPolicy(20)), nightPolicy(10));
+
+        var quote = stacked.calculate(new PricingRequest(range("2026-11-10T22:00", "2026-11-11T00:00"),
+                SEAT_KEY, new TicketSelection.SingleUse(2)));
+
+        assertEquals(2_160, quote.seatFeeWon());
+        assertEquals("시간제 + 심야할인 + 심야할인", quote.policyName());
+    }
+
+    @Test
+    void theDiscountedChargeKeepsTheBasePolicyNameForPersistence() {
+        var quote = service.quote(new PricingRequest(range("2026-11-10T22:00", "2026-11-11T00:00"),
+                SEAT_KEY, new TicketSelection.SingleUse(2)));
+
+        assertEquals("시간제 + 심야할인", quote.charge().policyName());
+    }
+
+    @Test
+    void aStrategyCalledDirectlyWithAnotherTicketTypeRejectsItInsteadOfFailingOnACast() {
+        var reservation = range("2026-11-10T10:00", "2026-11-10T12:00");
+        var single = new PricingRequest(reservation, SEAT_KEY, new TicketSelection.SingleUse(2));
+        var pass = new PricingRequest(reservation, SEAT_KEY,
+                new TicketSelection.PeriodPass("p", 4, reservation, Optional.empty()));
+
+        assertEquals(UNSUPPORTED_TICKET, assertThrows(PricingRejectedException.class,
+                () -> new HourlyStrategy(PRICES).calculate(pass)).reason());
+        assertEquals(UNSUPPORTED_TICKET, assertThrows(PricingRejectedException.class,
+                () -> new PeriodPassStrategy(PRICES).calculate(single)).reason());
     }
 
     @Test

@@ -3,7 +3,9 @@ package cse.oom.team14.seat.state;
 import java.io.Serializable;
 
 public interface SeatState extends Serializable {
-    String getName();
+    SeatStatus status();
+    default String getName() { return status().label(); }
+
     SeatState reserve();
     SeatState cancel();
     SeatState checkIn();

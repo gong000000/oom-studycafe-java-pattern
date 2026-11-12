@@ -2,6 +2,7 @@ package cse.oom.team14.pricing;
 
 import static cse.oom.team14.pricing.PricingRejectedException.Reason.ASSIGNED_SEAT_MISMATCH;
 import static cse.oom.team14.pricing.PricingRejectedException.Reason.PERIOD_PASS_NOT_VALID;
+import static cse.oom.team14.pricing.PricingRejectedException.Reason.UNSUPPORTED_TICKET;
 
 public final class PeriodPassStrategy implements PricingStrategy {
     private final PriceList prices;
@@ -21,7 +22,9 @@ public final class PeriodPassStrategy implements PricingStrategy {
 
     @Override
     public PricingQuote calculate(PricingRequest request) {
-        TicketSelection.PeriodPass pass = (TicketSelection.PeriodPass) request.selection();
+        if (!(request.selection() instanceof TicketSelection.PeriodPass pass)) {
+            throw new PricingRejectedException(UNSUPPORTED_TICKET);
+        }
         if (!pass.validity().contains(request.reservation())) {
             throw new PricingRejectedException(PERIOD_PASS_NOT_VALID);
         }

@@ -1,5 +1,7 @@
 package cse.oom.team14.booking.command;
 
+import java.util.Objects;
+
 public abstract class StateCommand<S> extends AbstractCommand {
     private final String label;
     private S stateBefore;
@@ -27,7 +29,7 @@ public abstract class StateCommand<S> extends AbstractCommand {
 
     @Override
     protected final void doUndo() {
-        if (currentState() != stateAfter) {
+        if (!Objects.equals(currentState(), stateAfter)) {
             throw new IllegalStateException("이후 상태가 바뀌어 되돌릴 수 없습니다.");
         }
         restoreState(stateBefore);

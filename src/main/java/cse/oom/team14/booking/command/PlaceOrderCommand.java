@@ -4,12 +4,14 @@ import cse.oom.team14.member.model.Member;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
 import cse.oom.team14.order.model.OrderBook;
+import java.util.Objects;
 
 public final class PlaceOrderCommand extends AbstractCommand {
     private final OrderBook orderBook;
     private final Member member;
     private final Drink drink;
     private Order order;
+    private Order.Snapshot afterExecute;
 
     public PlaceOrderCommand(OrderBook orderBook, Member member, Drink drink) {
         if (orderBook == null) throw new IllegalArgumentException("orderBook must not be null");
@@ -24,11 +26,12 @@ public final class PlaceOrderCommand extends AbstractCommand {
     protected void doExecute() {
         if (order == null) order = orderBook.createOrder(member, drink);
         orderBook.add(order);
+        afterExecute = order.snapshot();
     }
 
     @Override
     protected void doUndo() {
-        if (!order.isReceived()) {
+        if (!Objects.equals(order.snapshot(), afterExecute)) {
             throw new IllegalStateException("이미 처리가 시작된 주문은 접수를 되돌릴 수 없습니다.");
         }
         orderBook.remove(order);

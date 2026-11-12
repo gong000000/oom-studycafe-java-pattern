@@ -140,7 +140,7 @@ public class StudyCafeFrame extends JFrame {
         actions.add(globalActions);
         bottom.add(actions, BorderLayout.CENTER);
 
-        saveLabel = new JLabel("저장 폴더: data/ (명령 이력: data/command.log)");
+        saveLabel = new JLabel("저장 폴더: " + cafe.location());
         bottom.add(saveLabel, BorderLayout.SOUTH);
 
         add(bottom, BorderLayout.SOUTH);
@@ -187,7 +187,7 @@ public class StudyCafeFrame extends JFrame {
     private void saveData(String reason) {
         try {
             cafe.save();
-            saveLabel.setText("저장 완료 (" + reason + ", " + LocalTime.now() + ") — data/ 폴더");
+            saveLabel.setText("저장 완료 (" + reason + ", " + LocalTime.now() + ") — " + cafe.location());
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(this, "저장 실패: " + ex.getMessage());
         }

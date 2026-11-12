@@ -50,19 +50,13 @@ public final class CafeSession {
         store.saveReservations(reservations.all());
     }
 
-    public void saveQuietly() {
-        try {
-            save();
-        } catch (IOException ex) {
-            System.out.println("저장에 실패했습니다: " + ex.getMessage());
-        }
-    }
-
     public List<String> commandLog() throws IOException {
         return store.readCommandLog();
     }
 
     public DataStore store() { return store; }
+
+    public String location() { return store.location(); }
     public List<Seat> seats() { return seats; }
     public MemberRegistry members() { return members; }
     public OrderBook orders() { return orders; }

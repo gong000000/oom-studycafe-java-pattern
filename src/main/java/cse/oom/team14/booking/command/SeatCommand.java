@@ -1,9 +1,8 @@
 package cse.oom.team14.booking.command;
 
 import cse.oom.team14.seat.model.Seat;
-import cse.oom.team14.seat.state.SeatState;
 
-public abstract class SeatCommand extends StateCommand<SeatState> {
+public abstract class SeatCommand extends StateCommand<Seat.Snapshot> {
     protected final Seat seat;
 
     protected SeatCommand(Seat seat, String label) {
@@ -12,7 +11,7 @@ public abstract class SeatCommand extends StateCommand<SeatState> {
         this.seat = seat;
     }
 
-    @Override protected SeatState currentState() { return seat.getState(); }
-    @Override protected void restoreState(SeatState state) { seat.restore(state); }
+    @Override protected Seat.Snapshot currentState() { return seat.snapshot(); }
+    @Override protected void restoreState(Seat.Snapshot snapshot) { seat.restore(snapshot); }
     @Override protected String subject() { return seat.getDisplayName(); }
 }

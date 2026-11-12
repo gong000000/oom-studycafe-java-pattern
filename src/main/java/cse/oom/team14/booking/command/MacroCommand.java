@@ -23,7 +23,11 @@ public final class MacroCommand extends AbstractCommand {
             }
         } catch (RuntimeException e) {
             for (int i = done - 1; i >= 0; i--) {
-                parts.get(i).undo();
+                try {
+                    parts.get(i).undo();
+                } catch (RuntimeException rollbackFailure) {
+                    e.addSuppressed(rollbackFailure);
+                }
             }
             throw e;
         }

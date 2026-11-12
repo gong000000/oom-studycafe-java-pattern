@@ -2,9 +2,9 @@ package cse.oom.team14.ui;
 
 import cse.oom.team14.pricing.PriceList;
 import cse.oom.team14.pricing.TicketSelection;
+import cse.oom.team14.pricing.TicketSelections;
 import cse.oom.team14.pricing.TimeRange;
 import java.awt.FlowLayout;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -56,11 +56,9 @@ final class BookingBar extends JPanel {
     TicketSelection selection(String memberId, int hours, TimeRange period) {
         TicketChoice choice = (TicketChoice) ticketCombo.getSelectedItem();
         if (choice == null || choice.weeks() == 0) {
-            return new TicketSelection.SingleUse(hours);
+            return TicketSelections.singleUse(hours);
         }
-        TimeRange validity = new TimeRange(period.start(), period.start().plus(Duration.ofDays(7L * choice.weeks())));
-        return new TicketSelection.PeriodPass("pass-" + choice.weeks() + "w-" + memberId,
-                choice.weeks(), validity, Optional.empty());
+        return TicketSelections.periodPass(memberId, choice.weeks(), period);
     }
 
     void setMembers(List<String> memberIds) {

@@ -1,9 +1,8 @@
 package cse.oom.team14.booking.command;
 
 import cse.oom.team14.order.model.Order;
-import cse.oom.team14.order.state.OrderState;
 
-public abstract class OrderCommand extends StateCommand<OrderState> {
+public abstract class OrderCommand extends StateCommand<Order.Snapshot> {
     protected final Order order;
 
     protected OrderCommand(Order order, String label) {
@@ -12,7 +11,7 @@ public abstract class OrderCommand extends StateCommand<OrderState> {
         this.order = order;
     }
 
-    @Override protected OrderState currentState() { return order.getState(); }
-    @Override protected void restoreState(OrderState state) { order.restore(state); }
+    @Override protected Order.Snapshot currentState() { return order.snapshot(); }
+    @Override protected void restoreState(Order.Snapshot snapshot) { order.restore(snapshot); }
     @Override protected String subject() { return order.getDisplayName(); }
 }

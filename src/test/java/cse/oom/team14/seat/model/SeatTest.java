@@ -61,10 +61,29 @@ class SeatTest {
     }
 
     @Test
-    void restoreSetsGivenStateAndRejectsNull() {
+    void snapshotRestoresTheStateThatWasCaptured() {
         Seat seat = new Seat(1, 1, 1);
-        seat.restore(ReservedState.INSTANCE);
-        assertSame(ReservedState.INSTANCE, seat.getState());
+        Seat.Snapshot empty = seat.snapshot();
+        seat.reserve();
+        seat.checkIn();
+
+        seat.restore(empty);
+
+        assertSame(EmptyState.INSTANCE, seat.getState());
+    }
+
+    @Test
+    void restoreRejectsNull() {
+        Seat seat = new Seat(1, 1, 1);
         assertThrows(IllegalArgumentException.class, () -> seat.restore(null));
+    }
+
+    @Test
+    void snapshotsOfDifferentStatesAreNotEqual() {
+        Seat seat = new Seat(1, 1, 1);
+        Seat.Snapshot empty = seat.snapshot();
+        seat.reserve();
+
+        assertNotEquals(empty, seat.snapshot());
     }
 }

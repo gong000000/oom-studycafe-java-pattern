@@ -1,14 +1,15 @@
 package cse.oom.team14.booking.command;
 
 import cse.oom.team14.seat.model.Seat;
-import cse.oom.team14.seat.state.SeatState;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public final class ResetSeatsCommand extends AbstractCommand {
     private final List<Seat> seats;
-    private final Map<Seat, SeatState> before = new LinkedHashMap<>();
+    private final Map<Seat, Seat.Snapshot> before = new LinkedHashMap<>();
+    private final Map<Seat, Seat.Snapshot> after = new LinkedHashMap<>();
 
     public ResetSeatsCommand(List<Seat> seats) {
         if (seats == null) throw new IllegalArgumentException("seats must not be null");
@@ -18,16 +19,18 @@ public final class ResetSeatsCommand extends AbstractCommand {
     @Override
     protected void doExecute() {
         before.clear();
+        after.clear();
         for (Seat seat : seats) {
-            before.put(seat, seat.getState());
+            before.put(seat, seat.snapshot());
             seat.reset();
+            after.put(seat, seat.snapshot());
         }
     }
 
     @Override
     protected void doUndo() {
         for (Seat seat : seats) {
-            if (!seat.isEmpty()) {
+            if (!Objects.equals(seat.snapshot(), after.get(seat))) {
                 throw new IllegalStateException("이후 좌석 상태가 바뀌어 되돌릴 수 없습니다.");
             }
         }

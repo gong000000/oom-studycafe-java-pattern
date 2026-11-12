@@ -1,7 +1,6 @@
 package cse.oom.team14.booking.command;
 
 import cse.oom.team14.seat.model.Seat;
-import cse.oom.team14.seat.state.EmptyState;
 import cse.oom.team14.seat.state.SeatState;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,7 +27,7 @@ public final class ResetSeatsCommand extends AbstractCommand {
     @Override
     protected void doUndo() {
         for (Seat seat : seats) {
-            if (seat.getState() != EmptyState.INSTANCE) {
+            if (!seat.isEmpty()) {
                 throw new IllegalStateException("이후 좌석 상태가 바뀌어 되돌릴 수 없습니다.");
             }
         }

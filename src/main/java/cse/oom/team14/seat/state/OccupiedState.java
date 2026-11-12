@@ -9,7 +9,7 @@ public final class OccupiedState extends AbstractSeatState {
 
     private Object readResolve() { return INSTANCE; }
 
-    @Override public String getName() { return "사용중"; }
+    @Override public SeatStatus status() { return SeatStatus.OCCUPIED; }
     @Override public SeatState checkOut() { return CleaningState.INSTANCE; }
     @Override public SeatState goOut() { return AwayState.INSTANCE; }
 }

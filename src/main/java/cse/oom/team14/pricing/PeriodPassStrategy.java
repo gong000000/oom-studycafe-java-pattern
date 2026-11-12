@@ -2,9 +2,18 @@ package cse.oom.team14.pricing;
 
 import static cse.oom.team14.pricing.PricingRejectedException.Reason.ASSIGNED_SEAT_MISMATCH;
 import static cse.oom.team14.pricing.PricingRejectedException.Reason.PERIOD_PASS_NOT_VALID;
+import static cse.oom.team14.pricing.PricingRejectedException.Reason.UNSUPPORTED_TICKET;
 
 public final class PeriodPassStrategy implements PricingStrategy {
-    @Override public String id() { return "정액권"; }
+    private final PriceList prices;
+
+    public PeriodPassStrategy(PriceList prices) {
+        if (prices == null) throw new IllegalArgumentException("가격표가 필요합니다.");
+        this.prices = prices;
+    }
+
+    @Override public String id() { return "PERIOD_PASS"; }
+    @Override public String displayName() { return "정액권"; }
 
     @Override
     public boolean supports(PricingRequest request) {
@@ -14,7 +23,7 @@ public final class PeriodPassStrategy implements PricingStrategy {
     @Override
     public PricingQuote calculate(PricingRequest request) {
         if (!(request.selection() instanceof TicketSelection.PeriodPass pass)) {
-            throw new IllegalStateException("정액권 요금에는 기간이용권이 필요합니다.");
+            throw new PricingRejectedException(UNSUPPORTED_TICKET);
         }
         if (!pass.validity().contains(request.reservation())) {
             throw new PricingRejectedException(PERIOD_PASS_NOT_VALID);
@@ -22,7 +31,6 @@ public final class PeriodPassStrategy implements PricingStrategy {
         if (pass.assignedSeatKey().filter(key -> !key.equals(request.seatKey())).isPresent()) {
             throw new PricingRejectedException(ASSIGNED_SEAT_MISMATCH);
         }
-        PricingCatalog.PeriodOffer offer = PricingCatalog.periodOffer(pass.weeks());
-        return new PricingQuote(id(), offer.priceWon(), request);
+        return PricingQuote.of(this, prices.periodPassPrice(pass.weeks()), request);
     }
 }

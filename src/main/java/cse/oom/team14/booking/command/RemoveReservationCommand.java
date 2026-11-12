@@ -1,0 +1,27 @@
+package cse.oom.team14.booking.command;
+
+import cse.oom.team14.reservation.model.Reservation;
+import cse.oom.team14.reservation.model.ReservationBook;
+
+public final class RemoveReservationCommand extends AbstractCommand {
+    private final ReservationBook book;
+    private final String seatKey;
+    private Reservation removed;
+
+    public RemoveReservationCommand(ReservationBook book, String seatKey) {
+        if (book == null) throw new IllegalArgumentException("book must not be null");
+        if (seatKey == null || seatKey.isBlank()) throw new IllegalArgumentException("seatKey must not be blank");
+        this.book = book;
+        this.seatKey = seatKey;
+    }
+
+    @Override
+    protected void doExecute() {
+        removed = book.remove(seatKey)
+                .orElseThrow(() -> new IllegalStateException("삭제할 예약 기록이 없습니다."));
+    }
+
+    @Override protected void doUndo() { book.put(removed); }
+
+    @Override public String getDescription() { return seatKey + " — 예약 기록 삭제"; }
+}

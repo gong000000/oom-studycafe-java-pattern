@@ -9,5 +9,5 @@ public final class PickedUpState extends AbstractOrderState {
 
     private Object readResolve() { return INSTANCE; }
 
-    @Override public String getName() { return "수령완료"; }
+    @Override public OrderStatus status() { return OrderStatus.PICKED_UP; }
 }

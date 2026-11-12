@@ -1,15 +1,20 @@
 package cse.oom.team14.pricing;
 
-public record PricingQuote(String strategyId, long seatFeeWon, PricingRequest request) {
+public record PricingQuote(Charge charge, PricingRequest request) {
     public PricingQuote {
-        if (strategyId == null || strategyId.isBlank()) {
-            throw new IllegalArgumentException("요금 정책 이름이 필요합니다.");
-        }
-        if (seatFeeWon < 0) {
-            throw new IllegalArgumentException("좌석료는 음수일 수 없습니다.");
+        if (charge == null) {
+            throw new IllegalArgumentException("견적에 청구 정보가 필요합니다.");
         }
         if (request == null) {
             throw new IllegalArgumentException("견적에 요청 정보가 필요합니다.");
         }
     }
+
+    public static PricingQuote of(PricingStrategy strategy, long feeWon, PricingRequest request) {
+        return new PricingQuote(new Charge(strategy.id(), strategy.displayName(), feeWon), request);
+    }
+
+    public String strategyId() { return charge.strategyId(); }
+    public String policyName() { return charge.policyName(); }
+    public long seatFeeWon() { return charge.feeWon(); }
 }

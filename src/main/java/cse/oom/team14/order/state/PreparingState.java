@@ -9,6 +9,6 @@ public final class PreparingState extends AbstractOrderState {
 
     private Object readResolve() { return INSTANCE; }
 
-    @Override public String getName() { return "제조중"; }
+    @Override public OrderStatus status() { return OrderStatus.PREPARING; }
     @Override public OrderState finishPreparing() { return ReadyState.INSTANCE; }
 }

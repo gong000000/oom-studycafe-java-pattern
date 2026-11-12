@@ -3,6 +3,7 @@ package cse.oom.team14.common.singleton;
 import cse.oom.team14.common.DataStore;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.order.model.Order;
+import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.seat.model.Seat;
 import java.io.File;
 import java.io.FileInputStream;
@@ -25,6 +26,7 @@ public final class DataManager implements DataStore {
     private static final String SEATS_FILE = "seats.dat";
     private static final String MEMBERS_FILE = "members.dat";
     private static final String ORDERS_FILE = "orders.dat";
+    private static final String RESERVATIONS_FILE = "reservations.dat";
     private static final String COMMAND_LOG_FILE = "command.log";
 
     private DataManager() {
@@ -46,6 +48,9 @@ public final class DataManager implements DataStore {
 
     @Override public synchronized void saveOrders(List<Order> orders) throws IOException { saveList(ORDERS_FILE, orders); }
     @Override public synchronized List<Order> loadOrders() throws IOException, ClassNotFoundException { return loadList(ORDERS_FILE); }
+
+    @Override public synchronized void saveReservations(List<Reservation> reservations) throws IOException { saveList(RESERVATIONS_FILE, reservations); }
+    @Override public synchronized List<Reservation> loadReservations() throws IOException, ClassNotFoundException { return loadList(RESERVATIONS_FILE); }
 
     @Override
     public synchronized void appendCommandLog(String line) throws IOException {

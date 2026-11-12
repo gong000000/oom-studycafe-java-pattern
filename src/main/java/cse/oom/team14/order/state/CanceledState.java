@@ -9,5 +9,5 @@ public final class CanceledState extends AbstractOrderState {
 
     private Object readResolve() { return INSTANCE; }
 
-    @Override public String getName() { return "취소됨"; }
+    @Override public OrderStatus status() { return OrderStatus.CANCELED; }
 }

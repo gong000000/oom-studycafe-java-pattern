@@ -9,6 +9,6 @@ public final class ReadyState extends AbstractOrderState {
 
     private Object readResolve() { return INSTANCE; }
 
-    @Override public String getName() { return "제조완료"; }
+    @Override public OrderStatus status() { return OrderStatus.READY; }
     @Override public OrderState pickUp() { return PickedUpState.INSTANCE; }
 }

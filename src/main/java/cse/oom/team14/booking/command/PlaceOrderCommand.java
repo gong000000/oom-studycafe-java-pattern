@@ -4,7 +4,6 @@ import cse.oom.team14.member.model.Member;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
 import cse.oom.team14.order.model.OrderBook;
-import cse.oom.team14.order.state.ReceivedState;
 
 public final class PlaceOrderCommand extends AbstractCommand {
     private final OrderBook orderBook;
@@ -29,7 +28,7 @@ public final class PlaceOrderCommand extends AbstractCommand {
 
     @Override
     protected void doUndo() {
-        if (order.getState() != ReceivedState.INSTANCE) {
+        if (!order.isReceived()) {
             throw new IllegalStateException("이미 처리가 시작된 주문은 접수를 되돌릴 수 없습니다.");
         }
         orderBook.remove(order);

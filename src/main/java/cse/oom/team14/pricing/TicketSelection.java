@@ -2,8 +2,7 @@ package cse.oom.team14.pricing;
 
 import java.util.Optional;
 
-public sealed interface TicketSelection
-        permits TicketSelection.SingleUse, TicketSelection.PeriodPass {
+public interface TicketSelection {
 
     record SingleUse(int hours) implements TicketSelection {
         public SingleUse {

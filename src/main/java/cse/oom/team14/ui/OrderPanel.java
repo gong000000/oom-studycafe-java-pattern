@@ -1,14 +1,8 @@
 package cse.oom.team14.ui;
 
-import cse.oom.team14.booking.command.CancelOrderCommand;
-import cse.oom.team14.booking.command.Command;
-import cse.oom.team14.booking.command.FinishPreparingCommand;
-import cse.oom.team14.booking.command.PickUpCommand;
-import cse.oom.team14.booking.command.PlaceOrderCommand;
-import cse.oom.team14.booking.command.StartPreparingCommand;
+import cse.oom.team14.order.OrderService;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
-import cse.oom.team14.order.model.OrderBook;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.member.model.MemberRegistry;
 import java.awt.BorderLayout;
@@ -16,7 +10,6 @@ import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.util.function.Consumer;
-import java.util.function.Function;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
@@ -31,9 +24,9 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 
 public class OrderPanel extends JPanel {
-    private final OrderBook orderBook;
+    private final OrderService orderService;
     private final MemberRegistry memberRegistry;
-    private final Consumer<Command> commandRunner;
+    private final Consumer<Runnable> guard;
     private final Runnable onMembersChanged;
 
     private final JComboBox<Member> memberCombo = new JComboBox<>();
@@ -41,12 +34,12 @@ public class OrderPanel extends JPanel {
     private final DefaultListModel<Order> listModel = new DefaultListModel<>();
     private final JList<Order> orderList = new JList<>(listModel);
 
-    public OrderPanel(OrderBook orderBook, MemberRegistry memberRegistry,
-                      Consumer<Command> commandRunner, Runnable onMembersChanged) {
+    public OrderPanel(OrderService orderService, MemberRegistry memberRegistry,
+                      Consumer<Runnable> guard, Runnable onMembersChanged) {
         super(new BorderLayout(8, 8));
-        this.orderBook = orderBook;
+        this.orderService = orderService;
         this.memberRegistry = memberRegistry;
-        this.commandRunner = commandRunner;
+        this.guard = guard;
         this.onMembersChanged = onMembersChanged;
 
         setBorder(BorderFactory.createTitledBorder("음료 주문"));
@@ -78,14 +71,14 @@ public class OrderPanel extends JPanel {
     private JPanel buildActionBar() {
         JPanel bar = new JPanel(new GridLayout(1, 4, 6, 6));
         bar.setBorder(BorderFactory.createTitledBorder("선택한 주문 작업"));
-        bar.add(orderActionButton("제조 시작", StartPreparingCommand::new));
-        bar.add(orderActionButton("제조 완료", FinishPreparingCommand::new));
-        bar.add(orderActionButton("수령", PickUpCommand::new));
-        bar.add(orderActionButton("주문 취소", CancelOrderCommand::new));
+        bar.add(orderActionButton("제조 시작", orderService::startPreparing));
+        bar.add(orderActionButton("제조 완료", orderService::finishPreparing));
+        bar.add(orderActionButton("수령", orderService::pickUp));
+        bar.add(orderActionButton("주문 취소", orderService::cancel));
         return bar;
     }
 
-    private JButton orderActionButton(String label, Function<Order, Command> factory) {
+    private JButton orderActionButton(String label, Consumer<Order> action) {
         JButton button = new JButton(label);
         button.setFocusPainted(false);
         button.addActionListener(e -> {
@@ -94,7 +87,7 @@ public class OrderPanel extends JPanel {
                 JOptionPane.showMessageDialog(this, "먼저 주문을 선택하세요.");
                 return;
             }
-            commandRunner.accept(factory.apply(selected));
+            guard.accept(() -> action.accept(selected));
         });
         return button;
     }
@@ -106,7 +99,7 @@ public class OrderPanel extends JPanel {
             return;
         }
         Drink drink = (Drink) drinkCombo.getSelectedItem();
-        commandRunner.accept(new PlaceOrderCommand(orderBook, member, drink));
+        guard.accept(() -> orderService.place(member, drink));
     }
 
     private void registerMember() {
@@ -151,7 +144,7 @@ public class OrderPanel extends JPanel {
 
         Order selectedOrder = orderList.getSelectedValue();
         listModel.clear();
-        for (Order o : orderBook.getOrders()) {
+        for (Order o : orderService.orders()) {
             listModel.addElement(o);
         }
         if (selectedOrder != null) {

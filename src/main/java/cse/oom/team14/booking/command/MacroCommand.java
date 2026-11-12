@@ -1,0 +1,43 @@
+package cse.oom.team14.booking.command;
+
+import java.util.List;
+
+public final class MacroCommand extends AbstractCommand {
+    private final String description;
+    private final List<Command> parts;
+
+    public MacroCommand(String description, List<Command> parts) {
+        if (description == null || description.isBlank()) throw new IllegalArgumentException("description must not be blank");
+        if (parts == null || parts.isEmpty()) throw new IllegalArgumentException("parts must not be empty");
+        this.description = description;
+        this.parts = List.copyOf(parts);
+    }
+
+    @Override
+    protected void doExecute() {
+        int done = 0;
+        try {
+            for (Command part : parts) {
+                part.execute();
+                done++;
+            }
+        } catch (RuntimeException e) {
+            for (int i = done - 1; i >= 0; i--) {
+                parts.get(i).undo();
+            }
+            throw e;
+        }
+    }
+
+    @Override
+    protected void doUndo() {
+        for (int i = parts.size() - 1; i >= 0; i--) {
+            parts.get(i).undo();
+        }
+    }
+
+    @Override
+    public String getDescription() {
+        return description;
+    }
+}

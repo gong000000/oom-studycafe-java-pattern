@@ -180,7 +180,7 @@ class CommandManagerTest {
             @Override public void onExecuted(Command c) { events.add("EXECUTED " + c.getDescription()); }
             @Override public void onUndone(Command c)   { events.add("UNDONE " + c.getDescription()); }
             @Override public void onRedone(Command c)   { events.add("REDONE " + c.getDescription()); }
-            @Override public void onFailed(String action, Command c, RuntimeException cause) {
+            @Override public void onFailed(CommandAction action, Command c, RuntimeException cause) {
                 events.add("FAILED " + action + " " + c.getDescription());
             }
         });
@@ -203,7 +203,7 @@ class CommandManagerTest {
         Seat seat = new Seat(1, 1, 1);
         CommandManager m = new CommandManager();
         m.addListener(new CommandListener() {
-            @Override public void onFailed(String action, Command c, RuntimeException cause) { failures.add(action); }
+            @Override public void onFailed(CommandAction action, Command c, RuntimeException cause) { failures.add(action.name()); }
         });
 
         m.execute(new ReserveCommand(seat));

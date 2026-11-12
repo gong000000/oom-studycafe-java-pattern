@@ -133,4 +133,18 @@ class DataManagerTest {
             assertTrue(lines.get(2).endsWith("| REDO | 1F A-3 — 예약"));
         });
     }
+
+    @Test
+    void testReservationsRoundTrip() throws Exception {
+        withTempDataDir(dm -> {
+            assertTrue(dm.loadReservations().isEmpty());
+            java.time.Instant start = java.time.Instant.parse("2026-11-10T01:00:00Z");
+            var saved = new cse.oom.team14.reservation.model.Reservation("m1", "1F/A/1",
+                    new cse.oom.team14.pricing.TimeRange(start, start.plusSeconds(7200)), new cse.oom.team14.pricing.Charge("HOURLY", "시간제", 3_000));
+
+            dm.saveReservations(List.of(saved));
+
+            assertEquals(List.of(saved), dm.loadReservations());
+        });
+    }
 }

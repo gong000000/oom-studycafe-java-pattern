@@ -9,6 +9,6 @@ public final class AwayState extends AbstractSeatState {
 
     private Object readResolve() { return INSTANCE; }
 
-    @Override public String getName() { return "외출"; }
+    @Override public SeatStatus status() { return SeatStatus.AWAY; }
     @Override public SeatState back() { return OccupiedState.INSTANCE; }
 }

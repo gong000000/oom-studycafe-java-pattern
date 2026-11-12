@@ -36,6 +36,7 @@ public class Seat implements Serializable {
         this.state = previous;
     }
 
+    public boolean isEmpty() { return state.isEmpty(); }
     public SeatState getState() { return state; }
     public String getStateName() { return state.getName(); }
     public int getSeatNumber() { return seatNumber; }

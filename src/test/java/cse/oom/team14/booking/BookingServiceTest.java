@@ -9,15 +9,14 @@ import cse.oom.team14.pricing.PriceList;
 import cse.oom.team14.pricing.PricingService;
 import cse.oom.team14.pricing.StandardPriceList;
 import cse.oom.team14.pricing.TicketSelection;
-import cse.oom.team14.pricing.TimeRange;
 import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.reservation.model.ReservationBook;
 import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.state.OccupiedState;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,24 +27,28 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BookingServiceTest {
     private static final PriceList PRICES = StandardPriceList.standard();
+    private static final Clock CLOCK = Clock.fixed(
+            Instant.parse("2026-11-10T10:00:00Z"), ZoneId.of("Asia/Seoul"));
+
     private final CommandManager commandManager = new CommandManager();
     private final ReservationBook book = new ReservationBook();
     private final BookingService service = new BookingService(new PricingService(List.of(
             new NightDiscountDecorator(new HourlyStrategy(PRICES),
                     new NightPricingPolicy(ZoneId.of("Asia/Seoul"), LocalTime.of(22, 0), LocalTime.of(6, 0), 20)),
-            new PeriodPassStrategy(PRICES))), commandManager, book);
-
-    private static TimeRange hours(int count) {
-        Instant start = Instant.parse("2026-11-10T10:00:00Z");
-        return new TimeRange(start, start.plus(count, ChronoUnit.HOURS));
-    }
+            new PeriodPassStrategy(PRICES))), commandManager, book, CLOCK);
 
     private static TicketSelection single(int hours) {
         return new TicketSelection.SingleUse(hours);
     }
 
     private Reservation reserve(Seat seat) {
-        return service.reserve("m1", seat, hours(2), single(2));
+        return service.reserve("m1", seat, 2, single(2));
+    }
+
+    @Test
+    void periodIsBuiltFromTheInjectedClock() {
+        assertEquals("2026-11-10T10:00:00Z", service.periodOf(2).start().toString());
+        assertEquals("2026-11-10T12:00:00Z", service.periodOf(2).end().toString());
     }
 
     @Test
@@ -94,7 +97,7 @@ class BookingServiceTest {
     void reserveKeepsTheSeatEmptyWhenThePricingRejectsTheRequest() {
         Seat seat = new Seat(4, 1, 1);
 
-        assertThrows(RuntimeException.class, () -> service.reserve("m1", seat, hours(3), single(2)));
+        assertThrows(RuntimeException.class, () -> service.reserve("m1", seat, 3, single(2)));
 
         assertTrue(seat.isEmpty());
         assertTrue(book.all().isEmpty());
@@ -105,7 +108,7 @@ class BookingServiceTest {
         Seat seat = new Seat(5, 1, 1);
         reserve(seat);
 
-        assertThrows(IllegalStateException.class, () -> service.reserve("m2", seat, hours(2), single(2)));
+        assertThrows(IllegalStateException.class, () -> service.reserve("m2", seat, 2, single(2)));
 
         assertEquals("m1", service.find(seat).orElseThrow().memberId());
         assertEquals(1, commandManager.size());
@@ -170,7 +173,7 @@ class BookingServiceTest {
         Seat a = new Seat(1, 1, 1);
         Seat b = new Seat(2, 1, 1);
         reserve(a);
-        service.reserve("m2", b, hours(2), single(2));
+        service.reserve("m2", b, 2, single(2));
 
         service.resetSeats(List.of(a, b));
 
@@ -208,7 +211,7 @@ class BookingServiceTest {
         seat.checkOut();
         seat.clean();
 
-        Reservation second = service.reserve("m2", seat, hours(2), single(2));
+        Reservation second = service.reserve("m2", seat, 2, single(2));
 
         assertEquals(second, service.find(seat).orElseThrow());
     }
@@ -228,7 +231,7 @@ class BookingServiceTest {
         Reservation made = reserve(seat);
 
         ReservationBook reloaded = new ReservationBook();
-        BookingService restarted = new BookingService(service2(), new CommandManager(), reloaded);
+        BookingService restarted = new BookingService(service2(), new CommandManager(), reloaded, CLOCK);
         restarted.restore(service.reservations());
 
         assertEquals(made, restarted.find(seat).orElseThrow());
@@ -242,7 +245,7 @@ class BookingServiceTest {
     void invalidMemberLeavesTheSeatEmptyAndTheHistoryUntouched() {
         Seat seat = new Seat(14, 1, 1);
 
-        assertThrows(IllegalArgumentException.class, () -> service.reserve(" ", seat, hours(2), single(2)));
+        assertThrows(IllegalArgumentException.class, () -> service.reserve(" ", seat, 2, single(2)));
 
         assertTrue(seat.isEmpty());
         assertFalse(commandManager.canUndo());
@@ -252,7 +255,7 @@ class BookingServiceTest {
     @Test
     void aReservationReportsMemberFeeAndPolicyInTheCommandDescription() {
         Seat seat = new Seat(15, 1, 1);
-        java.util.List<String> lines = new java.util.ArrayList<>();
+        List<String> lines = new java.util.ArrayList<>();
         commandManager.addListener(new cse.oom.team14.booking.command.CommandListener() {
             @Override public void onExecuted(cse.oom.team14.booking.command.Command c) { lines.add(c.getDescription()); }
         });

@@ -9,8 +9,8 @@ public class Member implements Serializable {
     private final String phone;
 
     public Member(String memberId, String name, String phone) {
-        if (memberId == null || memberId.isBlank()) throw new IllegalArgumentException("memberId");
-        if (phone == null || phone.isBlank()) throw new IllegalArgumentException("phone");
+        if (memberId == null || memberId.isBlank()) throw new IllegalArgumentException("회원 ID가 필요합니다.");
+        if (phone == null || phone.isBlank()) throw new IllegalArgumentException("전화번호가 필요합니다.");
         this.memberId = memberId;
         this.name = name;
         this.phone = phone;

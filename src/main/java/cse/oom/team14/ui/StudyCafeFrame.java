@@ -6,38 +6,24 @@ import cse.oom.team14.booking.command.CommandAction;
 import cse.oom.team14.booking.command.CommandFileLogger;
 import cse.oom.team14.booking.command.CommandListener;
 import cse.oom.team14.booking.command.CommandManager;
-import cse.oom.team14.common.DataStore;
-import cse.oom.team14.member.model.Member;
-import cse.oom.team14.member.model.MemberRegistry;
+import cse.oom.team14.common.CafeSession;
 import cse.oom.team14.order.OrderService;
-import cse.oom.team14.order.model.OrderBook;
-import cse.oom.team14.pricing.PricingQuote;
 import cse.oom.team14.pricing.PriceList;
+import cse.oom.team14.pricing.PricingQuote;
 import cse.oom.team14.pricing.PricingRejectedException;
 import cse.oom.team14.pricing.TicketSelection;
 import cse.oom.team14.pricing.TimeRange;
-import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.seat.model.Seat;
-import cse.oom.team14.seat.state.SeatStatus;
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Component;
 import java.awt.Font;
-import java.awt.Graphics;
 import java.awt.GridLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
-import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalTime;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
-import java.util.function.Consumer;
 import javax.swing.BorderFactory;
-import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -46,41 +32,37 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
-import javax.swing.SwingConstants;
 
 public class StudyCafeFrame extends JFrame {
-    private final List<Seat> seats = new ArrayList<>();
-    private final List<SeatButton> buttons = new ArrayList<>();
-    private final DataStore store;
-    private final CommandManager commandManager;
+    private final CafeSession cafe;
     private final BookingService bookingService;
-    private final Clock clock;
+    private final CommandManager commandManager;
+    private final OrderService orderService;
     private final BookingBar bookingBar;
-    private MemberRegistry memberRegistry;
-    private OrderService orderService;
-    private OrderPanel orderPanel;
+    private final List<SeatButton> buttons = new ArrayList<>();
+
     private Seat selectedSeat;
     private JLabel selectedLabel;
     private JTextArea logArea;
     private JLabel saveLabel;
+    private OrderPanel orderPanel;
 
-    public StudyCafeFrame(DataStore store, BookingService bookingService, CommandManager commandManager,
-                          PriceList prices, Clock clock) {
+    public StudyCafeFrame(CafeSession cafe, BookingService bookingService, CommandManager commandManager,
+                          OrderService orderService, PriceList prices) {
         super("무인 스터디카페 좌석 및 음료 예약 시스템");
-        if (store == null) throw new IllegalArgumentException("store must not be null");
+        if (cafe == null) throw new IllegalArgumentException("cafe must not be null");
         if (bookingService == null) throw new IllegalArgumentException("bookingService must not be null");
         if (commandManager == null) throw new IllegalArgumentException("commandManager must not be null");
+        if (orderService == null) throw new IllegalArgumentException("orderService must not be null");
         if (prices == null) throw new IllegalArgumentException("prices must not be null");
-        if (clock == null) throw new IllegalArgumentException("clock must not be null");
-        this.store = store;
+        this.cafe = cafe;
         this.bookingService = bookingService;
         this.commandManager = commandManager;
-        this.clock = clock;
+        this.orderService = orderService;
         this.bookingBar = new BookingBar(prices, this::refreshQuote);
         setLayout(new BorderLayout());
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
-        loadData();
         buildCenterTabs();
         buildControlBar();
         buildLogAndLegend();
@@ -95,53 +77,13 @@ public class StudyCafeFrame extends JFrame {
         });
     }
 
-    private interface Loader<T> {
-        List<T> load() throws IOException, ClassNotFoundException;
-    }
-
-    private <T> List<T> loadOrEmpty(String what, Loader<T> loader) {
-        try {
-            return loader.load();
-        } catch (Exception e) {
-            System.out.println(what + " 파일을 읽지 못해 기본값으로 시작합니다: " + e.getMessage());
-            return List.of();
-        }
-    }
-
-    private void loadData() {
-        List<Seat> loadedSeats = loadOrEmpty("좌석", store::loadSeats);
-        if (loadedSeats.isEmpty()) {
-            for (int i = 1; i <= 6; i++) seats.add(new Seat(i, 1, 1));
-            for (int i = 7; i <= 12; i++) seats.add(new Seat(i, 1, 2));
-        } else {
-            seats.addAll(loadedSeats);
-        }
-        selectedSeat = seats.get(0);
-
-        memberRegistry = new MemberRegistry(loadOrEmpty("회원", store::loadMembers));
-        orderService = new OrderService(new OrderBook(loadOrEmpty("주문", store::loadOrders)), commandManager);
-        bookingService.restore(loadOrEmpty("예약", store::loadReservations));
-    }
-
-    private void saveData(String reason) {
-        try {
-            store.saveSeats(seats);
-            store.saveMembers(memberRegistry.getMembers());
-            store.saveOrders(orderService.orders());
-            store.saveReservations(bookingService.reservations());
-            saveLabel.setText("저장 완료 (" + reason + ", " + LocalTime.now() + ") — data/ 폴더");
-        } catch (IOException ex) {
-            JOptionPane.showMessageDialog(this, "저장 실패: " + ex.getMessage());
-        }
-    }
-
     private void buildCenterTabs() {
         JPanel gridPanel = new JPanel(new GridLayout(1, 2, 12, 6));
         gridPanel.setBorder(BorderFactory.createTitledBorder("좌석 현황"));
         gridPanel.add(zonePanel("A구역(1~6)", 1));
         gridPanel.add(zonePanel("B구역(7~12)", 2));
 
-        orderPanel = new OrderPanel(orderService, memberRegistry, this::guarded, this::onMembersChanged);
+        orderPanel = new OrderPanel(orderService, cafe.members(), this::guarded, this::onMembersChanged);
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("좌석", new JScrollPane(gridPanel));
@@ -153,7 +95,7 @@ public class StudyCafeFrame extends JFrame {
         JPanel panel = new JPanel(new BorderLayout());
         panel.setBorder(BorderFactory.createTitledBorder(title));
         JPanel grid = new JPanel(new GridLayout(3, 2, 6, 6));
-        for (Seat seat : seats) {
+        for (Seat seat : cafe.seats()) {
             if (seat.getZone() != zone) continue;
             SeatButton button = new SeatButton(seat);
             button.addActionListener(e -> {
@@ -179,19 +121,19 @@ public class StudyCafeFrame extends JFrame {
         bottom.add(north, BorderLayout.NORTH);
 
         JPanel seatActions = new JPanel(new GridLayout(1, 7, 6, 6));
-        seatActions.add(plainButton("예약하기", this::doReserve));
-        seatActions.add(seatActionButton("입실하기", bookingService::checkIn));
-        seatActions.add(seatActionButton("외출하기", bookingService::goOut));
-        seatActions.add(seatActionButton("복귀하기", bookingService::back));
-        seatActions.add(seatActionButton("퇴실하기", bookingService::checkOut));
-        seatActions.add(seatActionButton("청소완료", bookingService::clean));
-        seatActions.add(seatActionButton("예약취소", bookingService::cancel));
+        seatActions.add(actionButton("예약하기", this::doReserve));
+        seatActions.add(actionButton("입실하기", () -> bookingService.checkIn(selectedSeat)));
+        seatActions.add(actionButton("외출하기", () -> bookingService.goOut(selectedSeat)));
+        seatActions.add(actionButton("복귀하기", () -> bookingService.back(selectedSeat)));
+        seatActions.add(actionButton("퇴실하기", () -> bookingService.checkOut(selectedSeat)));
+        seatActions.add(actionButton("청소완료", () -> bookingService.clean(selectedSeat)));
+        seatActions.add(actionButton("예약취소", () -> bookingService.cancel(selectedSeat)));
 
         JPanel globalActions = new JPanel(new GridLayout(1, 4, 6, 6));
         globalActions.add(plainButton("되돌리기(Undo)", this::doUndo));
         globalActions.add(plainButton("다시실행(Redo)", this::doRedo));
         globalActions.add(plainButton("저장하기", () -> saveData("수동")));
-        globalActions.add(plainButton("좌석 초기화", this::doReset));
+        globalActions.add(plainButton("좌석 초기화", () -> bookingService.resetSeats(cafe.seats())));
 
         JPanel actions = new JPanel(new GridLayout(2, 1, 6, 6));
         actions.add(seatActions);
@@ -204,8 +146,8 @@ public class StudyCafeFrame extends JFrame {
         add(bottom, BorderLayout.SOUTH);
     }
 
-    private JButton seatActionButton(String label, Consumer<Seat> action) {
-        return plainButton(label, () -> guarded(() -> action.accept(selectedSeat)));
+    private JButton actionButton(String label, Runnable action) {
+        return plainButton(label, () -> guarded(action));
     }
 
     private JButton plainButton(String label, Runnable action) {
@@ -216,41 +158,19 @@ public class StudyCafeFrame extends JFrame {
     }
 
     private void doReserve() {
-        Optional<String> memberId = bookingBar.memberId();
-        Optional<Integer> hours = bookingBar.hours();
-        if (memberId.isEmpty() || hours.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "먼저 음료 주문 탭에서 회원을 등록하세요.");
+        Integer hours = bookingBar.hours().orElse(null);
+        if (hours == null) {
+            JOptionPane.showMessageDialog(this, "이용 시간을 선택하세요.");
             return;
         }
-        TimeRange period = periodOf(hours.get());
-        TicketSelection selection = bookingBar.selection(memberId.get(), hours.get(), period);
-        guarded(() -> {
-            Reservation reservation = bookingService.reserve(memberId.get(), selectedSeat, period, selection);
-            logLine(reservation.seatKey() + " 예약 " + hours.get() + "시간 "
-                    + reservation.seatFeeWon() + "원 (" + reservation.policyName() + ")");
-        });
-    }
-
-    private TimeRange periodOf(int hours) {
-        Instant start = clock.instant().atZone(clock.getZone()).truncatedTo(ChronoUnit.HOURS).toInstant();
-        return new TimeRange(start, start.plus(hours, ChronoUnit.HOURS));
-    }
-
-    private void refreshQuote() {
-        Optional<Integer> hours = bookingBar.hours();
-        Optional<String> memberId = bookingBar.memberId();
-        if (hours.isEmpty() || selectedSeat == null) {
-            bookingBar.showQuote("예상 요금: -");
+        String memberId = bookingBar.memberId().orElse("");
+        if (memberId.isBlank()) {
+            JOptionPane.showMessageDialog(this, "예약할 회원을 선택하세요.");
             return;
         }
-        try {
-            TimeRange period = periodOf(hours.get());
-            PricingQuote quote = bookingService.quote(selectedSeat, period,
-                    bookingBar.selection(memberId.orElse("guest"), hours.get(), period));
-            bookingBar.showQuote("예상 요금: " + quote.seatFeeWon() + "원 (" + quote.policyName() + ")");
-        } catch (RuntimeException ex) {
-            bookingBar.showQuote("예상 요금: 계산 불가");
-        }
+        TimeRange period = bookingService.periodOf(hours);
+        TicketSelection selection = bookingBar.selection(memberId, hours, period);
+        bookingService.reserve(memberId, selectedSeat, hours, selection);
     }
 
     private void onMembersChanged() {
@@ -259,39 +179,22 @@ public class StudyCafeFrame extends JFrame {
     }
 
     private void refreshMembers() {
-        bookingBar.setMembers(memberRegistry.getMembers().stream().map(Member::getMemberId).toList());
+        List<String> ids = new ArrayList<>();
+        cafe.members().getMembers().forEach(member -> ids.add(member.getMemberId()));
+        bookingBar.setMembers(ids);
     }
 
-    private void guarded(Runnable action) {
+    private void saveData(String reason) {
         try {
-            action.run();
-        } catch (PricingRejectedException | IllegalStateException | IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage());
+            cafe.save();
+            saveLabel.setText("저장 완료 (" + reason + ", " + LocalTime.now() + ") — data/ 폴더");
+        } catch (IOException ex) {
+            JOptionPane.showMessageDialog(this, "저장 실패: " + ex.getMessage());
         }
-    }
-
-    private void doUndo() {
-        if (!commandManager.canUndo()) {
-            JOptionPane.showMessageDialog(this, "되돌릴 내역이 없습니다.");
-            return;
-        }
-        guarded(commandManager::undo);
-    }
-
-    private void doRedo() {
-        if (!commandManager.canRedo()) {
-            JOptionPane.showMessageDialog(this, "다시 실행할 내역이 없습니다.");
-            return;
-        }
-        guarded(commandManager::redo);
-    }
-
-    private void doReset() {
-        guarded(() -> bookingService.resetSeats(seats));
     }
 
     private void registerCommandListeners() {
-        commandManager.addListener(new CommandFileLogger(store));
+        commandManager.addListener(new CommandFileLogger(cafe.store()));
         commandManager.addListener(new CommandListener() {
             @Override public void onExecuted(Command command) { report(command.getDescription() + " 완료"); }
             @Override public void onUndone(Command command)   { report(command.getDescription() + " 되돌리기 완료"); }
@@ -299,12 +202,7 @@ public class StudyCafeFrame extends JFrame {
 
             @Override
             public void onFailed(CommandAction action, Command command, RuntimeException cause) {
-                String what = switch (action) {
-                    case UNDO -> "되돌리기";
-                    case REDO -> "다시 실행";
-                    case EXECUTE -> "실행";
-                };
-                logLine(command.getDescription() + " " + what + " 실패: " + cause.getMessage());
+                logLine(command.getDescription() + " " + action.label() + " 실패: " + cause.getMessage());
             }
         });
     }
@@ -321,13 +219,7 @@ public class StudyCafeFrame extends JFrame {
         logArea.setEditable(false);
         logArea.setLineWrap(true);
         east.add(new JScrollPane(logArea), BorderLayout.CENTER);
-
-        JPanel legend = new JPanel(new GridLayout(0, 1, 2, 2));
-        legend.setBorder(BorderFactory.createTitledBorder("좌석 범례"));
-        for (SeatStatus status : SeatStatus.values()) {
-            legend.add(new JLabel(status.label(), new ColorIcon(SeatPalette.of(status)), SwingConstants.LEFT));
-        }
-        east.add(legend, BorderLayout.SOUTH);
+        east.add(new SeatLegendPanel(), BorderLayout.SOUTH);
 
         add(east, BorderLayout.EAST);
     }
@@ -345,34 +237,72 @@ public class StudyCafeFrame extends JFrame {
         for (SeatButton button : buttons) {
             button.refresh();
         }
-        String booked = bookingService.find(selectedSeat)
-                .map(r -> "  예약: " + r.memberId() + " / " + r.seatFeeWon() + "원 (" + r.policyName() + ")")
-                .orElse("");
-        selectedLabel.setText("선택: " + selectedSeat.getDisplayName()
-                + "  상태: " + selectedSeat.getStateName() + booked);
+        selectedLabel.setText(selectedSeat == null ? "좌석을 클릭하세요"
+                : "선택: " + selectedSeat.getDisplayName() + "  상태: " + selectedSeat.getStateName());
         refreshQuote();
+    }
+
+    private void refreshQuote() {
+        Integer hours = bookingBar.hours().orElse(null);
+        if (hours == null || selectedSeat == null) {
+            bookingBar.showQuote("예상 요금: -");
+            return;
+        }
+        String memberId = bookingBar.memberId().orElse("");
+        try {
+            TimeRange period = bookingService.periodOf(hours);
+            PricingQuote quote = bookingService.quote(selectedSeat, hours,
+                    bookingBar.selection(memberId, hours, period));
+            bookingBar.showQuote("예상 요금: " + quote.seatFeeWon() + "원 (" + quote.policyName() + ")");
+        } catch (PricingRejectedException ex) {
+            bookingBar.showQuote("예상 요금: " + ex.getMessage());
+        } catch (RuntimeException ex) {
+            bookingBar.showQuote("예상 요금: 계산 불가");
+        }
     }
 
     private void refreshAll() {
         refreshMembers();
+        if (cafe.seats().isEmpty()) {
+            selectedSeat = null;
+        } else if (selectedSeat == null) {
+            selectedSeat = cafe.seats().get(0);
+        }
         refreshSeats();
         orderPanel.refresh();
     }
 
-    private static final class ColorIcon implements Icon {
-        private static final int SIZE = 14;
-        private final Color color;
-
-        ColorIcon(Color color) { this.color = color; }
-
-        @Override
-        public void paintIcon(Component c, Graphics g, int x, int y) {
-            g.setColor(color);
-            g.fillRect(x, y, SIZE, SIZE);
-            g.setColor(Color.DARK_GRAY);
-            g.drawRect(x, y, SIZE - 1, SIZE - 1);
+    private void guarded(Runnable action) {
+        try {
+            action.run();
+        } catch (IllegalStateException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage());
+        } catch (PricingRejectedException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage());
         }
-        @Override public int getIconWidth() { return SIZE; }
-        @Override public int getIconHeight() { return SIZE; }
+    }
+
+    private void doUndo() {
+        if (!commandManager.canUndo()) {
+            JOptionPane.showMessageDialog(this, "되돌릴 내역이 없습니다.");
+            return;
+        }
+        try {
+            commandManager.undo();
+        } catch (IllegalStateException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage());
+        }
+    }
+
+    private void doRedo() {
+        if (!commandManager.canRedo()) {
+            JOptionPane.showMessageDialog(this, "다시 실행할 내역이 없습니다.");
+            return;
+        }
+        try {
+            commandManager.redo();
+        } catch (IllegalStateException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage());
+        }
     }
 }

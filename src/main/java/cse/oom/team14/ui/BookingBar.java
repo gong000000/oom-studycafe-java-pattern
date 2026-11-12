@@ -72,6 +72,12 @@ final class BookingBar extends JPanel {
         }
     }
 
+    void setSelectedMember(String memberId) {
+        if (memberId != null && !memberId.isBlank()) {
+            memberCombo.setSelectedItem(memberId);
+        }
+    }
+
     void showQuote(String text) {
         quoteLabel.setText(text);
     }

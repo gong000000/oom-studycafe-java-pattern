@@ -1,10 +1,10 @@
 package cse.oom.team14.ui;
 
+import cse.oom.team14.member.model.Member;
+import cse.oom.team14.member.model.MemberRegistry;
 import cse.oom.team14.order.OrderService;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
-import cse.oom.team14.member.model.Member;
-import cse.oom.team14.member.model.MemberRegistry;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.FlowLayout;

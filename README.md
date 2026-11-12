@@ -33,7 +33,7 @@
 | Observer | `booking.command.CommandListener` — 명령 실행·되돌리기 알림 |
 | Strategy | `pricing` — 시간제·정액권 요금 계산 |
 | Decorator | `pricing.NightDiscountDecorator` — 심야 할인 정책 |
-| Factory Method | 회원·좌석 생성 절차 (예정) |
+| Factory Method | `seat.model.SeatFactory` — 좌석 생성과 기본 배치 |
 | Composite | 층·구역·좌석 계층 구성 (예정) |
 
 ## 협업 방식

@@ -5,9 +5,9 @@ import static cse.oom.team14.pricing.PricingRejectedException.Reason.PERIOD_PASS
 import static cse.oom.team14.pricing.PricingRejectedException.Reason.UNSUPPORTED_TICKET;
 
 public final class PeriodPassStrategy implements PricingStrategy {
-    private final PriceList prices;
+    private final PeriodPassPriceList prices;
 
-    public PeriodPassStrategy(PriceList prices) {
+    public PeriodPassStrategy(PeriodPassPriceList prices) {
         if (prices == null) throw new IllegalArgumentException("가격표가 필요합니다.");
         this.prices = prices;
     }
@@ -31,6 +31,7 @@ public final class PeriodPassStrategy implements PricingStrategy {
         if (pass.assignedSeatKey().filter(key -> !key.equals(request.seatKey())).isPresent()) {
             throw new PricingRejectedException(ASSIGNED_SEAT_MISMATCH);
         }
-        return PricingQuote.of(this, prices.periodPassPrice(pass.weeks()), request);
+        long price = prices.periodPassPrice(pass.weeks());
+        return PricingQuote.of(this, price, request);
     }
 }

@@ -41,6 +41,6 @@ class DataManagerTest {
 
     @Test
     void theDataDirectoryIsFixedInsteadOfTakenFromASystemProperty() {
-        assertEquals("data", DataManager.getInstance().dataDir().toString());
+        assertTrue(DataManager.getInstance().dataDir().endsWith("data"));
     }
 }

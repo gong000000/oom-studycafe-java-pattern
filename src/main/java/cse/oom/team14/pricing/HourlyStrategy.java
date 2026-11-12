@@ -5,9 +5,9 @@ import static cse.oom.team14.pricing.PricingRejectedException.Reason.TICKET_DURA
 import static cse.oom.team14.pricing.PricingRejectedException.Reason.UNSUPPORTED_TICKET;
 
 public final class HourlyStrategy implements PricingStrategy {
-    private final PriceList prices;
+    private final SingleUsePriceList prices;
 
-    public HourlyStrategy(PriceList prices) {
+    public HourlyStrategy(SingleUsePriceList prices) {
         if (prices == null) throw new IllegalArgumentException("가격표가 필요합니다.");
         this.prices = prices;
     }

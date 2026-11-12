@@ -10,6 +10,5 @@ public final class EmptyState extends AbstractSeatState {
     private Object readResolve() { return INSTANCE; }
 
     @Override public SeatStatus status() { return SeatStatus.EMPTY; }
-    @Override public boolean isEmpty() { return true; }
     @Override public SeatState reserve() { return ReservedState.INSTANCE; }
 }

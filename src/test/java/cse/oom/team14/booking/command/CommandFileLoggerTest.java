@@ -18,6 +18,7 @@ class CommandFileLoggerTest {
         final List<String> lines = new ArrayList<>();
         boolean failOnAppend;
 
+        @Override public String location() { return "메모리"; }
         @Override public void appendCommandLog(String line) throws IOException {
             if (failOnAppend) throw new IOException("disk full");
             lines.add(line);

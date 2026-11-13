@@ -1,4 +1,4 @@
-package cse.oom.team14.booking.command;
+package cse.oom.team14.common.command;
 
 import java.util.List;
 
@@ -35,8 +35,21 @@ public final class MacroCommand extends AbstractCommand {
 
     @Override
     protected void doUndo() {
-        for (int i = parts.size() - 1; i >= 0; i--) {
-            parts.get(i).undo();
+        int undone = 0;
+        try {
+            for (int i = parts.size() - 1; i >= 0; i--) {
+                parts.get(i).undo();
+                undone++;
+            }
+        } catch (RuntimeException e) {
+            for (int i = parts.size() - undone; i < parts.size(); i++) {
+                try {
+                    parts.get(i).execute();
+                } catch (RuntimeException restoreFailure) {
+                    e.addSuppressed(restoreFailure);
+                }
+            }
+            throw e;
         }
     }
 

@@ -1,4 +1,4 @@
-package cse.oom.team14.booking.command;
+package cse.oom.team14.order.command;
 
 import cse.oom.team14.order.model.Order;
 

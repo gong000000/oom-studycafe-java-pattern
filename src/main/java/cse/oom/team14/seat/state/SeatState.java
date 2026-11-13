@@ -13,4 +13,5 @@ public interface SeatState extends Serializable {
     SeatState goOut();
     SeatState back();
     SeatState clean();
+    SeatState reset();
 }

@@ -1,6 +1,6 @@
 package cse.oom.team14.booking;
 
-import cse.oom.team14.booking.command.CommandManager;
+import cse.oom.team14.common.command.CommandManager;
 import cse.oom.team14.pricing.HourlyStrategy;
 import cse.oom.team14.pricing.NightDiscountDecorator;
 import cse.oom.team14.pricing.NightPricingPolicy;
@@ -256,8 +256,8 @@ class BookingServiceTest {
     void aReservationReportsMemberFeeAndPolicyInTheCommandDescription() {
         Seat seat = new Seat(15, 1, 1);
         List<String> lines = new java.util.ArrayList<>();
-        commandManager.addListener(new cse.oom.team14.booking.command.CommandListener() {
-            @Override public void onExecuted(cse.oom.team14.booking.command.Command c) { lines.add(c.getDescription()); }
+        commandManager.addListener(new cse.oom.team14.common.command.CommandListener() {
+            @Override public void onExecuted(cse.oom.team14.common.command.Command c) { lines.add(c.getDescription()); }
         });
 
         reserve(seat);

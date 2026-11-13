@@ -1,10 +1,10 @@
 package cse.oom.team14.order.model;
 
+import cse.oom.team14.common.state.StateSnapshot;
 import cse.oom.team14.order.state.OrderState;
 import cse.oom.team14.order.state.OrderStatus;
 import cse.oom.team14.order.state.ReceivedState;
 import java.io.Serializable;
-import java.util.Objects;
 
 public class Order implements Serializable {
     private static final long serialVersionUID = 1L;
@@ -30,32 +30,13 @@ public class Order implements Serializable {
     public void pickUp()          { state = state.pickUp(); }
     public void cancel()          { state = state.cancel(); }
 
-    public static final class Snapshot {
-        private final OrderState state;
-
-        private Snapshot(OrderState state) {
-            this.state = state;
-        }
-
-        @Override
-        public boolean equals(Object other) {
-            return other instanceof Snapshot snapshot
-                    && Objects.equals(snapshot.state, state);
-        }
-
-        @Override
-        public int hashCode() {
-            return Objects.hashCode(state);
-        }
+    public StateSnapshot<OrderState> snapshot() {
+        return new StateSnapshot<>(state, state.status());
     }
 
-    public Snapshot snapshot() {
-        return new Snapshot(state);
-    }
-
-    public void restore(Snapshot snapshot) {
+    public void restore(StateSnapshot<OrderState> snapshot) {
         if (snapshot == null) throw new IllegalArgumentException("snapshot must not be null");
-        this.state = snapshot.state;
+        this.state = snapshot.state();
     }
 
     public boolean isReceived() { return state.status() == OrderStatus.RECEIVED; }

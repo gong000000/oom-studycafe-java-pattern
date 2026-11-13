@@ -1,7 +1,7 @@
 package cse.oom.team14.common;
 
-import cse.oom.team14.booking.command.CommandFileLogger;
-import cse.oom.team14.booking.command.CommandManager;
+import cse.oom.team14.common.command.CommandFileLogger;
+import cse.oom.team14.common.command.CommandManager;
 import cse.oom.team14.booking.command.ReserveCommand;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.order.model.Drink;

@@ -1,4 +1,4 @@
-package cse.oom.team14.booking.command;
+package cse.oom.team14.common.command;
 
 import cse.oom.team14.common.CommandLogStore;
 import java.io.IOException;

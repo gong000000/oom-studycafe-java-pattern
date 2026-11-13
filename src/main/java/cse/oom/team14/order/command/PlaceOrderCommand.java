@@ -1,8 +1,11 @@
-package cse.oom.team14.booking.command;
+package cse.oom.team14.order.command;
 
+import cse.oom.team14.common.command.AbstractCommand;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
+import cse.oom.team14.common.state.StateSnapshot;
+import cse.oom.team14.order.state.OrderState;
 import cse.oom.team14.order.model.OrderBook;
 import java.util.Objects;
 
@@ -11,7 +14,7 @@ public final class PlaceOrderCommand extends AbstractCommand {
     private final Member member;
     private final Drink drink;
     private Order order;
-    private Order.Snapshot afterExecute;
+    private StateSnapshot<OrderState> afterExecute;
 
     public PlaceOrderCommand(OrderBook orderBook, Member member, Drink drink) {
         if (orderBook == null) throw new IllegalArgumentException("orderBook must not be null");

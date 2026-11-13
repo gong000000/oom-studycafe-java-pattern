@@ -1,7 +1,8 @@
 package cse.oom.team14;
 
 import cse.oom.team14.booking.BookingService;
-import cse.oom.team14.booking.command.CommandManager;
+import cse.oom.team14.common.command.CommandFileLogger;
+import cse.oom.team14.common.command.CommandManager;
 import cse.oom.team14.common.CafeSession;
 import cse.oom.team14.common.DataStore;
 import cse.oom.team14.common.singleton.DataManager;
@@ -35,6 +36,7 @@ public class StudyCafeApp {
                         new NightPricingPolicy(zone, LocalTime.of(22, 0), LocalTime.of(6, 0), 20)),
                 new PeriodPassStrategy(prices)));
         CommandManager commands = new CommandManager();
+        commands.addListener(new CommandFileLogger(store));
         BookingService booking = new BookingService(pricing, commands, cafe.reservations(), Clock.system(zone));
         OrderService orders = new OrderService(cafe.orders(), commands);
 

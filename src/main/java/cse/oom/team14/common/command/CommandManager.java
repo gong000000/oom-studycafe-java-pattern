@@ -1,4 +1,4 @@
-package cse.oom.team14.booking.command;
+package cse.oom.team14.common.command;
 
 import java.util.ArrayDeque;
 import java.util.Deque;

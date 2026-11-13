@@ -1,13 +1,13 @@
-package cse.oom.team14.booking.command;
+package cse.oom.team14.common.command;
 
 import java.util.Objects;
 
-public abstract class StateCommand<S> extends AbstractCommand {
+public abstract class SnapshotCommand<S> extends AbstractCommand {
     private final String label;
     private S stateBefore;
     private S stateAfter;
 
-    protected StateCommand(String label) {
+    protected SnapshotCommand(String label) {
         this.label = label;
     }
 

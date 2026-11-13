@@ -10,8 +10,8 @@ public record PricingQuote(Charge charge, PricingRequest request) {
         }
     }
 
-    public static PricingQuote of(PricingStrategy strategy, long feeWon, PricingRequest request) {
-        return new PricingQuote(new Charge(strategy.id(), strategy.displayName(), feeWon), request);
+    public static PricingQuote of(String strategyId, String policyName, long feeWon, PricingRequest request) {
+        return new PricingQuote(new Charge(strategyId, policyName, feeWon), request);
     }
 
     public String strategyId() { return charge.strategyId(); }

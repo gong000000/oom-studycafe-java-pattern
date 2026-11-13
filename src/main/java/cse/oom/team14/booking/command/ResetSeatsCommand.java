@@ -1,5 +1,8 @@
 package cse.oom.team14.booking.command;
 
+import cse.oom.team14.common.command.AbstractCommand;
+import cse.oom.team14.common.state.StateSnapshot;
+import cse.oom.team14.seat.state.SeatState;
 import cse.oom.team14.seat.model.Seat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -8,8 +11,8 @@ import java.util.Objects;
 
 public final class ResetSeatsCommand extends AbstractCommand {
     private final List<Seat> seats;
-    private final Map<Seat, Seat.Snapshot> before = new LinkedHashMap<>();
-    private final Map<Seat, Seat.Snapshot> after = new LinkedHashMap<>();
+    private final Map<Seat, StateSnapshot<SeatState>> before = new LinkedHashMap<>();
+    private final Map<Seat, StateSnapshot<SeatState>> after = new LinkedHashMap<>();
 
     public ResetSeatsCommand(List<Seat> seats) {
         if (seats == null) throw new IllegalArgumentException("seats must not be null");

@@ -29,8 +29,8 @@
 | --- | --- |
 | Singleton | `common.singleton.DataManager` — 파일 저장소 단일 인스턴스 |
 | State | `seat.state.SeatState`, `order.state.OrderState` — 좌석·주문 상태 전이 |
-| Command | `booking.command` — 예약·취소·주문 명령 실행·기록·되돌리기, `MacroCommand`로 묶기 |
-| Observer | `booking.command.CommandListener` — 명령 실행·되돌리기 알림 |
+| Command | `common.command` — 명령 인프라·매크로. 도메인 명령은 `booking.command`와 `order.command` |
+| Observer | `common.command.CommandListener` — 명령 실행·되돌리기 알림 |
 | Strategy | `pricing` — 시간제·정액권 요금 계산 |
 | Decorator | `pricing.NightDiscountDecorator` — 심야 할인 정책 |
 | Factory Method | `seat.model.SeatFactory` — 좌석 생성과 기본 배치 |
@@ -68,5 +68,3 @@ docs: 프로젝트 계획서 추가
 
 주요 기능의 단위 테스트를 개발과 함께 작성하고, PR 전에 관련 테스트를 실행한다.
 `mvn test`로 테스트를 실행한다.
-
-

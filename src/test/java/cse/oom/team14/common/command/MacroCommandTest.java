@@ -1,4 +1,4 @@
-package cse.oom.team14.booking.command;
+package cse.oom.team14.common.command;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -61,5 +61,30 @@ class MacroCommandTest {
     @Test
     void rejectsAnEmptyMacro() {
         assertThrows(IllegalArgumentException.class, () -> new MacroCommand("빈 묶음", List.of()));
+    }
+
+    private static final class FailingUndoStep extends AbstractCommand {
+        private final String name;
+        private final List<String> trace;
+
+        FailingUndoStep(String name, List<String> trace) { this.name = name; this.trace = trace; }
+        @Override protected void doExecute() { trace.add("do " + name); }
+        @Override protected void doUndo() { throw new IllegalStateException(name + " 되돌리기 실패"); }
+        @Override public String getDescription() { return name; }
+    }
+
+    @Test
+    void undoFailureRestoresAlreadyUndoneLaterPartsSoMacroStaysFullyExecuted() {
+        List<String> trace = new ArrayList<>();
+        Step a = new Step("A", trace, false);
+        FailingUndoStep b = new FailingUndoStep("B", trace);
+        Step c = new Step("C", trace, false);
+        MacroCommand macro = new MacroCommand("묶음", List.of(a, b, c));
+        macro.execute();
+        trace.clear();
+
+        assertThrows(IllegalStateException.class, macro::undo);
+
+        assertEquals(List.of("undo C", "do C"), trace);
     }
 }

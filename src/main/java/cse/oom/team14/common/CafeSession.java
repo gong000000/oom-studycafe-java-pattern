@@ -54,8 +54,6 @@ public final class CafeSession {
         return store.readCommandLog();
     }
 
-    public DataStore store() { return store; }
-
     public String location() { return store.location(); }
     public List<Seat> seats() { return seats; }
     public MemberRegistry members() { return members; }

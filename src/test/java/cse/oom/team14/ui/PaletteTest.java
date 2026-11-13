@@ -85,4 +85,11 @@ class PaletteTest {
         assertEquals("제조완료", ReadyState.INSTANCE.getName());
         assertEquals("취소됨", CanceledState.INSTANCE.getName());
     }
+
+    @Test
+    void orderColorsAreCreatedOnceAndReused() {
+        for (OrderStatus status : OrderStatus.values()) {
+            assertSame(OrderPalette.of(status), OrderPalette.of(status));
+        }
+    }
 }

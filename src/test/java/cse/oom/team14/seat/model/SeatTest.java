@@ -1,6 +1,8 @@
 package cse.oom.team14.seat.model;
 
+import cse.oom.team14.common.state.StateSnapshot;
 import cse.oom.team14.seat.state.EmptyState;
+import cse.oom.team14.seat.state.SeatState;
 import cse.oom.team14.seat.state.OccupiedState;
 import cse.oom.team14.seat.state.ReservedState;
 import java.io.ByteArrayInputStream;
@@ -63,7 +65,7 @@ class SeatTest {
     @Test
     void snapshotRestoresTheStateThatWasCaptured() {
         Seat seat = new Seat(1, 1, 1);
-        Seat.Snapshot empty = seat.snapshot();
+        StateSnapshot<SeatState> empty = seat.snapshot();
         seat.reserve();
         seat.checkIn();
 
@@ -81,7 +83,7 @@ class SeatTest {
     @Test
     void snapshotsOfDifferentStatesAreNotEqual() {
         Seat seat = new Seat(1, 1, 1);
-        Seat.Snapshot empty = seat.snapshot();
+        StateSnapshot<SeatState> empty = seat.snapshot();
         seat.reserve();
 
         assertNotEquals(empty, seat.snapshot());

@@ -1,10 +1,10 @@
 package cse.oom.team14.seat.model;
 
+import cse.oom.team14.common.state.StateSnapshot;
 import cse.oom.team14.seat.state.EmptyState;
 import cse.oom.team14.seat.state.SeatState;
 import cse.oom.team14.seat.state.SeatStatus;
 import java.io.Serializable;
-import java.util.Objects;
 
 public class Seat implements Serializable {
     private static final long serialVersionUID = 1L;
@@ -31,34 +31,15 @@ public class Seat implements Serializable {
     public void back()     { state = state.back(); }
     public void clean()    { state = state.clean(); }
 
-    public void reset() { this.state = EmptyState.INSTANCE; }
+    public void reset()    { state = state.reset(); }
 
-    public static final class Snapshot {
-        private final SeatState state;
-
-        private Snapshot(SeatState state) {
-            this.state = state;
-        }
-
-        @Override
-        public boolean equals(Object other) {
-            return other instanceof Snapshot snapshot
-                    && Objects.equals(snapshot.state, state);
-        }
-
-        @Override
-        public int hashCode() {
-            return Objects.hashCode(state);
-        }
+    public StateSnapshot<SeatState> snapshot() {
+        return new StateSnapshot<>(state, state.status());
     }
 
-    public Snapshot snapshot() {
-        return new Snapshot(state);
-    }
-
-    public void restore(Snapshot snapshot) {
+    public void restore(StateSnapshot<SeatState> snapshot) {
         if (snapshot == null) throw new IllegalArgumentException("snapshot must not be null");
-        this.state = snapshot.state;
+        this.state = snapshot.state();
     }
 
     public SeatState getState() { return state; }

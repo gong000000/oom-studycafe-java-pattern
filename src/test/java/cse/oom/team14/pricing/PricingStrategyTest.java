@@ -195,7 +195,7 @@ class PricingStrategyTest {
             @Override public String id() { return "FLAT"; }
             @Override public String displayName() { return "정가"; }
             @Override public boolean supports(PricingRequest r) { return true; }
-            @Override public PricingQuote calculate(PricingRequest r) { return PricingQuote.of(this, 10_000, r); }
+            @Override public PricingQuote calculate(PricingRequest r) { return PricingQuote.of(id(), displayName(), 10_000, r); }
         };
         var decorated = new NightDiscountDecorator(flat, nightPolicy(30));
 
@@ -263,7 +263,7 @@ class PricingStrategyTest {
             @Override public String id() { return "DAY_PASS"; }
             @Override public String displayName() { return "일일권"; }
             @Override public boolean supports(PricingRequest r) { return r.selection() instanceof DayPass; }
-            @Override public PricingQuote calculate(PricingRequest r) { return PricingQuote.of(this, 15_000, r); }
+            @Override public PricingQuote calculate(PricingRequest r) { return PricingQuote.of(id(), displayName(), 15_000, r); }
         };
         var extended = new PricingService(List.of(
                 new NightDiscountDecorator(new HourlyStrategy(PRICES), nightPolicy(20)), dayPassStrategy));

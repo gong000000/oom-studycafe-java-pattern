@@ -1,6 +1,7 @@
-package cse.oom.team14.booking.command;
+package cse.oom.team14.common.command;
 
 import cse.oom.team14.common.CommandLogStore;
+import cse.oom.team14.booking.command.ReserveCommand;
 import cse.oom.team14.common.DataStore;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.order.model.Order;

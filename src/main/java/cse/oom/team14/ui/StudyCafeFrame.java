@@ -1,11 +1,10 @@
 package cse.oom.team14.ui;
 
 import cse.oom.team14.booking.BookingService;
-import cse.oom.team14.booking.command.Command;
-import cse.oom.team14.booking.command.CommandAction;
-import cse.oom.team14.booking.command.CommandFileLogger;
-import cse.oom.team14.booking.command.CommandListener;
-import cse.oom.team14.booking.command.CommandManager;
+import cse.oom.team14.common.command.Command;
+import cse.oom.team14.common.command.CommandAction;
+import cse.oom.team14.common.command.CommandListener;
+import cse.oom.team14.common.command.CommandManager;
 import cse.oom.team14.common.CafeSession;
 import cse.oom.team14.order.OrderService;
 import cse.oom.team14.pricing.PriceList;
@@ -194,7 +193,6 @@ public class StudyCafeFrame extends JFrame {
     }
 
     private void registerCommandListeners() {
-        commandManager.addListener(new CommandFileLogger(cafe.store()));
         commandManager.addListener(new CommandListener() {
             @Override public void onExecuted(Command command) { report(command.getDescription() + " 완료"); }
             @Override public void onUndone(Command command)   { report(command.getDescription() + " 되돌리기 완료"); }

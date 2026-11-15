@@ -24,6 +24,9 @@ nbproject/private/
 # Runtime data (직렬화 파일은 커밋하지 않는다)
 /data/*.dat
 /data/*.log
+/data/.operational.lock
+/data/.pending-*/
+/data/generation-*/
 
 # 첨부 파일
 *.zip

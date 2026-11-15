@@ -1,0 +1,223 @@
+package cse.oom.team14.common;
+
+import cse.oom.team14.booking.BookingService;
+import cse.oom.team14.common.command.CommandManager;
+import cse.oom.team14.member.model.Member;
+import cse.oom.team14.notification.Notification;
+import cse.oom.team14.notification.NotificationType;
+import cse.oom.team14.notification.ReservationSubject;
+import cse.oom.team14.order.OrderService;
+import cse.oom.team14.order.model.Drink;
+import cse.oom.team14.order.model.Order;
+import cse.oom.team14.pricing.PricingQuote;
+import cse.oom.team14.pricing.TicketSelection;
+import cse.oom.team14.pricing.TimeRange;
+import cse.oom.team14.reservation.model.Reservation;
+import cse.oom.team14.seat.model.Seat;
+import cse.oom.team14.seat.model.StandardSeatFactory;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import static org.junit.jupiter.api.Assertions.*;
+
+class CafeOperationsTest {
+    private static final Instant START = Instant.parse("2026-12-01T09:00:00Z");
+    private static final TimeRange PERIOD = new TimeRange(START, START.plusSeconds(7200));
+    private static final TicketSelection TICKET = new TicketSelection.SingleUse(2);
+
+    @TempDir Path data;
+    private final MutableClock clock = new MutableClock();
+    private final ReservationSubject subject = new ReservationSubject();
+
+    private CafeSession open(FileDataStore store) {
+        return CafeSession.open(store, new StandardSeatFactory(), Map.of(Drink.LATTE, 4));
+    }
+
+    private BookingService booking(CafeSession cafe, CommandManager commands) {
+        return new BookingService(request -> PricingQuote.of("HOURLY", "시간제", 3000, request),
+                commands, cafe.reservations(), clock);
+    }
+
+    @Test
+    void rejectsFailedReservationAndUndoSavesWithoutChangingHistoryOrNotifying() {
+        FailingStore store = new FailingStore(data);
+        CafeSession cafe = open(store);
+        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
+        CommandManager commands = new CommandManager(operations::beginCommand);
+        BookingService booking = booking(cafe, commands);
+        Seat seat = cafe.seats().getFirst();
+        List<Notification> delivered = new ArrayList<>();
+        subject.subscribeMember("a", delivered::add);
+
+        store.rejectWrites = true;
+        assertThrows(CommandManager.SaveFailure.class, () -> booking.reserve("a", seat, PERIOD, TICKET));
+        assertTrue(seat.isEmpty());
+        assertTrue(cafe.reservations().all().isEmpty());
+        assertFalse(commands.canUndo());
+        assertTrue(delivered.isEmpty());
+        assertTrue(open(store).notificationsForMember("a").isEmpty());
+
+        store.rejectWrites = false;
+        Reservation saved = booking.reserve("a", seat, PERIOD, TICKET);
+        assertEquals(List.of(NotificationType.RESERVATION_CONFIRMED), types(delivered));
+        assertEquals(saved, open(store).reservations().find(seat.getSeatKey()).orElseThrow());
+
+        store.rejectWrites = true;
+        assertThrows(CommandManager.SaveFailure.class, commands::undo);
+        assertTrue(commands.canUndo());
+        assertFalse(commands.canRedo());
+        assertEquals(saved, cafe.reservations().find(seat.getSeatKey()).orElseThrow());
+
+        store.rejectWrites = false;
+        commands.undo();
+        commands.redo();
+        assertEquals(1, delivered.size());
+        assertEquals(1, open(store).notificationsForMember("a").size());
+    }
+
+    @Test
+    void timerUsesSavedReservationAndReschedulesAfterExtensionAndRestart() {
+        FileDataStore store = new FileDataStore(data);
+        CafeSession cafe = open(store);
+        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
+        CommandManager commands = new CommandManager(operations::beginCommand);
+        BookingService booking = booking(cafe, commands);
+        Seat seat = cafe.seats().getFirst();
+        booking.reserve("a", seat, PERIOD, TICKET);
+
+        clock.now = START.minusNanos(1);
+        operations.notifyDue();
+        assertEquals(List.of(NotificationType.RESERVATION_CONFIRMED), types(cafe.notificationsForMember("a")));
+        clock.now = START;
+        operations.notifyDue();
+        operations.notifyDue();
+        booking.checkIn("a", seat);
+        booking.goOut("a", seat);
+
+        clock.now = PERIOD.end().minusSeconds(601);
+        operations.notifyDue();
+        assertEquals(2, cafe.notificationsForMember("a").size());
+        clock.now = PERIOD.end().minusSeconds(600);
+        operations.notifyDue();
+        assertEquals(NotificationType.CHECK_OUT_REMINDER, cafe.notificationsForMember("a").getLast().type());
+        booking.back("a", seat);
+        booking.extend("a", seat, 30);
+
+        CafeSession reopened = open(store);
+        CafeOperations restarted = new CafeOperations(reopened, subject, clock, 2);
+        restarted.notifyDue();
+        assertEquals(3, reopened.notificationsForMember("a").size());
+        clock.now = PERIOD.end().plusSeconds(1500);
+        restarted.notifyDue();
+        restarted.notifyDue();
+        assertEquals(4, reopened.notificationsForMember("a").size());
+        assertTrue(reopened.notificationsForMember("a").getLast().message().contains("5분"));
+    }
+
+    @Test
+    void cleaningIsAnnouncedOnlyOnTheNextSavedReservationEvenAfterUndo() {
+        CafeSession cafe = open(new FileDataStore(data));
+        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
+        CommandManager commands = new CommandManager(operations::beginCommand);
+        BookingService booking = booking(cafe, commands);
+        Seat seat = cafe.seats().getFirst();
+        booking.reserve("a", seat, PERIOD, TICKET);
+        clock.now = START;
+        booking.checkIn("a", seat);
+        booking.checkOut("a", seat);
+        booking.clean(seat);
+        assertEquals(List.of(NotificationType.RESERVATION_CONFIRMED), types(cafe.notificationsForMember("a")));
+        assertTrue(cafe.notificationsForMember("b").isEmpty());
+
+        TimeRange next = new TimeRange(START.plusSeconds(1800), START.plusSeconds(9000));
+        booking.reserve("b", seat, next, TICKET);
+        assertEquals(List.of(NotificationType.RESERVATION_CONFIRMED, NotificationType.SEAT_READY),
+                types(cafe.notificationsForMember("b")));
+        commands.undo();
+        booking.reserve("c", seat, next, TICKET);
+        assertEquals(List.of(NotificationType.RESERVATION_CONFIRMED), types(cafe.notificationsForMember("c")));
+    }
+
+    @Test
+    void rejectsInsufficientStockAndOnlyNotifiesAdminAtOrBelowThreshold() {
+        FileDataStore store = new FileDataStore(data);
+        CafeSession cafe = open(store);
+        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
+        CommandManager commands = new CommandManager(operations::beginCommand);
+        OrderService orders = new OrderService(cafe.orders(), commands, cafe::stock, 2);
+        Member member = new Member("a", "회원 A", "010");
+        List<Notification> admin = new ArrayList<>();
+        List<Notification> user = new ArrayList<>();
+        subject.subscribeAdmin(admin::add);
+        subject.subscribeMember("a", user::add);
+
+        orders.place(member, Drink.LATTE, 1);
+        assertTrue(admin.isEmpty());
+        orders.place(member, Drink.LATTE, 1);
+        assertEquals(List.of(NotificationType.LOW_STOCK), types(admin));
+        assertEquals(2, open(store).stock().get(Drink.LATTE));
+        assertTrue(user.isEmpty());
+
+        assertThrows(IllegalStateException.class, () -> orders.place(member, Drink.LATTE, 3));
+        assertEquals(2, orders.orders().size());
+        assertEquals(1, admin.size());
+        orders.cancel(orders.orders().getLast());
+        assertEquals(3, cafe.stock().get(Drink.LATTE));
+        commands.undo();
+        assertEquals(2, cafe.stock().get(Drink.LATTE));
+        assertEquals(1, admin.size());
+        assertEquals(types(admin), types(open(store).adminNotifications()));
+    }
+
+    @Test
+    void cancelingAMigratedOrderDoesNotRestockAnItemThatWasNeverDeducted() throws Exception {
+        FileDataStore store = new FileDataStore(data);
+        Order legacy = new Order(1, "a", "회원 A", Drink.LATTE);
+        var field = Order.class.getDeclaredField("stockEventKey");
+        field.setAccessible(true);
+        field.set(legacy, null);
+        store.saveOrders(List.of(legacy));
+
+        CafeSession cafe = open(store);
+        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
+        CommandManager commands = new CommandManager(operations::beginCommand);
+        OrderService orders = new OrderService(cafe.orders(), commands, cafe::stock, 2);
+        orders.cancel(orders.orders().getFirst());
+
+        assertEquals(4, open(store).stock().get(Drink.LATTE));
+    }
+
+    private static List<NotificationType> types(List<Notification> notifications) {
+        return notifications.stream().map(Notification::type).toList();
+    }
+
+    private static final class MutableClock extends Clock {
+        Instant now = START.minusSeconds(1800);
+
+        @Override public Instant instant() { return now; }
+        @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+        @Override public Clock withZone(ZoneId zone) { return Clock.fixed(now, zone); }
+    }
+
+    private static final class FailingStore extends FileDataStore {
+        boolean rejectWrites;
+
+        FailingStore(Path dir) {
+            super(dir);
+        }
+
+        @Override
+        public void saveOperationalSnapshot(OperationalSnapshot snapshot, long expectedRevision) throws IOException {
+            if (rejectWrites) throw new IOException("test write failure");
+            super.saveOperationalSnapshot(snapshot, expectedRevision);
+        }
+    }
+}

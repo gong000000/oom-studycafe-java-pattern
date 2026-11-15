@@ -5,6 +5,7 @@ import cse.oom.team14.seat.state.EmptyState;
 import cse.oom.team14.seat.state.SeatState;
 import cse.oom.team14.seat.state.SeatStatus;
 import java.io.Serializable;
+import java.util.UUID;
 
 public class Seat implements Serializable {
     private static final long serialVersionUID = 1L;
@@ -12,6 +13,7 @@ public class Seat implements Serializable {
     private final int floor;
     private final int zone;
     private SeatState state;
+    private String readyAfterCleanKey;
 
     public Seat(int seatNumber, int floor, int zone) {
         if (seatNumber <= 0 || floor <= 0 || zone <= 0) {
@@ -23,15 +25,31 @@ public class Seat implements Serializable {
         this.state = EmptyState.INSTANCE;
     }
 
-    public void reserve()  { state = state.reserve(); }
+    public void reserve() {
+        state = state.reserve();
+        readyAfterCleanKey = null;
+    }
     public void cancel()   { state = state.cancel(); }
     public void checkIn()  { state = state.checkIn(); }
     public void checkOut() { state = state.checkOut(); }
     public void goOut()    { state = state.goOut(); }
     public void back()     { state = state.back(); }
-    public void clean()    { state = state.clean(); }
+    public void clean() {
+        clean(UUID.randomUUID().toString());
+    }
 
-    public void reset()    { state = state.reset(); }
+    public void clean(String readyKey) {
+        if (readyKey == null || readyKey.isBlank()) {
+            throw new IllegalArgumentException("청소 기록 ID가 필요합니다.");
+        }
+        state = state.clean();
+        readyAfterCleanKey = readyKey;
+    }
+
+    public void reset() {
+        state = state.reset();
+        readyAfterCleanKey = null;
+    }
 
     public StateSnapshot<SeatState> snapshot() {
         return new StateSnapshot<>(state, state.status());
@@ -42,12 +60,24 @@ public class Seat implements Serializable {
         this.state = snapshot.state();
     }
 
+    public record BookingSnapshot(StateSnapshot<SeatState> state, String readyAfterCleanKey) { }
+
+    public BookingSnapshot bookingSnapshot() {
+        return new BookingSnapshot(snapshot(), readyAfterCleanKey);
+    }
+
+    public void restoreBookingSnapshot(BookingSnapshot snapshot) {
+        restore(snapshot.state());
+        readyAfterCleanKey = snapshot.readyAfterCleanKey();
+    }
+
     public SeatState getState() { return state; }
     public String getStateName() { return state.getName(); }
     public int getSeatNumber() { return seatNumber; }
     public int getFloor() { return floor; }
     public int getZone() { return zone; }
     public boolean isEmpty() { return state.status() == SeatStatus.EMPTY; }
+    public String readyAfterCleanKey() { return readyAfterCleanKey; }
 
     public String getSeatKey() {
         return floor + "F/" + zoneName() + "/" + seatNumber;

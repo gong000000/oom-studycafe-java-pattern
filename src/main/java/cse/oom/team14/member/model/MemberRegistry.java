@@ -29,6 +29,21 @@ public final class MemberRegistry {
         return members.stream().filter(m -> m.getMemberId().equals(memberId)).findFirst();
     }
 
+    public Optional<Member> authenticate(String memberId, char[] password) {
+        return find(memberId).filter(member -> member.matchesPassword(password));
+    }
+
+    public Optional<Member> bootstrapAdministrator(String memberId, char[] password) {
+        if (members.stream().anyMatch(Member::isAdmin)) return Optional.empty();
+        Member admin = Member.administrator(memberId, password);
+        register(admin);
+        return Optional.of(admin);
+    }
+
+    public void remove(Member member) {
+        members.remove(member);
+    }
+
     public List<Member> getMembers() {
         return Collections.unmodifiableList(new ArrayList<>(members));
     }

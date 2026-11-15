@@ -33,6 +33,15 @@ public final class ReservationBook {
         return Optional.ofNullable(bySeat.remove(seatKey));
     }
 
+    public void replace(Reservation expected, Reservation updated) {
+        if (!expected.seatKey().equals(updated.seatKey()) || !expected.id().equals(updated.id())) {
+            throw new IllegalArgumentException("같은 예약만 변경할 수 있습니다.");
+        }
+        if (!bySeat.replace(expected.seatKey(), expected, updated)) {
+            throw new IllegalStateException("예약이 변경되어 작업을 완료할 수 없습니다.");
+        }
+    }
+
     public List<Reservation> clear() {
         List<Reservation> removed = all();
         bySeat.clear();

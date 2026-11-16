@@ -13,21 +13,27 @@ public final class PlaceOrderCommand extends AbstractCommand {
     private final OrderBook orderBook;
     private final Member member;
     private final Drink drink;
+    private final int quantity;
     private Order order;
     private StateSnapshot<OrderState> afterExecute;
 
     public PlaceOrderCommand(OrderBook orderBook, Member member, Drink drink) {
+        this(orderBook, member, drink, 1);
+    }
+
+    public PlaceOrderCommand(OrderBook orderBook, Member member, Drink drink, int quantity) {
         if (orderBook == null) throw new IllegalArgumentException("orderBook must not be null");
         if (member == null) throw new IllegalArgumentException("member must not be null");
         if (drink == null) throw new IllegalArgumentException("drink must not be null");
         this.orderBook = orderBook;
         this.member = member;
         this.drink = drink;
+        this.quantity = quantity;
     }
 
     @Override
     protected void doExecute() {
-        if (order == null) order = orderBook.createOrder(member, drink);
+        if (order == null) order = orderBook.createOrder(member, drink, quantity);
         orderBook.add(order);
         afterExecute = order.snapshot();
     }

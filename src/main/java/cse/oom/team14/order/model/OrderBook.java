@@ -19,8 +19,14 @@ public class OrderBook {
     }
 
     public Order createOrder(Member member, Drink drink) {
+        return createOrder(member, drink, 1);
+    }
+
+    public Order createOrder(Member member, Drink drink, int quantity) {
         if (member == null) throw new IllegalArgumentException("member must not be null");
-        return new Order(nextId++, member.getMemberId(), member.getName(), drink);
+        Order order = new Order(nextId, member.getMemberId(), member.getName(), drink, quantity);
+        nextId++;
+        return order;
     }
 
     public void add(Order order) {

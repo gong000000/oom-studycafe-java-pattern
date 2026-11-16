@@ -1,5 +1,7 @@
 package cse.oom.team14.common;
 
+import cse.oom.team14.seat.model.OpenSeatFactory;
+
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.notification.Notification;
 import cse.oom.team14.notification.NotificationType;
@@ -51,7 +53,7 @@ class OperationalSnapshotTest {
     @Test
     void ignoresIncompleteStagingAndReadsLegacyFilesBeforeMigration() throws Exception {
         FileDataStore store = new FileDataStore(directory);
-        Seat seat = new Seat(1, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
         store.saveSeats(List.of(seat));
         Files.createFile(directory.resolve("members.dat"));
         Path staging = Files.createDirectory(directory.resolve(".pending-abandoned"));
@@ -115,7 +117,7 @@ class OperationalSnapshotTest {
     }
 
     private static OperationalSnapshot snapshot(long revision, Member member) {
-        Seat seat = new Seat(1, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
         seat.reserve();
         Reservation reservation = new Reservation("m1", seat.getSeatKey(),
                 new TimeRange(START, START.plusSeconds(7_200)), new Charge("HOURLY", "시간제", 3_000));

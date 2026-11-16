@@ -28,7 +28,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 import static java.nio.file.StandardOpenOption.CREATE;
@@ -47,24 +46,22 @@ public class FileDataStore implements DataStore {
     private static final List<String> SNAPSHOT_FILES = List.of(
             SEATS_FILE, MEMBERS_FILE, ORDERS_FILE, RESERVATIONS_FILE, NOTIFICATIONS_FILE, STOCK_FILE);
 
-    private static final Map<Path, Object> LOCKS = new ConcurrentHashMap<>();
-
     private final Path dataDir;
     private final Object lock;
 
-    protected FileDataStore(Path dataDir) {
+    FileDataStore(Path dataDir) {
+        this(dataDir, new Object());
+    }
+
+    FileDataStore(Path dataDir, Object lock) {
         if (dataDir == null) throw new IllegalArgumentException("dataDir must not be null");
+        if (lock == null) throw new IllegalArgumentException("lock must not be null");
         this.dataDir = dataDir.toAbsolutePath().normalize();
-        this.lock = LOCKS.computeIfAbsent(this.dataDir, key -> new Object());
+        this.lock = lock;
     }
 
     public Path dataDir() {
         return dataDir;
-    }
-
-    @Override
-    public String location() {
-        return dataDir.toString();
     }
 
     @Override public void saveSeats(List<Seat> seats) throws IOException {

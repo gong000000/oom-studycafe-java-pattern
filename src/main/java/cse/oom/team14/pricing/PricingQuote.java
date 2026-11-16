@@ -17,4 +17,11 @@ public record PricingQuote(Charge charge, PricingRequest request) {
     public String strategyId() { return charge.strategyId(); }
     public String policyName() { return charge.policyName(); }
     public long seatFeeWon() { return charge.feeWon(); }
+
+    public PricingQuote plusSurcharge(long won) {
+        if (won < 0) throw new IllegalArgumentException("좌석 추가 요금은 음수일 수 없습니다.");
+        if (won == 0) return this;
+        return new PricingQuote(new Charge(charge.strategyId(), charge.policyName(),
+                Math.addExact(charge.feeWon(), won)), request);
+    }
 }

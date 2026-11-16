@@ -22,7 +22,12 @@ public final class RemoveReservationCommand extends AbstractCommand {
                 .orElseThrow(() -> new IllegalStateException("삭제할 예약 기록이 없습니다."));
     }
 
-    @Override protected void doUndo() { book.put(removed); }
+    @Override protected void doUndo() {
+        if (book.find(removed.seatKey()).isPresent()) {
+            throw new IllegalStateException("이후 예약 기록이 생겨 되돌릴 수 없습니다.");
+        }
+        book.put(removed);
+    }
 
     @Override public String getDescription() { return seatKey + " — 예약 기록 삭제"; }
 }

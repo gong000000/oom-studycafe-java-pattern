@@ -135,10 +135,11 @@ public class OrderPanel extends JPanel {
                                                       boolean isSelected, boolean cellHasFocus) {
             JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
             if (value instanceof Order order) {
-                label.setText(String.format("#%d   %s   ·   %s × %d   %,d원   [%s]",
+                String prefix = order.isReceived() ? "NEW  " : "";
+                label.setText(prefix + String.format("#%d   %s   ·   %s × %d   %,d원   [%s]",
                         order.getOrderId(), order.getMemberName(), order.getDrink().getLabel(),
                         order.getQuantity(), order.getPrice(), order.getStateName()));
-                if (!isSelected) label.setForeground(OrderPalette.of(order.getState()));
+                if (!isSelected) label.setForeground(OrderPalette.of(order.getStatus()));
             }
             return label;
         }

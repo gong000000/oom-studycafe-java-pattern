@@ -8,6 +8,14 @@ public record Notification(String id, NotificationType type, String memberId, In
         implements Serializable {
     private static final long serialVersionUID = 1L;
 
+    public boolean isForAdmin() {
+        return memberId == null;
+    }
+
+    public Recipient recipient() {
+        return isForAdmin() ? Recipient.Admin.INSTANCE : new Recipient.Member(memberId);
+    }
+
     public Notification {
         if (id == null || id.isBlank() || message == null || message.isBlank()) {
             throw new IllegalArgumentException("알림 ID와 내용이 필요합니다.");

@@ -1,14 +1,17 @@
 package cse.oom.team14;
 
 import cse.oom.team14.booking.BookingService;
+import cse.oom.team14.booking.ReservationPolicy;
 import cse.oom.team14.common.CafeOperations;
 import cse.oom.team14.common.command.CommandFileLogger;
 import cse.oom.team14.common.command.CommandManager;
 import cse.oom.team14.common.CafeSession;
 import cse.oom.team14.common.DataStore;
-import cse.oom.team14.common.singleton.DataManager;
-import cse.oom.team14.notification.ReservationSubject;
+import cse.oom.team14.common.DataManager;
+import cse.oom.team14.member.model.MemberService;
+import cse.oom.team14.notification.NotificationSubject;
 import cse.oom.team14.order.OrderService;
+import cse.oom.team14.order.StockService;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.pricing.HourlyStrategy;
 import cse.oom.team14.pricing.NightDiscountDecorator;
@@ -17,8 +20,7 @@ import cse.oom.team14.pricing.PeriodPassStrategy;
 import cse.oom.team14.pricing.PriceList;
 import cse.oom.team14.pricing.PricingService;
 import cse.oom.team14.pricing.StandardPriceList;
-import cse.oom.team14.seat.model.SeatFactory;
-import cse.oom.team14.seat.model.StandardSeatFactory;
+import cse.oom.team14.seat.model.SeatLayout;
 import cse.oom.team14.ui.StudyCafeFrame;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -52,10 +54,10 @@ public class StudyCafeApp {
     }
 
     private static void start() throws IOException {
-        DataStore store = DataManager.getInstance();
-        SeatFactory seatFactory = new StandardSeatFactory();
+        DataStore store = DataManager.getInstance().openStore();
+        SeatLayout layout = SeatLayout.standard();
         int lowStockThreshold = stockSetting("studycafe.stock.threshold", 2);
-        CafeSession cafe = CafeSession.open(store, seatFactory, initialStock());
+        CafeSession cafe = CafeSession.open(store, layout, initialStock());
         provisionAdministrator(cafe);
 
         ZoneId zone = ZoneId.of("Asia/Seoul");
@@ -65,15 +67,18 @@ public class StudyCafeApp {
                 new NightDiscountDecorator(new HourlyStrategy(prices),
                         new NightPricingPolicy(zone, LocalTime.of(22, 0), LocalTime.of(6, 0), 20)),
                 new PeriodPassStrategy(prices)));
-        ReservationSubject subject = new ReservationSubject();
+        NotificationSubject subject = new NotificationSubject();
         CafeOperations operations = new CafeOperations(cafe, subject, clock, lowStockThreshold);
         CommandManager commands = new CommandManager(operations::beginCommand);
         commands.addListener(new CommandFileLogger(store));
-        BookingService booking = new BookingService(pricing, commands, cafe.reservations(), clock);
-        OrderService orders = new OrderService(cafe.orders(), commands, cafe::stock, lowStockThreshold);
+        ReservationPolicy reservationPolicy = new ReservationPolicy(cafe.reservations(), clock);
+        BookingService booking = new BookingService(pricing, commands, cafe.reservations(), clock, reservationPolicy);
+        OrderService orders = new OrderService(cafe.orders(), commands, cafe.inventory(), lowStockThreshold);
+        StockService stock = new StockService(cafe.inventory(), commands);
+        MemberService memberService = new MemberService(cafe.members());
 
         SwingUtilities.invokeLater(() -> {
-            StudyCafeFrame frame = new StudyCafeFrame(cafe, booking, commands, orders, prices, subject);
+            StudyCafeFrame frame = new StudyCafeFrame(cafe, booking, commands, orders, stock, operations, memberService, prices, subject);
             frame.setSize(1080, 620);
             frame.setLocationRelativeTo(null);
             frame.setVisible(true);
@@ -113,7 +118,6 @@ public class StudyCafeApp {
             int count = Integer.parseInt(value);
             if (count >= 0) return count;
         } catch (NumberFormatException ignored) {
-            // Report an invalid setting without logging its value.
         }
         throw new IllegalArgumentException(key + " 설정은 0 이상의 정수여야 합니다.");
     }

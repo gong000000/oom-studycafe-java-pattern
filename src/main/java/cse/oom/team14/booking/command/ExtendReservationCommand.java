@@ -10,6 +10,9 @@ public final class ExtendReservationCommand extends AbstractCommand {
     private final Reservation after;
 
     public ExtendReservationCommand(ReservationBook book, Reservation before, Reservation after) {
+        if (book == null) throw new IllegalArgumentException("book must not be null");
+        if (before == null) throw new IllegalArgumentException("before must not be null");
+        if (after == null) throw new IllegalArgumentException("after must not be null");
         this.book = book;
         this.before = before;
         this.after = after;

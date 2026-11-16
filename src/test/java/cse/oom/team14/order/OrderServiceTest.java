@@ -3,6 +3,7 @@ package cse.oom.team14.order;
 import cse.oom.team14.common.command.CommandManager;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.order.model.Drink;
+import cse.oom.team14.order.model.Inventory;
 import cse.oom.team14.order.model.Order;
 import cse.oom.team14.order.model.OrderBook;
 import org.junit.jupiter.api.Test;
@@ -11,7 +12,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class OrderServiceTest {
     private final CommandManager commands = new CommandManager();
     private final OrderBook book = new OrderBook();
-    private final OrderService service = new OrderService(book, commands);
+    private final Inventory inventory = new Inventory(java.util.Map.of(
+            Drink.LATTE, 100, Drink.AMERICANO, 100));
+    private final OrderService service = new OrderService(book, commands, inventory, 0);
     private final Member member = new Member("m1", "홍길동", "010-0000-0000");
 
     @Test
@@ -59,7 +62,7 @@ class OrderServiceTest {
 
     @Test
     void rejectsMissingCollaborators() {
-        assertThrows(IllegalArgumentException.class, () -> new OrderService(null, commands));
-        assertThrows(IllegalArgumentException.class, () -> new OrderService(book, null));
+        assertThrows(IllegalArgumentException.class, () -> new OrderService(null, commands, inventory, 0));
+        assertThrows(IllegalArgumentException.class, () -> new OrderService(book, null, inventory, 0));
     }
 }

@@ -8,7 +8,7 @@
 
 회원·관리자 로그인과 F-10 알림을 연결했다. 회원에게 예약 완료, 입실 가능, 이용 중 종료 10분 전 퇴실 예정, 청소를 마친 좌석의 준비 완료를 알린다. 좌석 준비 완료는 해당 좌석을 다음으로 예약한 회원에게 전달한다. 관리자는 음료 주문 후 재고가 기준 수량 이하일 때 알림을 받는다. 알림함은 로그아웃이나 프로그램 재시작 후에도 조회할 수 있다.
 
-저장은 `OperationalSnapshot` 단위로 `data/generation-*`에 원자 기록된다. 좌석은 `Seat` 추상 Product와 `OpenSeat`·`FocusRoomSeat`·`StudyRoomSeat` ConcreteProduct로 저장되며, 좌석 추상화 이전의 기본 `Seat` 직렬화 데이터는 새 데이터 폴더에서 시작해야 한다.
+저장은 `OperationalSnapshot` 단위로 `data/generation-*`에 원자 기록된다. 구버전에서 저장한 기본 `Seat`는 좌석 번호와 상태를 유지한 채 `OpenSeat`로 복원된다. 포커스룸과 스터디룸은 저장된 유형으로 복원된다.
 
 - Java 파일: main 126개, test 38개
 - 테스트: `mvn clean test` 기준 250개 통과
@@ -41,7 +41,7 @@
 | Command | `common.command` — `Command`·`AbstractCommand`·`SnapshotCommand`(Template Method)·`CommandManager`(Invoker)·`MacroCommand`, `CommandBus` 인터페이스로 `BookingService`·`OrderService`·`StudyCafeFrame`이 계약에 의존. 저장 트랜잭션은 `CommitHook`·`CommitGuard`, 이력은 `CommandHistory`, 통지는 `CommandNotifier`로 분리. 좌석 전이는 `SeatCommands` + `SeatTransitionCommand`, 주문 전이는 `OrderCommands` + `OrderTransitionCommand`, 재고는 `StockService` + `AdjustStockCommand`, 전체 초기화는 `SeatCommands.resetAll` + `ClearReservationsCommand` 조합. `TimeGuardedCommand`와 `validateUndo/validateRedo`로 만료된 redo·undo를 거부 |
 | Observer | `notification.NotificationSubject` + `NotificationObserver` + `NotificationRegistry` + `Subscription` + `Recipient`(Member/Admin) — 구독 해제 `Subscription`, 독립 핸들, 옵저버 예외 격리, 알림 payload를 UI 라벨에 표시. `Notification.isForAdmin()`과 `recipient()`로 수신자를 타입으로 표현하고, 관리자 구독에 null을 쓰지 않는다. `NotificationPublisher`로 발행 측이 구체 Subject에 의존하지 않는다. `common.command.CommandListener` + `CommandFileLogger`는 `StudyCafeApp` 조립 지점에서 연결하고, `StudyCafeFrame`은 종료 시 `Subscription.close()`로 해제 |
 | Strategy | `pricing` — `PricingStrategy`의 `ticketType()` 맵으로 `PricingService`가 exact 전략을 선택하고, `TicketSelection`은 sealed 계층이라 이용권 타입이 닫혀 있다. `HourlyStrategy`·`PeriodPassStrategy`는 `TicketTypeStrategy`를 상속해 계산 규칙만 구현. `PricingService`가 좌석 추가 요금을 한 번만 더하고, `NightDiscountDecorator`는 `id()`·`ticketType()`을 위임하고 `displayName()`은 기반 이름에 `+ 심야할인`을 합성한다 |
-| Factory Method | `seat.model.SeatFactory` — `Seat`는 추상 Product이고, `OpenSeat`·`FocusRoomSeat`·`StudyRoomSeat`가 ConcreteProduct다. 생성자는 패키지-프라이빗이라 `OpenSeatFactory`·`FocusRoomSeatFactory`·`StudyRoomSeatFactory` 경유로만 생성한다. 각 팩토리는 private 생성자와 `INSTANCE`를 사용하고, 배치는 `SeatLayout.standard()` 한 곳에 모은다. Product는 `getTypeName`·`getCapacity`·`getSurchargeWon`을 구현한다 |
+| Factory Method | `seat.model.SeatFactory` — 각 팩토리는 `Seat`를 기반으로 `OpenSeat`·`FocusRoomSeat`·`StudyRoomSeat`를 생성한다. 좌석 생성자는 패키지 내부에 두고, 각 팩토리는 private 생성자와 `INSTANCE`를 사용한다. 기본 배치는 `SeatLayout.standard()`에서 관리한다. |
 
 ## 협업 방식
 
@@ -94,6 +94,8 @@ try {
 
 초기 재고를 지정하지 않은 상품은 재고 0개로 처리한다. 특정 상품은 `-Dstudycafe.stock.LATTE=5`처럼 지정할 수 있다. 이미 저장된 상품 재고가 초기값보다 우선한다. 부족 알림 기준의 기본값은 2개다. 데이터 폴더에는 좌석·예약·사용자·주문·재고·알림이 한 저장본(`generation-*`)으로 기록된다.
 
-예약이 끝날 때까지 회원이 입실하지 않으면 관리자가 해당 예약을 취소해 좌석을 비운다. 데이터 경로는 신뢰할 수 있는 로컬 폴더를 사용한다.
+예약이 끝날 때까지 회원이 입실하지 않으면 관리자가 해당 예약을 취소해 좌석을 비운다. 구버전에서 저장한 좌석이 사용중·외출 상태인데 예약 기록이 없으면, 관리자가 해당 좌석을 선택해 `구버전 좌석 퇴실`과 `청소완료`를 차례로 실행한다. 다른 좌석의 예약은 유지된다.
 
-좌석 유형(오픈석·포커스룸·스터디룸)은 최초 실행 시 만들어지는 기본 배치에 반영된다.
+비밀번호가 없는 구버전 회원은 관리자가 본인 확인 후 `기존 회원 활성화`를 열어 복구한다. 회원이 새 비밀번호를 설정하고 기존 ID로 로그인하면 자신의 예약과 알림을 이어서 이용할 수 있다. 데이터 경로는 신뢰할 수 있는 로컬 폴더를 사용한다.
+
+좌석 유형(오픈석·포커스룸·스터디룸)은 최초 실행 시 만들어지는 기본 배치에 반영된다. 유형 정보가 없는 구버전 좌석은 원래 상태와 함께 오픈석으로 복원된다.

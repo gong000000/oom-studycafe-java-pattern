@@ -17,6 +17,7 @@ import cse.oom.team14.pricing.TimeRange;
 import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.model.SeatLayout;
+import cse.oom.team14.seat.state.SeatStatus;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -125,6 +126,60 @@ class CafeOperationsTest {
     }
 
     @Test
+    void checkInBeforePollingSavesBothDueAlertsExactlyOnce() {
+        FailingStore store = new FailingStore(data);
+        CafeSession cafe = open(store);
+        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
+        CommandManager commands = new CommandManager(operations::beginCommand);
+        BookingService booking = booking(cafe, commands);
+        Seat seat = cafe.seats().getFirst();
+        List<Notification> delivered = new ArrayList<>();
+        subject.subscribeMember("a", delivered::add);
+        booking.reserve("a", seat, PERIOD, TICKET);
+
+        clock.now = PERIOD.end().minusSeconds(300);
+        store.rejectWrites = true;
+        assertThrows(CommitHook.SaveFailure.class, () -> booking.checkIn("a", seat));
+        assertEquals(SeatStatus.RESERVED, seat.getStatus());
+        assertEquals(List.of(NotificationType.RESERVATION_CONFIRMED), types(delivered));
+        store.rejectWrites = false;
+
+        booking.checkIn("a", seat);
+        commands.undo();
+        commands.redo();
+        operations.notifyDue();
+        CafeSession reopened = open(store);
+        new CafeOperations(reopened, subject, clock, 2).notifyDue();
+
+        List<NotificationType> expected = List.of(NotificationType.RESERVATION_CONFIRMED,
+                NotificationType.CHECK_IN_AVAILABLE, NotificationType.CHECK_OUT_REMINDER);
+        assertEquals(expected, types(delivered));
+        assertEquals(expected, types(reopened.notificationsForMember("a")));
+    }
+
+    @Test
+    void recoveryOfAnOrphanedLegacySeatIsSaved() throws IOException {
+        FileDataStore store = new FileDataStore(data);
+        List<Seat> legacySeats = SeatLayout.standard().build();
+        Seat orphan = legacySeats.getFirst();
+        orphan.reserve();
+        orphan.checkIn();
+        store.saveSeats(legacySeats);
+        CafeSession cafe = open(store);
+        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
+        BookingService booking = booking(cafe, new CommandManager(operations::beginCommand));
+        Seat other = cafe.seats().get(1);
+        Reservation unaffected = booking.reserve("a", other, PERIOD, TICKET);
+
+        booking.recoverLegacySeat(cafe.seats().getFirst());
+
+        CafeSession restored = open(store);
+        assertEquals(SeatStatus.CLEANING, restored.seats().getFirst().getStatus());
+        assertEquals(unaffected, restored.reservations().find(other.getSeatKey()).orElseThrow());
+        assertEquals(List.of(NotificationType.RESERVATION_CONFIRMED), types(restored.notificationsForMember("a")));
+    }
+
+    @Test
     void cleaningIsAnnouncedOnlyOnTheNextSavedReservationEvenAfterUndo() {
         CafeSession cafe = open(new FileDataStore(data));
         CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
@@ -136,7 +191,8 @@ class CafeOperationsTest {
         booking.checkIn("a", seat);
         booking.checkOut("a", seat);
         booking.clean(seat);
-        assertEquals(List.of(NotificationType.RESERVATION_CONFIRMED), types(cafe.notificationsForMember("a")));
+        assertEquals(List.of(NotificationType.RESERVATION_CONFIRMED, NotificationType.CHECK_IN_AVAILABLE),
+                types(cafe.notificationsForMember("a")));
         assertTrue(cafe.notificationsForMember("b").isEmpty());
 
         TimeRange next = new TimeRange(START.plusSeconds(1800), START.plusSeconds(9000));

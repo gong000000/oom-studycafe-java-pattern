@@ -40,7 +40,7 @@ final class NotificationService {
     }
 
     List<Notification> due(List<Reservation> reservations, Map<String, SeatNotice> states,
-            Instant now, Predicate<String> exists) {
+            Map<String, SeatNotice> statesBefore, Instant now, Predicate<String> exists) {
         List<Notification> due = new ArrayList<>();
         for (Reservation reservation : reservations) {
             Instant start = reservation.period().start();
@@ -48,19 +48,21 @@ final class NotificationService {
             if (now.isBefore(start) || !now.isBefore(end)) continue;
             SeatNotice kind = states.get(reservation.seatKey());
             if (kind == null) continue;
-            Notification notice;
-            if (kind == SeatNotice.CHECK_IN_AVAILABLE) {
-                notice = forMember(reservation, NotificationType.CHECK_IN_AVAILABLE, now,
+            boolean justCheckedIn = kind == SeatNotice.CHECK_OUT_REMINDER
+                    && statesBefore.get(reservation.seatKey()) == SeatNotice.CHECK_IN_AVAILABLE;
+            if (kind == SeatNotice.CHECK_IN_AVAILABLE || justCheckedIn) {
+                Notification notice = forMember(reservation, NotificationType.CHECK_IN_AVAILABLE, now,
                         "입실 가능 · " + reservation.seatKey(), "");
-            } else {
-                if (now.isBefore(end.minus(REMINDER_LEAD))) continue;
+                if (!exists.test(notice.id())) due.add(notice);
+            }
+            if (kind == SeatNotice.CHECK_OUT_REMINDER && !now.isBefore(end.minus(REMINDER_LEAD))) {
                 Duration remaining = Duration.between(now, end);
                 long seconds = remaining.toSeconds() + (remaining.getNano() == 0 ? 0 : 1);
-                notice = forMember(reservation, NotificationType.CHECK_OUT_REMINDER, now,
+                Notification notice = forMember(reservation, NotificationType.CHECK_OUT_REMINDER, now,
                         "퇴실 예정 · " + reservation.seatKey() + " · 남은 시간 "
                                 + (seconds / 60) + "분 " + (seconds % 60) + "초", ":" + end);
+                if (!exists.test(notice.id())) due.add(notice);
             }
-            if (!exists.test(notice.id())) due.add(notice);
         }
         return due;
     }

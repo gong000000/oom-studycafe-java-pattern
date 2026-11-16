@@ -11,22 +11,26 @@ final class SessionBar extends JPanel {
         void login();
         void registerMember();
         void logout();
+        void activateLegacyMember();
     }
 
     private final JLabel account = new JLabel("로그인이 필요합니다");
     private final JButton login = new JButton("로그인");
     private final JButton register = new JButton("회원 등록");
     private final JButton logout = new JButton("로그아웃");
+    private final JButton activateLegacyMember = new JButton("기존 회원 활성화");
 
     SessionBar(Actions actions) {
         super(new FlowLayout(FlowLayout.LEFT, 8, 4));
         login.addActionListener(e -> actions.login());
         register.addActionListener(e -> actions.registerMember());
         logout.addActionListener(e -> actions.logout());
+        activateLegacyMember.addActionListener(e -> actions.activateLegacyMember());
         add(account);
         add(login);
         add(register);
         add(logout);
+        add(activateLegacyMember);
     }
 
     void setMember(Member member) {
@@ -43,5 +47,6 @@ final class SessionBar extends JPanel {
         login.setEnabled(!logged);
         register.setEnabled(!logged);
         logout.setEnabled(logged);
+        activateLegacyMember.setVisible(logged && member.isAdmin());
     }
 }

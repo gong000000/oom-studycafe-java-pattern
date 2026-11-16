@@ -164,6 +164,26 @@ class SeatFactoryTest {
     }
 
     @Test
+    void legacySeatRestoresAsOpenSeatWithPositionAndBookingState() throws Exception {
+        Seat occupied = new Seat(3, 2, 2);
+        occupied.reserve();
+        occupied.checkIn();
+        occupied.goOut();
+        Seat cleaned = new Seat(4, 2, 2);
+        cleaned.reserve();
+        cleaned.checkIn();
+        cleaned.checkOut();
+        cleaned.clean("legacy-clean-key");
+
+        Seat restoredOccupied = assertInstanceOf(OpenSeat.class, roundTrip(occupied));
+        Seat restoredCleaned = assertInstanceOf(OpenSeat.class, roundTrip(cleaned));
+        assertEquals(occupied.getSeatKey(), restoredOccupied.getSeatKey());
+        assertEquals(occupied.bookingSnapshot(), restoredOccupied.bookingSnapshot());
+        assertEquals(cleaned.getSeatKey(), restoredCleaned.getSeatKey());
+        assertEquals(cleaned.bookingSnapshot(), restoredCleaned.bookingSnapshot());
+    }
+
+    @Test
     void openSeatIsTheDefaultConcreteProduct() {
         assertEquals("오픈석", new OpenSeat(1, 1, 1).getTypeName());
         assertInstanceOf(Seat.class, new OpenSeat(1, 1, 1));

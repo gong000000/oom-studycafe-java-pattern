@@ -75,7 +75,7 @@ public class StudyCafeApp {
         BookingService booking = new BookingService(pricing, commands, cafe.reservations(), clock, reservationPolicy);
         OrderService orders = new OrderService(cafe.orders(), commands, cafe.inventory(), lowStockThreshold);
         StockService stock = new StockService(cafe.inventory(), commands);
-        MemberService memberService = new MemberService(cafe.members());
+        MemberService memberService = new MemberService(cafe::members);
 
         SwingUtilities.invokeLater(() -> {
             StudyCafeFrame frame = new StudyCafeFrame(cafe, booking, commands, orders, stock, operations, memberService, prices, subject);

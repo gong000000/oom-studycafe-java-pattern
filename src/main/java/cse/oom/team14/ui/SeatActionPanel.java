@@ -23,6 +23,7 @@ final class SeatActionPanel extends JPanel {
         void back();
         void checkOut();
         void clean();
+        void recoverLegacySeat();
         void undo();
         void redo();
         void save();
@@ -65,10 +66,11 @@ final class SeatActionPanel extends JPanel {
         addAction(seatActions, loginActions, "연장", actions::extend, guard);
         addAction(seatActions, managerActions, "청소완료", actions::clean, guard);
 
-        JPanel globalActions = new JPanel(new GridLayout(1, 4, 6, 6));
+        JPanel globalActions = new JPanel(new GridLayout(1, 0, 6, 6));
         addAction(globalActions, loginActions, "되돌리기(Undo)", actions::undo, guard);
         addAction(globalActions, loginActions, "다시실행(Redo)", actions::redo, guard);
         addAction(globalActions, managerActions, "저장하기", actions::save, guard);
+        addAction(globalActions, managerActions, "구버전 좌석 퇴실", actions::recoverLegacySeat, guard);
         addAction(globalActions, managerActions, "좌석 초기화", actions::resetSeats, guard);
 
         JPanel actionsPanel = new JPanel(new GridLayout(2, 1, 6, 6));

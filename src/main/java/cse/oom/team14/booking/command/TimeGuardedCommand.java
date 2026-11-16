@@ -13,11 +13,12 @@ public record TimeGuardedCommand(Command command, Runnable redoCheck, Runnable u
         command.validateUndo();
         undoCheck.run();
     }
-    @Override public void validateRedo() { command.validateRedo(); }
-    @Override public void execute() {
+    @Override public void validateRedo() {
+        command.validateRedo();
         redoCheck.run();
-        command.execute();
     }
+    // Failed Undo persistence can reapply the command after its time window closes.
+    @Override public void execute() { command.execute(); }
     @Override public void undo() { command.undo(); }
     @Override public String getDescription() { return command.getDescription(); }
 }

@@ -6,11 +6,12 @@ import cse.oom.team14.seat.state.EmptyState;
 import cse.oom.team14.seat.state.SeatNotice;
 import cse.oom.team14.seat.state.SeatState;
 import cse.oom.team14.seat.state.SeatStatus;
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.Optional;
 import java.util.UUID;
 
-public abstract class Seat implements Serializable {
+public class Seat implements Serializable {
     private static final long serialVersionUID = 1L;
     private final int seatNumber;
     private final int floor;
@@ -113,9 +114,9 @@ public abstract class Seat implements Serializable {
     public int getZone() { return zone; }
     public char getZoneName() { return zoneName(); }
 
-    public abstract String getTypeName();
-    public abstract int getCapacity();
-    public abstract long getSurchargeWon();
+    public String getTypeName() { return "오픈석"; }
+    public int getCapacity() { return 1; }
+    public long getSurchargeWon() { return 0; }
     public boolean isEmpty() { return state.isEmpty(); }
     public String readyAfterCleanKey() { return readyAfterCleanKey; }
 
@@ -129,6 +130,14 @@ public abstract class Seat implements Serializable {
 
     private char zoneName() {
         return (char) ('A' + zone - 1);
+    }
+
+    // 구버전 DAT의 Seat 객체를 현재의 OpenSeat로 복원한다.
+    @Serial
+    private Object readResolve() {
+        Seat openSeat = OpenSeatFactory.INSTANCE.createSeat(seatNumber, floor, zone);
+        openSeat.restoreBookingSnapshot(bookingSnapshot());
+        return openSeat;
     }
 
     @Override

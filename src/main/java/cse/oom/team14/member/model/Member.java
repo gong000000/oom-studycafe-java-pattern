@@ -54,6 +54,14 @@ public class Member implements Serializable {
         return new Member(memberId, "매장 관리자", null, true, password);
     }
 
+    Member withLegacyPassword(char[] password) {
+        if (admin || passwordSalt != null || passwordHash != null) {
+            throw new IllegalStateException("비밀번호가 없는 기존 회원만 활성화할 수 있습니다.");
+        }
+        validateNewPassword(password);
+        return new Member(memberId, name, phone, false, password);
+    }
+
     private static void validateNewPassword(char[] password) {
         if (password == null || password.length < 8 || password.length > MAX_PASSWORD_LENGTH) {
             throw new IllegalArgumentException("비밀번호는 8자 이상 1024자 이하로 입력하세요.");

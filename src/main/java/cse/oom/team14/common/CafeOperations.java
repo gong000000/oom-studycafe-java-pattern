@@ -43,6 +43,7 @@ public final class CafeOperations {
             }
         }
         Map<Drink, Integer> stockBefore = cafe.stock();
+        Map<String, SeatNotice> statesBefore = states();
 
         return action -> {
             Instant now = clock.instant();
@@ -52,14 +53,15 @@ public final class CafeOperations {
             if (action == CommandAction.EXECUTE) {
                 stockLedger.lowStock(stockBefore, cafe.stock(), now, candidates::add);
             }
-            candidates.addAll(notifications.due(cafe.reservations().all(), states(), now, cafe::hasNotification));
+            candidates.addAll(notifications.due(cafe.reservations().all(), states(), statesBefore,
+                    now, cafe::hasNotification));
             List<Notification> saved = commit(candidates);
             return () -> saved.forEach(subject::publish);
         };
     }
 
     public void notifyDue() {
-        List<Notification> due = notifications.due(cafe.reservations().all(), states(),
+        List<Notification> due = notifications.due(cafe.reservations().all(), states(), Map.of(),
                 clock.instant(), cafe::hasNotification);
         if (!due.isEmpty()) commit(due).forEach(subject::publish);
     }

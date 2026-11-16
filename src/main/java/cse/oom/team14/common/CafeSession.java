@@ -78,8 +78,15 @@ public final class CafeSession {
         commit(List.of());
     }
 
-    List<Notification> commit(List<Notification> candidates)
-            throws IOException {
+    public void activateLegacyMember(Member administrator, String memberId, char[] password) throws IOException {
+        commit(List.of(), members.withActivatedLegacyMember(administrator, memberId, password));
+    }
+
+    List<Notification> commit(List<Notification> candidates) throws IOException {
+        return commit(candidates, members);
+    }
+
+    private List<Notification> commit(List<Notification> candidates, MemberRegistry nextMembers) throws IOException {
         Map<String, Notification> inbox = new LinkedHashMap<>();
         notifications.forEach(notification -> inbox.put(notification.id(), notification));
         List<Notification> added = new ArrayList<>();
@@ -88,9 +95,10 @@ public final class CafeSession {
         }
         List<Notification> nextInbox = List.copyOf(inbox.values());
         Map<Drink, Integer> savedStock = inventory.snapshot();
-        OperationalSnapshot snapshot = new OperationalSnapshot(revision + 1, seats, members.getMembers(),
+        OperationalSnapshot snapshot = new OperationalSnapshot(revision + 1, seats, nextMembers.getMembers(),
                 orders.getOrders(), reservations.all(), nextInbox, savedStock);
         store.saveOperationalSnapshot(snapshot, revision);
+        members = nextMembers;
         revision = snapshot.revision();
         notifications = nextInbox;
         inventory.replace(savedStock);

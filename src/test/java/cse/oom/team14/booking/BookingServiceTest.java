@@ -2,7 +2,9 @@ package cse.oom.team14.booking;
 
 import cse.oom.team14.seat.model.OpenSeatFactory;
 
+import cse.oom.team14.common.command.CommandAction;
 import cse.oom.team14.common.command.CommandManager;
+import cse.oom.team14.common.command.CommitHook;
 import cse.oom.team14.pricing.HourlyStrategy;
 import cse.oom.team14.pricing.NightDiscountDecorator;
 import cse.oom.team14.pricing.NightPricingPolicy;
@@ -15,7 +17,10 @@ import cse.oom.team14.pricing.TimeRange;
 import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.reservation.model.ReservationBook;
 import cse.oom.team14.seat.model.Seat;
+import cse.oom.team14.seat.state.AwayState;
+import cse.oom.team14.seat.state.CleaningState;
 import cse.oom.team14.seat.state.OccupiedState;
+import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -330,6 +335,67 @@ class BookingServiceTest {
     }
 
     @Test
+    void recoveringAnOccupiedLegacySeatLeavesOtherReservationsIntact() {
+        Seat legacy = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        legacy.reserve();
+        legacy.checkIn();
+        Seat other = OpenSeatFactory.INSTANCE.createSeat(2, 1, 1);
+        Reservation otherReservation = reserve(other);
+
+        service.recoverLegacySeat(legacy);
+
+        assertSame(CleaningState.INSTANCE, legacy.getState());
+        assertSame(otherReservation, service.find(other).orElseThrow());
+        service.clean(legacy);
+        assertTrue(legacy.isEmpty());
+    }
+
+    @Test
+    void recoveringAnAwayLegacySeatCanBeUndoneAndRedone() {
+        Seat legacy = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        legacy.reserve();
+        legacy.checkIn();
+        legacy.goOut();
+
+        service.recoverLegacySeat(legacy);
+        assertSame(CleaningState.INSTANCE, legacy.getState());
+        commandManager.undo();
+        assertSame(AwayState.INSTANCE, legacy.getState());
+        commandManager.redo();
+        assertSame(CleaningState.INSTANCE, legacy.getState());
+        assertTrue(service.find(legacy).isEmpty());
+    }
+
+    @Test
+    void failedRecoverySaveRestoresTheLegacyAwayState() {
+        Seat legacy = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        legacy.reserve();
+        legacy.checkIn();
+        legacy.goOut();
+        CommandManager failingManager = new CommandManager(() -> action -> {
+            throw new CommitHook.SaveFailure("저장 실패", new IOException("저장 실패"));
+        });
+        BookingService failingService = new BookingService(service2(), failingManager, book, CLOCK);
+
+        assertThrows(CommitHook.SaveFailure.class, () -> failingService.recoverLegacySeat(legacy));
+        assertSame(AwayState.INSTANCE, legacy.getState());
+        assertTrue(failingService.find(legacy).isEmpty());
+        assertFalse(failingManager.canUndo());
+    }
+
+    @Test
+    void recoveryRejectsEmptySeatsAndSeatsWithActiveReservations() {
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        assertThrows(IllegalStateException.class, () -> service.recoverLegacySeat(seat));
+        Reservation reservation = reserve(seat);
+        service.checkIn("m1", seat);
+
+        assertThrows(IllegalStateException.class, () -> service.recoverLegacySeat(seat));
+        assertSame(OccupiedState.INSTANCE, seat.getState());
+        assertSame(reservation, service.find(seat).orElseThrow());
+    }
+
+    @Test
     void extensionIsUndoableAndDoesNotReplaceTheReservationIdentity() {
         Seat seat = OpenSeatFactory.INSTANCE.createSeat(4, 1, 1);
         Reservation reservation = service.reserve("m1", seat, service.periodOf(2), single(2));
@@ -461,5 +527,47 @@ class BookingServiceTest {
         assertThrows(IllegalStateException.class, commandManager::redo);
         assertSame(OccupiedState.INSTANCE, seat.getState());
         assertSame(booked, service.find(seat).orElseThrow());
+    }
+
+    @Test
+    void extensionUndoRejectsTheOriginalReservationEndWithoutShorteningTheBooking() {
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(4, 1, 1);
+        TimeRange period = service.periodOf(2);
+        service.reserve("m1", seat, period, single(2));
+        service.checkIn("m1", seat);
+        service.extend("m1", seat, 15);
+        Reservation extended = service.find(seat).orElseThrow();
+
+        now.set(period.end());
+
+        assertThrows(IllegalStateException.class, commandManager::undo);
+        assertSame(OccupiedState.INSTANCE, seat.getState());
+        assertSame(extended, service.find(seat).orElseThrow());
+        assertFalse(commandManager.canRedo());
+    }
+
+    @Test
+    void failedUndoSaveRestoresExtensionEvenIfTheOriginalWindowClosesDuringSave() {
+        TimeRange period = service.periodOf(2);
+        CommandManager failingManager = new CommandManager(() -> action -> {
+            if (action == CommandAction.UNDO) {
+                now.set(period.end());
+                throw new CommitHook.SaveFailure("저장 실패", new IOException("저장 실패"));
+            }
+            return CommitHook.PostCommit.NOOP;
+        });
+        BookingService failingService = new BookingService(service2(), failingManager, book, time.withZone(CLOCK.getZone()));
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(4, 1, 1);
+        failingService.reserve("m1", seat, period, single(2));
+        failingService.checkIn("m1", seat);
+        failingService.extend("m1", seat, 15);
+        Reservation extended = failingService.find(seat).orElseThrow();
+
+        now.set(period.end().minusNanos(1));
+
+        assertThrows(CommitHook.SaveFailure.class, failingManager::undo);
+        assertSame(extended, failingService.find(seat).orElseThrow());
+        assertTrue(failingManager.canUndo());
+        assertFalse(failingManager.canRedo());
     }
 }

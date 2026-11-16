@@ -15,7 +15,7 @@ public class SeatButton extends JButton {
 
     public void refresh() {
         setBackground(SeatPalette.of(seat.getState()));
-        setText(seat.getDisplayName() + " (" + seat.getStateName() + ")");
+        setText(seat.getDisplayName() + " " + seat.getTypeName() + " (" + seat.getStateName() + ")");
         setToolTipText(seat.toString());
     }
 }

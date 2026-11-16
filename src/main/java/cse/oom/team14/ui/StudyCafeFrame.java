@@ -432,7 +432,7 @@ public class StudyCafeFrame extends JFrame {
     private void refreshSeats() {
         for (SeatButton button : buttons) button.refresh();
         selectedLabel.setText(selectedSeat == null ? "좌석을 클릭하세요"
-                : "선택: " + selectedSeat.getDisplayName() + "  상태: " + selectedSeat.getStateName());
+                : "선택: " + selectedSeat.getDisplayName() + " [" + selectedSeat.getTypeName() + "]  상태: " + selectedSeat.getStateName());
         reservationLabel.setText(" ");
         if (session != null && selectedSeat != null) {
             Member member = session.member();

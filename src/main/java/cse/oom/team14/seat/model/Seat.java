@@ -76,6 +76,8 @@ public class Seat implements Serializable {
     public int getSeatNumber() { return seatNumber; }
     public int getFloor() { return floor; }
     public int getZone() { return zone; }
+    /** 좌석 유형 이름. 기본 좌석은 오픈석이며, 유형이 없던 이전 저장 데이터의 좌석도 오픈석으로 본다. */
+    public String getTypeName() { return "오픈석"; }
     public boolean isEmpty() { return state.status() == SeatStatus.EMPTY; }
     public String readyAfterCleanKey() { return readyAfterCleanKey; }
 
@@ -93,7 +95,7 @@ public class Seat implements Serializable {
 
     @Override
     public String toString() {
-        return "Seat[floor=" + floor + ", zone=" + zone + ", no=" + seatNumber
+        return "Seat[type=" + getTypeName() + ", floor=" + floor + ", zone=" + zone + ", no=" + seatNumber
                 + ", state=" + state.getName() + "]";
     }
 }

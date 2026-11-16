@@ -10,7 +10,7 @@
 
 ## 주요 기능
 
-- 좌석 현황 조회 (빈좌석·예약·사용중·외출·퇴실정리중)
+- 좌석 현황 조회 (빈좌석·예약·사용중·외출·퇴실정리중), 좌석 유형 표시 (포커스룸·스터디룸·오픈석)
 - 좌석 예약·취소 및 입실·퇴실 처리, 예약 요금 계산
 - 음료 주문 및 제조·수령 처리
 - 요금 정책 선택과 결제
@@ -33,7 +33,7 @@
 | Observer | `notification.ReservationSubject`와 회원·관리자 관찰자 — 업무 상태와 함께 저장된 알림을 수신자별로 전달 |
 | Strategy | `pricing` — 시간제·정액권 요금 계산 |
 | Decorator | `pricing.NightDiscountDecorator` — 심야 할인 정책 |
-| Factory Method | `seat.model.SeatFactory` — 좌석 생성과 기본 배치 |
+| Factory Method | `seat.model.SeatFactory` — 좌석 생성. `OpenSeatFactory`·`FocusRoomSeatFactory`·`StudyRoomSeatFactory`가 각각 오픈석(`Seat`)·`FocusRoomSeat`·`StudyRoomSeat`를 만들고, `StandardSeatFactory`가 이를 조합해 기본 배치를 구성 |
 | Composite | 층·구역·좌석 계층 구성 (예정) |
 
 ## 협업 방식
@@ -88,3 +88,5 @@ try {
 초기 재고를 지정하지 않은 상품은 재고 0개로 처리한다. 특정 상품은 `-Dstudycafe.stock.LATTE=5`처럼 지정할 수 있다. 이미 저장된 상품 재고가 초기값보다 우선한다. 부족 알림 기준의 기본값은 2개다. 데이터 폴더에는 좌석·예약·사용자·주문·재고·알림 DAT 파일이 한 저장본으로 기록된다.
 
 예약이 끝날 때까지 회원이 입실하지 않으면 관리자가 해당 예약을 취소해 좌석을 비운다. 이전 DAT의 주문과 회원 내역을 읽을 수 있다. 비밀번호가 없는 이전 회원 레코드는 인증할 수 없다. 데이터 경로는 신뢰할 수 있는 로컬 폴더를 사용한다.
+
+좌석 유형(오픈석·포커스룸·스터디룸)은 최초 실행 시 만들어지는 기본 배치에 반영된다. 유형 도입 전에 저장된 `data`의 좌석은 모두 오픈석으로 표시되므로, 유형별 배치를 보려면 새 데이터 폴더에서 실행한다.

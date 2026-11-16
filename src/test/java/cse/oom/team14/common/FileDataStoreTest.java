@@ -1,8 +1,10 @@
 package cse.oom.team14.common;
 
+import cse.oom.team14.seat.model.OpenSeatFactory;
+
 import cse.oom.team14.common.command.CommandFileLogger;
 import cse.oom.team14.common.command.CommandManager;
-import cse.oom.team14.booking.command.ReserveCommand;
+import cse.oom.team14.booking.command.SeatCommands;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
@@ -59,7 +61,7 @@ class FileDataStoreTest {
     @Test
     void savesAndLoadsSeatsMembersAndOrders() throws Exception {
         withTempStore(store -> {
-            Seat seat = new Seat(1, 1, 1);
+            Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
             seat.reserve();
             Member member = new Member("m1", "홍길동", "010-1111-2222");
             Order order = new Order(1, "m1", "홍길동", Drink.LATTE);
@@ -101,8 +103,8 @@ class FileDataStoreTest {
         withTempStore(store -> {
             CommandManager m = new CommandManager();
             m.addListener(new CommandFileLogger(store));
-            Seat seat = new Seat(3, 1, 1);
-            m.execute(new ReserveCommand(seat));
+            Seat seat = OpenSeatFactory.INSTANCE.createSeat(3, 1, 1);
+            m.execute(SeatCommands.reserve(seat));
             m.undo();
             m.redo();
             List<String> lines = store.readCommandLog();

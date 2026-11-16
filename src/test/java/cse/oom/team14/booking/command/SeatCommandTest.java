@@ -1,5 +1,7 @@
 package cse.oom.team14.booking.command;
 
+import cse.oom.team14.seat.model.OpenSeatFactory;
+
 import cse.oom.team14.common.command.Command;
 import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.state.AwayState;
@@ -12,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SeatCommandTest {
     private Seat seatIn(Class<?> stateType) {
-        Seat seat = new Seat(1, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
         if (stateType == EmptyState.class) return seat;
         seat.reserve();
         if (stateType == ReservedState.class) return seat;
@@ -33,37 +35,37 @@ class SeatCommandTest {
     @Test
     void reserveExecuteAndUndo() {
         Seat s = seatIn(EmptyState.class);
-        assertRoundTrip(new ReserveCommand(s), s, EmptyState.class, ReservedState.class);
+        assertRoundTrip(SeatCommands.reserve(s), s, EmptyState.class, ReservedState.class);
     }
 
     @Test
     void cancelExecuteAndUndo() {
         Seat s = seatIn(ReservedState.class);
-        assertRoundTrip(new CancelCommand(s), s, ReservedState.class, EmptyState.class);
+        assertRoundTrip(SeatCommands.cancel(s), s, ReservedState.class, EmptyState.class);
     }
 
     @Test
     void checkInExecuteAndUndo() {
         Seat s = seatIn(ReservedState.class);
-        assertRoundTrip(new CheckInCommand(s), s, ReservedState.class, OccupiedState.class);
+        assertRoundTrip(SeatCommands.checkIn(s), s, ReservedState.class, OccupiedState.class);
     }
 
     @Test
     void goOutExecuteAndUndo() {
         Seat s = seatIn(OccupiedState.class);
-        assertRoundTrip(new GoOutCommand(s), s, OccupiedState.class, AwayState.class);
+        assertRoundTrip(SeatCommands.goOut(s), s, OccupiedState.class, AwayState.class);
     }
 
     @Test
     void backExecuteAndUndo() {
         Seat s = seatIn(AwayState.class);
-        assertRoundTrip(new BackCommand(s), s, AwayState.class, OccupiedState.class);
+        assertRoundTrip(SeatCommands.back(s), s, AwayState.class, OccupiedState.class);
     }
 
     @Test
     void checkOutExecuteAndUndo() {
         Seat s = seatIn(OccupiedState.class);
-        assertRoundTrip(new CheckOutCommand(s), s, OccupiedState.class, CleaningState.class);
+        assertRoundTrip(SeatCommands.checkOut(s), s, OccupiedState.class, CleaningState.class);
     }
 
     @Test
@@ -74,8 +76,8 @@ class SeatCommandTest {
 
     @Test
     void undoMustNotOverwriteStateChangedAfterwards() {
-        Seat seat = new Seat(1, 1, 1);
-        Command reserve = new ReserveCommand(seat);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        Command reserve = SeatCommands.reserve(seat);
         reserve.execute();
         seat.checkIn();
 
@@ -85,8 +87,8 @@ class SeatCommandTest {
 
     @Test
     void failedExecuteLeavesNoTraceAndCannotBeUndone() {
-        Seat seat = new Seat(1, 1, 1);
-        Command checkIn = new CheckInCommand(seat);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        Command checkIn = SeatCommands.checkIn(seat);
         assertThrows(IllegalStateException.class, checkIn::execute);
         assertTrue(seat.getState() instanceof EmptyState);
         assertThrows(IllegalStateException.class, checkIn::undo);
@@ -94,8 +96,8 @@ class SeatCommandTest {
 
     @Test
     void cannotExecuteTwiceOrUndoTwice() {
-        Seat seat = new Seat(1, 1, 1);
-        Command reserve = new ReserveCommand(seat);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        Command reserve = SeatCommands.reserve(seat);
         reserve.execute();
         assertThrows(IllegalStateException.class, reserve::execute);
         reserve.undo();
@@ -106,13 +108,13 @@ class SeatCommandTest {
 
     @Test
     void descriptionContainsSeatAndAction() {
-        Seat seat = new Seat(3, 1, 1);
-        assertEquals("1F A-3 — 예약", new ReserveCommand(seat).getDescription());
-        assertEquals("1F A-3 — 예약취소", new CancelCommand(seat).getDescription());
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(3, 1, 1);
+        assertEquals("1F A-3 — 예약", SeatCommands.reserve(seat).getDescription());
+        assertEquals("1F A-3 — 예약취소", SeatCommands.cancel(seat).getDescription());
     }
 
     @Test
     void nullSeatRejected() {
-        assertThrows(IllegalArgumentException.class, () -> new ReserveCommand(null));
+        assertThrows(IllegalArgumentException.class, () -> SeatCommands.reserve(null));
     }
 }

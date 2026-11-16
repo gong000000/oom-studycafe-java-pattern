@@ -1,5 +1,7 @@
 package cse.oom.team14.booking;
 
+import cse.oom.team14.seat.model.OpenSeatFactory;
+
 import cse.oom.team14.common.command.CommandManager;
 import cse.oom.team14.pricing.HourlyStrategy;
 import cse.oom.team14.pricing.NightDiscountDecorator;
@@ -9,18 +11,25 @@ import cse.oom.team14.pricing.PriceList;
 import cse.oom.team14.pricing.PricingService;
 import cse.oom.team14.pricing.StandardPriceList;
 import cse.oom.team14.pricing.TicketSelection;
+import cse.oom.team14.pricing.TimeRange;
 import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.reservation.model.ReservationBook;
 import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.state.OccupiedState;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.InstantSource;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -32,10 +41,12 @@ class BookingServiceTest {
 
     private final CommandManager commandManager = new CommandManager();
     private final ReservationBook book = new ReservationBook();
+    private final AtomicReference<Instant> now = new AtomicReference<>(CLOCK.instant());
+    private final InstantSource time = now::get;
     private final BookingService service = new BookingService(new PricingService(List.of(
             new NightDiscountDecorator(new HourlyStrategy(PRICES),
                     new NightPricingPolicy(ZoneId.of("Asia/Seoul"), LocalTime.of(22, 0), LocalTime.of(6, 0), 20)),
-            new PeriodPassStrategy(PRICES))), commandManager, book, CLOCK);
+            new PeriodPassStrategy(PRICES))), commandManager, book, time.withZone(CLOCK.getZone()));
 
     private static TicketSelection single(int hours) {
         return new TicketSelection.SingleUse(hours);
@@ -53,7 +64,7 @@ class BookingServiceTest {
 
     @Test
     void everySeatActionGoesThroughTheServiceAndIsUndoable() {
-        Seat seat = new Seat(8, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(8, 1, 1);
         reserve(seat);
         service.checkIn(seat);
         service.goOut(seat);
@@ -74,7 +85,7 @@ class BookingServiceTest {
 
     @Test
     void aRejectedSeatActionIsNotRecorded() {
-        Seat seat = new Seat(9, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(9, 1, 1);
 
         assertThrows(IllegalStateException.class, () -> service.goOut(seat));
 
@@ -83,7 +94,7 @@ class BookingServiceTest {
 
     @Test
     void reservePricesTheTicketAndMovesTheSeatToReserved() {
-        Seat seat = new Seat(3, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(3, 1, 1);
 
         Reservation reservation = reserve(seat);
 
@@ -95,7 +106,7 @@ class BookingServiceTest {
 
     @Test
     void reserveKeepsTheSeatEmptyWhenThePricingRejectsTheRequest() {
-        Seat seat = new Seat(4, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(4, 1, 1);
 
         assertThrows(RuntimeException.class, () -> service.reserve("m1", seat, 3, single(2)));
 
@@ -105,7 +116,7 @@ class BookingServiceTest {
 
     @Test
     void reserveFailsWhenTheSeatIsAlreadyReserved() {
-        Seat seat = new Seat(5, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(5, 1, 1);
         reserve(seat);
 
         assertThrows(IllegalStateException.class, () -> service.reserve("m2", seat, 2, single(2)));
@@ -116,7 +127,7 @@ class BookingServiceTest {
 
     @Test
     void cancelReleasesTheSeatAndDropsTheReservation() {
-        Seat seat = new Seat(6, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(6, 1, 1);
         reserve(seat);
 
         service.cancel(seat);
@@ -127,7 +138,7 @@ class BookingServiceTest {
 
     @Test
     void findsTheReservationOfAReservedSeat() {
-        Seat seat = new Seat(8, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(8, 1, 1);
         reserve(seat);
 
         assertEquals("1F/A/8", service.find(seat).orElseThrow().seatKey());
@@ -135,7 +146,7 @@ class BookingServiceTest {
 
     @Test
     void undoOfAReservationAlsoRemovesTheRecord() {
-        Seat seat = new Seat(7, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(7, 1, 1);
         reserve(seat);
 
         commandManager.undo();
@@ -146,7 +157,7 @@ class BookingServiceTest {
 
     @Test
     void redoOfAReservationRestoresSeatAndRecordTogether() {
-        Seat seat = new Seat(7, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(7, 1, 1);
         Reservation made = reserve(seat);
         commandManager.undo();
 
@@ -158,7 +169,7 @@ class BookingServiceTest {
 
     @Test
     void undoOfACancellationBringsTheRecordBack() {
-        Seat seat = new Seat(9, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(9, 1, 1);
         Reservation made = reserve(seat);
         service.cancel(seat);
 
@@ -170,8 +181,8 @@ class BookingServiceTest {
 
     @Test
     void resetSeatsClearsRecordsAndUndoRestoresThem() {
-        Seat a = new Seat(1, 1, 1);
-        Seat b = new Seat(2, 1, 1);
+        Seat a = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        Seat b = OpenSeatFactory.INSTANCE.createSeat(2, 1, 1);
         reserve(a);
         service.reserve("m2", b, 2, single(2));
 
@@ -188,14 +199,14 @@ class BookingServiceTest {
     }
 
     @Test
-    void checkInConsumesTheReservationRecordAndUndoRestoresIt() {
-        Seat seat = new Seat(10, 1, 1);
+    void checkInKeepsTheReservationRecordAndUndoRestoresTheSeat() {
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(10, 1, 1);
         Reservation made = reserve(seat);
 
         service.checkIn(seat);
 
         assertSame(OccupiedState.INSTANCE, seat.getState());
-        assertTrue(service.find(seat).isEmpty());
+        assertEquals(made, service.find(seat).orElseThrow());
 
         commandManager.undo();
 
@@ -205,11 +216,11 @@ class BookingServiceTest {
 
     @Test
     void aSeatCanBeReservedAgainAfterTheGuestCheckedInAndLeft() {
-        Seat seat = new Seat(11, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(11, 1, 1);
         reserve(seat);
         service.checkIn(seat);
-        seat.checkOut();
-        seat.clean();
+        service.checkOut(seat);
+        service.clean(seat);
 
         Reservation second = service.reserve("m2", seat, 2, single(2));
 
@@ -218,7 +229,7 @@ class BookingServiceTest {
 
     @Test
     void cancelStillWorksForASeatReservedWithoutARecord() {
-        Seat seat = new Seat(12, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(12, 1, 1);
         seat.reserve();
         service.cancel(seat);
 
@@ -227,7 +238,7 @@ class BookingServiceTest {
 
     @Test
     void restoredRecordsAreVisibleAfterRestart() {
-        Seat seat = new Seat(13, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(13, 1, 1);
         Reservation made = reserve(seat);
 
         ReservationBook reloaded = new ReservationBook();
@@ -238,12 +249,12 @@ class BookingServiceTest {
     }
 
     private static PricingService service2() {
-        return new PricingService(List.of(new HourlyStrategy(PRICES)));
+        return new PricingService(List.of(new HourlyStrategy(PRICES), new PeriodPassStrategy(PRICES)));
     }
 
     @Test
     void invalidMemberLeavesTheSeatEmptyAndTheHistoryUntouched() {
-        Seat seat = new Seat(14, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(14, 1, 1);
 
         assertThrows(IllegalArgumentException.class, () -> service.reserve(" ", seat, 2, single(2)));
 
@@ -254,7 +265,7 @@ class BookingServiceTest {
 
     @Test
     void aReservationReportsMemberFeeAndPolicyInTheCommandDescription() {
-        Seat seat = new Seat(15, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(15, 1, 1);
         List<String> lines = new java.util.ArrayList<>();
         commandManager.addListener(new cse.oom.team14.common.command.CommandListener() {
             @Override public void onExecuted(cse.oom.team14.common.command.Command c) { lines.add(c.getDescription()); }
@@ -263,5 +274,192 @@ class BookingServiceTest {
         reserve(seat);
 
         assertEquals(List.of("1F A-15 — 예약 (m1, 3000원, 시간제)"), lines);
+    }
+
+    @Test
+    void explicitBookingUsesTheRequestedPeriodAndRejectsPastOrUnavailableSeats() {
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        Instant start = CLOCK.instant().plusSeconds(3_600);
+        TimeRange future = new TimeRange(start, start.plusSeconds(7_200));
+        TimeRange past = new TimeRange(CLOCK.instant().minusSeconds(60), start);
+
+        assertThrows(IllegalStateException.class, () -> service.reserve("m1", seat, past, single(2)));
+        Reservation reservation = service.reserve("m1", seat, future, single(2));
+        assertEquals(future, reservation.period());
+        assertThrows(IllegalStateException.class, () -> service.checkIn("m1", seat));
+        assertThrows(IllegalStateException.class, () -> service.cancel("m2", seat));
+        TimeRange later = new TimeRange(future.end(), future.end().plusSeconds(7_200));
+        assertThrows(IllegalStateException.class, () -> service.reserve("m2", seat, later, single(2)));
+        service.cancel("m1", seat);
+        assertTrue(seat.isEmpty());
+        assertNotEquals(reservation.id(), service.reserve("m1", seat, future, single(2)).id());
+    }
+
+    @Test
+    void memberOwnsTheSameRecordUntilCheckoutAndUndoRestoresIt() {
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(2, 1, 1);
+        Reservation reservation = service.reserve("m1", seat, service.periodOf(2), single(2));
+        assertThrows(IllegalStateException.class, () -> service.checkIn("m2", seat));
+        assertThrows(IllegalStateException.class, () -> service.cancel("m1", seat));
+        service.checkIn("m1", seat);
+        service.goOut("m1", seat);
+        assertSame(reservation, service.find(seat).orElseThrow());
+        assertThrows(IllegalStateException.class, () -> service.back("m2", seat));
+        service.back("m1", seat);
+        assertThrows(IllegalStateException.class, () -> service.checkOut("m2", seat));
+        service.checkOut("m1", seat);
+        assertTrue(service.find(seat).isEmpty());
+        commandManager.undo();
+        assertSame(OccupiedState.INSTANCE, seat.getState());
+        assertSame(reservation, service.find(seat).orElseThrow());
+    }
+
+    @Test
+    void expiredReservationRejectsCheckInButCanBeReleasedByAnAdmin() {
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(3, 1, 1);
+        service.reserve("m1", seat, service.periodOf(2), single(2));
+        BookingService later = new BookingService(service2(), commandManager, book,
+                Clock.offset(CLOCK, Duration.ofHours(2)));
+
+        assertThrows(IllegalStateException.class, () -> later.checkIn("m1", seat));
+        assertThrows(IllegalStateException.class, () -> later.cancel("m1", seat));
+        assertEquals("예약", seat.getStateName());
+        later.cancelAsAdmin(seat);
+        assertTrue(seat.isEmpty());
+        assertTrue(later.find(seat).isEmpty());
+    }
+
+    @Test
+    void extensionIsUndoableAndDoesNotReplaceTheReservationIdentity() {
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(4, 1, 1);
+        Reservation reservation = service.reserve("m1", seat, service.periodOf(2), single(2));
+        service.checkIn("m1", seat);
+        assertThrows(IllegalStateException.class, () -> service.extend("m2", seat, 15));
+        service.extend("m1", seat, 15);
+
+        Reservation extended = service.find(seat).orElseThrow();
+        assertEquals(reservation.id(), extended.id());
+        assertEquals(reservation.period().end().plusSeconds(900), extended.period().end());
+        commandManager.undo();
+        assertSame(reservation, service.find(seat).orElseThrow());
+        commandManager.redo();
+        assertSame(extended, service.find(seat).orElseThrow());
+    }
+
+    @Test
+    void cleaningIdentitySurvivesRedoAndIsConsumedOnReservation() {
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(5, 1, 1);
+        service.reserve("m1", seat, service.periodOf(2), single(2));
+        service.checkIn("m1", seat);
+        service.checkOut("m1", seat);
+        service.clean(seat);
+        String readyKey = seat.readyAfterCleanKey();
+        assertNotNull(readyKey);
+        commandManager.undo();
+        assertNull(seat.readyAfterCleanKey());
+        commandManager.redo();
+        assertEquals(readyKey, seat.readyAfterCleanKey());
+
+        Instant start = CLOCK.instant().plusSeconds(3_600);
+        TimeRange future = new TimeRange(start, start.plusSeconds(7_200));
+        Reservation next = service.reserve("m2", seat, future, single(2));
+        assertNull(seat.readyAfterCleanKey());
+        commandManager.undo();
+        assertTrue(seat.isEmpty());
+        assertEquals(readyKey, seat.readyAfterCleanKey());
+        commandManager.redo();
+        assertSame(next, service.find(seat).orElseThrow());
+        assertNull(seat.readyAfterCleanKey());
+        service.cancel("m2", seat);
+        assertNull(seat.readyAfterCleanKey());
+    }
+
+    @Test
+    void reservationRedoCanRestoreTheSameOpenWindowButRejectsItsEnd() {
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        Instant start = CLOCK.instant().plusSeconds(3_600);
+        TimeRange period = new TimeRange(start, start.plusSeconds(7_200));
+        Reservation booked = service.reserve("m1", seat, period, single(2));
+        commandManager.undo();
+        now.set(start.plusSeconds(60));
+        commandManager.redo();
+        assertSame(booked, service.find(seat).orElseThrow());
+        commandManager.undo();
+
+        now.set(period.end());
+        assertThrows(IllegalStateException.class, commandManager::redo);
+        assertTrue(seat.isEmpty());
+        assertTrue(service.find(seat).isEmpty());
+    }
+
+    @Test
+    void hourlyReservationRedoAlsoRejectsAnEndedStay() {
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(15, 1, 1);
+        Reservation booked = reserve(seat);
+        commandManager.undo();
+
+        now.set(booked.period().end());
+
+        assertThrows(IllegalStateException.class, commandManager::redo);
+        assertTrue(seat.isEmpty());
+        assertTrue(service.find(seat).isEmpty());
+    }
+
+    @Test
+    void cancellationRedoRejectsTheReservationStart() {
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(2, 1, 1);
+        Instant start = CLOCK.instant().plusSeconds(3_600);
+        TimeRange period = new TimeRange(start, start.plusSeconds(7_200));
+        Reservation booked = service.reserve("m1", seat, period, single(2));
+        service.cancel("m1", seat);
+        commandManager.undo();
+
+        now.set(start);
+        assertThrows(IllegalStateException.class, commandManager::redo);
+        assertEquals("예약", seat.getStateName());
+        assertSame(booked, service.find(seat).orElseThrow());
+    }
+
+    @Test
+    void checkInRedoRejectsTheReservationEnd() {
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(3, 1, 1);
+        TimeRange period = service.periodOf(2);
+        Reservation booked = service.reserve("m1", seat, period, single(2));
+        service.checkIn("m1", seat);
+        commandManager.undo();
+
+        now.set(period.end());
+        assertThrows(IllegalStateException.class, commandManager::redo);
+        assertEquals("예약", seat.getStateName());
+        assertSame(booked, service.find(seat).orElseThrow());
+    }
+
+    @Test
+    void cancellationUndoCannotRestoreAnEndedReservation() {
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(2, 1, 1);
+        Instant start = CLOCK.instant().plusSeconds(3_600);
+        TimeRange period = new TimeRange(start, start.plusSeconds(7_200));
+        service.reserve("m1", seat, period, single(2));
+        service.cancel("m1", seat);
+
+        now.set(period.end());
+        assertThrows(IllegalStateException.class, commandManager::undo);
+        assertTrue(seat.isEmpty());
+        assertTrue(service.find(seat).isEmpty());
+    }
+
+    @Test
+    void extensionRedoRejectsTheOriginalReservationEnd() {
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(4, 1, 1);
+        TimeRange period = service.periodOf(2);
+        Reservation booked = service.reserve("m1", seat, period, single(2));
+        service.checkIn("m1", seat);
+        service.extend("m1", seat, 15);
+        commandManager.undo();
+
+        now.set(period.end());
+        assertThrows(IllegalStateException.class, commandManager::redo);
+        assertSame(OccupiedState.INSTANCE, seat.getState());
+        assertSame(booked, service.find(seat).orElseThrow());
     }
 }

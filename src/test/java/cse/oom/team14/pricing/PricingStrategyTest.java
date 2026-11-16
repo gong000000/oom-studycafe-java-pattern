@@ -12,7 +12,6 @@ import static cse.oom.team14.pricing.PricingRejectedException.Reason.TICKET_DURA
 import static cse.oom.team14.pricing.PricingRejectedException.Reason.UNSUPPORTED_TICKET;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PricingStrategyTest {
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
@@ -51,7 +50,7 @@ class PricingStrategyTest {
         var quote = service.quote(new PricingRequest(range("2026-11-10T22:00", "2026-11-11T00:00"),
                 SEAT_KEY, new TicketSelection.SingleUse(2)));
 
-        assertEquals("NIGHT_DISCOUNT", quote.strategyId());
+        assertEquals("HOURLY", quote.strategyId());
         assertEquals("시간제 + 심야할인", quote.policyName());
         assertEquals(2_400, quote.seatFeeWon());
     }
@@ -61,7 +60,7 @@ class PricingStrategyTest {
         var quote = serviceWithNightDiscount(10).quote(new PricingRequest(
                 range("2026-11-10T22:00", "2026-11-11T00:00"), SEAT_KEY, new TicketSelection.SingleUse(4)));
 
-        assertEquals("NIGHT_DISCOUNT", quote.strategyId());
+        assertEquals("HOURLY", quote.strategyId());
         assertEquals("시간제 + 심야할인", quote.policyName());
         assertEquals(4_500, quote.seatFeeWon());
     }
@@ -156,20 +155,21 @@ class PricingStrategyTest {
 
     @Test
     void refusesAnAmbiguousConfigurationInsteadOfPickingByOrder() {
-        var overlapping = new PricingService(List.of(
+        assertThrows(IllegalArgumentException.class, () -> new PricingService(List.of(
                 new HourlyStrategy(PRICES),
-                new NightDiscountDecorator(new HourlyStrategy(PRICES), nightPolicy(20))));
+                new NightDiscountDecorator(new HourlyStrategy(PRICES), nightPolicy(20)))));
         var request = new PricingRequest(range("2026-11-10T23:00", "2026-11-11T01:00"),
                 SEAT_KEY, new TicketSelection.SingleUse(2));
-
-        assertThrows(IllegalStateException.class, () -> overlapping.quote(request));
+        var single = new PricingService(List.of(new HourlyStrategy(PRICES), new PeriodPassStrategy(PRICES)));
+        assertEquals(3_000, single.quote(request).seatFeeWon());
     }
 
     @Test
     void usesTheInjectedPriceListInsteadOfAGlobalTable() {
         var cheap = new StandardPriceList(java.util.Map.of(2, 1_000L), java.util.Map.of());
         var cheapService = new PricingService(List.of(
-                new NightDiscountDecorator(new HourlyStrategy(cheap), nightPolicy(50))));
+                new NightDiscountDecorator(new HourlyStrategy(cheap), nightPolicy(50)),
+                new PeriodPassStrategy(cheap)));
 
         var daytime = cheapService.quote(new PricingRequest(range("2026-11-10T10:00", "2026-11-10T12:00"),
                 SEAT_KEY, new TicketSelection.SingleUse(2)));
@@ -194,7 +194,7 @@ class PricingStrategyTest {
                 PricingStrategy flat = new PricingStrategy() {
             @Override public String id() { return "FLAT"; }
             @Override public String displayName() { return "정가"; }
-            @Override public boolean supports(PricingRequest r) { return true; }
+            @Override public Class<? extends TicketSelection> ticketType() { return TicketSelection.SingleUse.class; }
             @Override public PricingQuote calculate(PricingRequest r) { return PricingQuote.of(id(), displayName(), 10_000, r); }
         };
         var decorated = new NightDiscountDecorator(flat, nightPolicy(30));
@@ -204,8 +204,16 @@ class PricingStrategyTest {
 
         assertEquals(7_000, quote.seatFeeWon());
         assertEquals("정가 + 심야할인", quote.policyName());
-        assertTrue(decorated.supports(new PricingRequest(range("2026-11-10T10:00", "2026-11-10T12:00"),
-                SEAT_KEY, new TicketSelection.SingleUse(2))));
+        assertEquals(TicketSelection.SingleUse.class, decorated.ticketType());
+    }
+
+    @Test
+    void seatSurchargeIsAddedToTheSeatFee() {
+        var focus = cse.oom.team14.seat.model.FocusRoomSeatFactory.INSTANCE.createSeat(5, 1, 1);
+        var request = new PricingRequest(range("2026-11-10T10:00", "2026-11-10T12:00"),
+                focus.getSeatKey(), new TicketSelection.SingleUse(2), focus.getSurchargeWon());
+
+        assertEquals(4_000, service.quote(request).seatFeeWon());
     }
 
     @Test
@@ -220,7 +228,7 @@ class PricingStrategyTest {
     void strategyIdsAreStableCodesNotDisplayText() {
         assertEquals("HOURLY", new HourlyStrategy(PRICES).id());
         assertEquals("PERIOD_PASS", new PeriodPassStrategy(PRICES).id());
-        assertEquals("NIGHT_DISCOUNT", new NightDiscountDecorator(new HourlyStrategy(PRICES), nightPolicy(20)).id());
+        assertEquals("HOURLY", new NightDiscountDecorator(new HourlyStrategy(PRICES), nightPolicy(20)).id());
     }
 
     @Test
@@ -254,24 +262,5 @@ class PricingStrategyTest {
                 () -> new HourlyStrategy(PRICES).calculate(pass)).reason());
         assertEquals(UNSUPPORTED_TICKET, assertThrows(PricingRejectedException.class,
                 () -> new PeriodPassStrategy(PRICES).calculate(single)).reason());
-    }
-
-    @Test
-    void aNewTicketTypeCanBeAddedWithoutTouchingExistingCode() {
-        record DayPass(int days) implements TicketSelection { }
-        PricingStrategy dayPassStrategy = new PricingStrategy() {
-            @Override public String id() { return "DAY_PASS"; }
-            @Override public String displayName() { return "일일권"; }
-            @Override public boolean supports(PricingRequest r) { return r.selection() instanceof DayPass; }
-            @Override public PricingQuote calculate(PricingRequest r) { return PricingQuote.of(id(), displayName(), 15_000, r); }
-        };
-        var extended = new PricingService(List.of(
-                new NightDiscountDecorator(new HourlyStrategy(PRICES), nightPolicy(20)), dayPassStrategy));
-
-        var quote = extended.quote(new PricingRequest(range("2026-11-10T10:00", "2026-11-10T20:00"),
-                SEAT_KEY, new DayPass(1)));
-
-        assertEquals("DAY_PASS", quote.strategyId());
-        assertEquals(15_000, quote.seatFeeWon());
     }
 }

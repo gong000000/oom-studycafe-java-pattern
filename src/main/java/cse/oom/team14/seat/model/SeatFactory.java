@@ -4,12 +4,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 public abstract class SeatFactory {
+
     public abstract Seat createSeat(int seatNumber, int floor, int zone);
 
-    public final List<Seat> createDefaultLayout() {
+    public final List<Seat> createSeats(int from, int to, int floor, int zone) {
+        if (from > to) throw new IllegalArgumentException("from must not exceed to");
         List<Seat> seats = new ArrayList<>();
-        for (int i = 1; i <= 6; i++) seats.add(createSeat(i, 1, 1));
-        for (int i = 7; i <= 12; i++) seats.add(createSeat(i, 1, 2));
+        for (int i = from; i <= to; i++) seats.add(createSeat(i, floor, zone));
         return seats;
     }
 }

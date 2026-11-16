@@ -11,4 +11,7 @@ public final class AwayState extends AbstractSeatState {
 
     @Override public SeatStatus status() { return SeatStatus.AWAY; }
     @Override public SeatState back() { return OccupiedState.INSTANCE; }
+    @Override public java.util.Optional<SeatNotice> dueNotice() {
+        return java.util.Optional.of(SeatNotice.CHECK_OUT_REMINDER);
+    }
 }

@@ -1,6 +1,7 @@
 package cse.oom.team14.ui;
 
-import cse.oom.team14.seat.state.SeatStatus;
+import cse.oom.team14.seat.state.SeatState;
+import cse.oom.team14.seat.state.SeatStates;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics;
@@ -17,8 +18,8 @@ final class SeatLegendPanel extends JPanel {
     SeatLegendPanel() {
         super(new GridLayout(0, 1, 2, 2));
         setBorder(BorderFactory.createTitledBorder("좌석 범례"));
-        for (SeatStatus status : SeatStatus.values()) {
-            add(new JLabel(status.label(), new ColorIcon(SeatPalette.of(status)), SwingConstants.LEFT));
+        for (SeatState state : SeatStates.all()) {
+            add(new JLabel(state.getName(), new ColorIcon(SeatPalette.of(state)), SwingConstants.LEFT));
         }
     }
 

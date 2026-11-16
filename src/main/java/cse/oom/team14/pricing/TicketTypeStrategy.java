@@ -11,13 +11,13 @@ public abstract class TicketTypeStrategy<T extends TicketSelection> implements P
     }
 
     @Override
-    public final boolean supports(PricingRequest request) {
-        return ticketType.isInstance(request.selection());
+    public Class<T> ticketType() {
+        return ticketType;
     }
 
     @Override
     public final PricingQuote calculate(PricingRequest request) {
-        if (!supports(request)) {
+        if (!ticketType.isInstance(request.selection())) {
             throw new PricingRejectedException(UNSUPPORTED_TICKET);
         }
         return calculate(request, ticketType.cast(request.selection()));

@@ -10,4 +10,5 @@ public final class CanceledState extends AbstractOrderState {
     private Object readResolve() { return INSTANCE; }
 
     @Override public OrderStatus status() { return OrderStatus.CANCELED; }
+    @Override public boolean holdsStock() { return false; }
 }

@@ -3,10 +3,16 @@ package cse.oom.team14.reservation.model;
 import cse.oom.team14.pricing.Charge;
 import cse.oom.team14.pricing.TimeRange;
 import java.io.Serializable;
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
-public record Reservation(String memberId, String seatKey, TimeRange period, Charge charge)
+public record Reservation(String memberId, String seatKey, TimeRange period, Charge charge, String id)
         implements Serializable {
     private static final long serialVersionUID = 1L;
+
+    public Reservation(String memberId, String seatKey, TimeRange period, Charge charge) {
+        this(memberId, seatKey, period, charge, UUID.randomUUID().toString());
+    }
 
     public Reservation {
         if (memberId == null || memberId.isBlank()) {
@@ -20,6 +26,14 @@ public record Reservation(String memberId, String seatKey, TimeRange period, Cha
         }
         if (charge == null) {
             throw new IllegalArgumentException("청구 정보가 필요합니다.");
+        }
+        if (id == null) {
+            String legacyKey = memberId.length() + ":" + memberId + seatKey.length()
+                    + ":" + seatKey + ":" + period.start() + ":" + period.end();
+            id = UUID.nameUUIDFromBytes(legacyKey.getBytes(StandardCharsets.UTF_8)).toString();
+        }
+        if (id.isBlank()) {
+            throw new IllegalArgumentException("예약 ID가 필요합니다.");
         }
     }
 

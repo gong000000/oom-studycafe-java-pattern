@@ -2,15 +2,21 @@ package cse.oom.team14.common;
 
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.member.model.MemberRegistry;
-import cse.oom.team14.order.model.Order;
+import cse.oom.team14.notification.Notification;
+import cse.oom.team14.notification.Recipient;
+import cse.oom.team14.order.model.Drink;
+import cse.oom.team14.order.model.Inventory;
 import cse.oom.team14.order.model.OrderBook;
-import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.reservation.model.ReservationBook;
 import cse.oom.team14.seat.model.Seat;
-import cse.oom.team14.seat.model.SeatFactory;
+import cse.oom.team14.seat.model.SeatLayout;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class CafeSession {
     private final DataStore store;
@@ -18,58 +24,119 @@ public final class CafeSession {
     private final ReservationBook reservations = new ReservationBook();
     private MemberRegistry members;
     private OrderBook orders;
+    private long revision;
+    private List<Notification> notifications = List.of();
+    private Inventory inventory = new Inventory(Map.of());
 
     private CafeSession(DataStore store) {
         this.store = store;
     }
 
-    public static CafeSession open(DataStore store, SeatFactory seatFactory) {
+    public static CafeSession open(DataStore store, SeatLayout layout) {
+        return open(store, layout, Map.of());
+    }
+
+    public static CafeSession open(DataStore store, SeatLayout layout, Map<Drink, Integer> initialStock) {
         if (store == null) throw new IllegalArgumentException("store must not be null");
-        if (seatFactory == null) throw new IllegalArgumentException("seatFactory must not be null");
+        if (layout == null) throw new IllegalArgumentException("layout must not be null");
         CafeSession session = new CafeSession(store);
-        session.restore(seatFactory);
+        session.restore(layout, Map.copyOf(initialStock));
         return session;
     }
 
-    private void restore(SeatFactory seatFactory) {
-        List<Seat> loadedSeats = read("좌석", store::loadSeats);
-        if (loadedSeats.isEmpty()) {
-            seats.addAll(seatFactory.createDefaultLayout());
-        } else {
-            seats.addAll(loadedSeats);
+    private void restore(SeatLayout layout, Map<Drink, Integer> initialStock) {
+        try {
+            var saved = store.loadOperationalSnapshot();
+            if (saved.isPresent()) {
+                OperationalSnapshot snapshot = saved.get();
+                revision = snapshot.revision();
+                seats.addAll(snapshot.seats());
+                members = new MemberRegistry(snapshot.members());
+                orders = new OrderBook(snapshot.orders());
+                reservations.putAll(snapshot.reservations());
+                notifications = List.copyOf(snapshot.notifications());
+                Map<Drink, Integer> restoredStock = new EnumMap<>(Drink.class);
+                restoredStock.putAll(initialStock);
+                restoredStock.putAll(snapshot.stock());
+                inventory = new Inventory(restoredStock);
+                return;
+            }
+            List<Seat> loadedSeats = store.loadSeats();
+            seats.addAll(loadedSeats.isEmpty() ? layout.build() : loadedSeats);
+            members = new MemberRegistry(store.loadMembers());
+            orders = new OrderBook(store.loadOrders());
+            reservations.putAll(store.loadReservations());
+            inventory = new Inventory(initialStock);
+        } catch (IOException e) {
+            throw new UncheckedIOException("저장 데이터를 복원하지 못했습니다.", e);
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException("저장 데이터 형식을 읽을 수 없습니다.", e);
         }
-        members = new MemberRegistry(read("회원", store::loadMembers));
-        orders = new OrderBook(read("주문", store::loadOrders));
-        reservations.putAll(read("예약", store::loadReservations));
     }
 
     public void save() throws IOException {
-        store.saveSeats(seats);
-        store.saveMembers(members.getMembers());
-        store.saveOrders(orders.getOrders());
-        store.saveReservations(reservations.all());
+        commit(List.of());
+    }
+
+    List<Notification> commit(List<Notification> candidates)
+            throws IOException {
+        Map<String, Notification> inbox = new LinkedHashMap<>();
+        notifications.forEach(notification -> inbox.put(notification.id(), notification));
+        List<Notification> added = new ArrayList<>();
+        for (Notification candidate : candidates) {
+            if (inbox.putIfAbsent(candidate.id(), candidate) == null) added.add(candidate);
+        }
+        List<Notification> nextInbox = List.copyOf(inbox.values());
+        Map<Drink, Integer> savedStock = inventory.snapshot();
+        OperationalSnapshot snapshot = new OperationalSnapshot(revision + 1, seats, members.getMembers(),
+                orders.getOrders(), reservations.all(), nextInbox, savedStock);
+        store.saveOperationalSnapshot(snapshot, revision);
+        revision = snapshot.revision();
+        notifications = nextInbox;
+        inventory.replace(savedStock);
+        return List.copyOf(added);
     }
 
     public List<String> commandLog() throws IOException {
         return store.readCommandLog();
     }
 
-    public String location() { return store.location(); }
-    public List<Seat> seats() { return seats; }
+    public List<Seat> seats() { return List.copyOf(seats); }
     public MemberRegistry members() { return members; }
     public OrderBook orders() { return orders; }
     public ReservationBook reservations() { return reservations; }
+    public Map<Drink, Integer> stock() { return inventory.snapshot(); }
+    public Inventory inventory() { return inventory; }
 
-    private interface Loader<T> {
-        List<T> load() throws IOException, ClassNotFoundException;
+    public boolean hasNotification(String id) {
+        return notifications.stream().anyMatch(notification -> notification.id().equals(id));
     }
 
-    private <T> List<T> read(String what, Loader<T> loader) {
+    public List<Notification> notificationsForMember(String memberId) {
+        if (memberId == null || memberId.isBlank()) throw new IllegalArgumentException("회원 ID가 필요합니다.");
+        Recipient.Member recipient = new Recipient.Member(memberId);
+        return notifications.stream().filter(notification -> recipient.equals(notification.recipient())).toList();
+    }
+
+    public List<Notification> adminNotifications() {
+        return notifications.stream().filter(Notification::isForAdmin).toList();
+    }
+
+    public void clearNotifications(Member member) throws IOException {
+        if (member == null) throw new IllegalArgumentException("member must not be null");
+        List<Notification> previous = notifications;
+        List<Notification> next = previous.stream()
+                .filter(notification -> member.isAdmin()
+                        ? !(notification.recipient() instanceof Recipient.Admin)
+                        : !new Recipient.Member(member.getMemberId()).equals(notification.recipient()))
+                .toList();
+        if (next.size() == previous.size()) return;
+        notifications = next;
         try {
-            return loader.load();
-        } catch (Exception e) {
-            System.out.println(what + " 파일을 읽지 못해 기본값으로 시작합니다: " + e.getMessage());
-            return List.of();
+            commit(List.of());
+        } catch (IOException | RuntimeException failure) {
+            notifications = previous;
+            throw failure;
         }
     }
 }

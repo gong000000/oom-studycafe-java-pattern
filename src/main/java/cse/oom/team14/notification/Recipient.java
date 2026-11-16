@@ -1,0 +1,23 @@
+package cse.oom.team14.notification;
+
+public sealed interface Recipient permits Recipient.Member, Recipient.Admin {
+    record Member(String memberId) implements Recipient {
+        public Member {
+            if (memberId == null || memberId.isBlank()) {
+                throw new IllegalArgumentException("회원 ID가 필요합니다.");
+            }
+        }
+    }
+
+    record Admin() implements Recipient {
+        public static final Admin INSTANCE = new Admin();
+    }
+
+    static Recipient member(String memberId) {
+        return new Member(memberId);
+    }
+
+    static Recipient admin() {
+        return Admin.INSTANCE;
+    }
+}

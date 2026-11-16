@@ -1,8 +1,11 @@
 package cse.oom.team14.common.command;
 
+import cse.oom.team14.seat.model.OpenSeatFactory;
+
 import cse.oom.team14.common.CommandLogStore;
-import cse.oom.team14.booking.command.ReserveCommand;
+import cse.oom.team14.booking.command.SeatCommands;
 import cse.oom.team14.common.DataStore;
+import cse.oom.team14.common.OperationalSnapshot;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.order.model.Order;
 import cse.oom.team14.reservation.model.Reservation;
@@ -19,7 +22,6 @@ class CommandFileLoggerTest {
         final List<String> lines = new ArrayList<>();
         boolean failOnAppend;
 
-        @Override public String location() { return "메모리"; }
         @Override public void appendCommandLog(String line) throws IOException {
             if (failOnAppend) throw new IOException("disk full");
             lines.add(line);
@@ -33,19 +35,21 @@ class CommandFileLoggerTest {
         @Override public List<Order> loadOrders() { return new ArrayList<>(); }
         @Override public void saveReservations(List<Reservation> reservations) { }
         @Override public List<Reservation> loadReservations() { return new ArrayList<>(); }
+        @Override public java.util.Optional<OperationalSnapshot> loadOperationalSnapshot() { return java.util.Optional.empty(); }
+        @Override public void saveOperationalSnapshot(OperationalSnapshot snapshot, long expectedRevision) { }
     }
 
     @Test
     void writesOneLinePerEventInStableFormat() {
         InMemoryStore store = new InMemoryStore();
-        Seat seat = new Seat(1, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
         CommandManager m = new CommandManager();
         m.addListener(new CommandFileLogger(store));
 
-        m.execute(new ReserveCommand(seat));
+        m.execute(SeatCommands.reserve(seat));
         m.undo();
         m.redo();
-        assertThrows(IllegalStateException.class, () -> m.execute(new ReserveCommand(seat)));
+        assertThrows(IllegalStateException.class, () -> m.execute(SeatCommands.reserve(seat)));
 
         assertEquals(4, store.lines.size());
         assertEquals("EXECUTE | 1F A-1 — 예약", store.lines.get(0));
@@ -58,11 +62,11 @@ class CommandFileLoggerTest {
     void storageFailureDoesNotBreakTheCommand() {
         InMemoryStore store = new InMemoryStore();
         store.failOnAppend = true;
-        Seat seat = new Seat(1, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
         CommandManager m = new CommandManager();
         m.addListener(new CommandFileLogger(store));
 
-        m.execute(new ReserveCommand(seat));
+        m.execute(SeatCommands.reserve(seat));
         assertEquals("예약", seat.getStateName());
         assertTrue(store.lines.isEmpty());
     }
@@ -77,7 +81,7 @@ class CommandFileLoggerTest {
         CommandManager m = new CommandManager();
         m.addListener(new CommandFileLogger(minimal));
 
-        m.execute(new ReserveCommand(new Seat(1, 1, 1)));
+        m.execute(SeatCommands.reserve(OpenSeatFactory.INSTANCE.createSeat(1, 1, 1)));
 
         assertEquals(List.of("EXECUTE | 1F A-1 — 예약"), lines);
     }

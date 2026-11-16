@@ -1,13 +1,16 @@
 package cse.oom.team14.seat.model;
 
 import cse.oom.team14.common.state.StateSnapshot;
+import cse.oom.team14.common.state.StatusSnapshot;
 import cse.oom.team14.seat.state.EmptyState;
+import cse.oom.team14.seat.state.SeatNotice;
 import cse.oom.team14.seat.state.SeatState;
 import cse.oom.team14.seat.state.SeatStatus;
 import java.io.Serializable;
+import java.util.Optional;
 import java.util.UUID;
 
-public class Seat implements Serializable {
+public abstract class Seat implements Serializable {
     private static final long serialVersionUID = 1L;
     private final int seatNumber;
     private final int floor;
@@ -15,7 +18,7 @@ public class Seat implements Serializable {
     private SeatState state;
     private String readyAfterCleanKey;
 
-    public Seat(int seatNumber, int floor, int zone) {
+    Seat(int seatNumber, int floor, int zone) {
         if (seatNumber <= 0 || floor <= 0 || zone <= 0) {
             throw new IllegalArgumentException("seat/floor/zone must be positive");
         }
@@ -51,34 +54,69 @@ public class Seat implements Serializable {
         readyAfterCleanKey = null;
     }
 
-    public StateSnapshot<SeatState> snapshot() {
-        return new StateSnapshot<>(state, state.status());
+    public static final class Snapshot implements StateSnapshot<SeatState> {
+        private final StatusSnapshot<SeatState, SeatStatus> value;
+
+        private Snapshot(SeatState state) {
+            this.value = StatusSnapshot.of(state, SeatState::status);
+        }
+
+        @Override
+        public SeatState state() {
+            return value.state();
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Snapshot snapshot && snapshot.value.equals(value);
+        }
+
+        @Override
+        public int hashCode() {
+            return value.hashCode();
+        }
     }
 
-    public void restore(StateSnapshot<SeatState> snapshot) {
+    public Snapshot snapshot() {
+        return new Snapshot(state);
+    }
+
+    public void restore(Snapshot snapshot) {
         if (snapshot == null) throw new IllegalArgumentException("snapshot must not be null");
         this.state = snapshot.state();
     }
 
-    public record BookingSnapshot(StateSnapshot<SeatState> state, String readyAfterCleanKey) { }
+    public record BookingSnapshot(Snapshot state, String readyAfterCleanKey) {
+        public BookingSnapshot {
+            if (state == null) throw new IllegalArgumentException("state must not be null");
+        }
+    }
 
     public BookingSnapshot bookingSnapshot() {
         return new BookingSnapshot(snapshot(), readyAfterCleanKey);
     }
 
     public void restoreBookingSnapshot(BookingSnapshot snapshot) {
+        if (snapshot == null) throw new IllegalArgumentException("snapshot must not be null");
         restore(snapshot.state());
         readyAfterCleanKey = snapshot.readyAfterCleanKey();
     }
 
     public SeatState getState() { return state; }
+    public SeatStatus getStatus() { return state.status(); }
+    public boolean hasStatus(SeatStatus status) { return state.hasStatus(status); }
+    public boolean allowsExtension() { return state.allowsExtension(); }
+    public Optional<SeatNotice> dueNotice() { return state.dueNotice(); }
     public String getStateName() { return state.getName(); }
     public int getSeatNumber() { return seatNumber; }
     public int getFloor() { return floor; }
     public int getZone() { return zone; }
-    /** 좌석 유형 이름. 기본 좌석은 오픈석이며, 유형이 없던 이전 저장 데이터의 좌석도 오픈석으로 본다. */
-    public String getTypeName() { return "오픈석"; }
-    public boolean isEmpty() { return state.status() == SeatStatus.EMPTY; }
+    public char getZoneName() { return zoneName(); }
+
+    public abstract String getTypeName();
+    public abstract int getCapacity();
+    public abstract long getSurchargeWon();
+    public boolean isEmpty() { return state.isEmpty(); }
     public String readyAfterCleanKey() { return readyAfterCleanKey; }
 
     public String getSeatKey() {
@@ -95,7 +133,8 @@ public class Seat implements Serializable {
 
     @Override
     public String toString() {
-        return "Seat[type=" + getTypeName() + ", floor=" + floor + ", zone=" + zone + ", no=" + seatNumber
+        return "Seat[type=" + getTypeName() + ", capacity=" + getCapacity()
+                + ", floor=" + floor + ", zone=" + zone + ", no=" + seatNumber
                 + ", state=" + state.getName() + "]";
     }
 }

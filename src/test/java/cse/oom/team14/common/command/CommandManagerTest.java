@@ -1,10 +1,14 @@
 package cse.oom.team14.common.command;
 
+import cse.oom.team14.booking.command.SeatCommands;
+import cse.oom.team14.seat.model.OpenSeatFactory;
+
 import cse.oom.team14.booking.command.*;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.order.command.*;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
+import cse.oom.team14.order.model.Inventory;
 import cse.oom.team14.order.model.OrderBook;
 import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.state.EmptyState;
@@ -18,13 +22,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class CommandManagerTest {
     @Test
     void undoWalksBackWholeLifecycleInLifoOrder() {
-        Seat seat = new Seat(1, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
         CommandManager m = new CommandManager();
-        m.execute(new ReserveCommand(seat));
-        m.execute(new CheckInCommand(seat));
-        m.execute(new GoOutCommand(seat));
-        m.execute(new BackCommand(seat));
-        m.execute(new CheckOutCommand(seat));
+        m.execute(SeatCommands.reserve(seat));
+        m.execute(SeatCommands.checkIn(seat));
+        m.execute(SeatCommands.goOut(seat));
+        m.execute(SeatCommands.back(seat));
+        m.execute(SeatCommands.checkOut(seat));
         m.execute(new CleanCommand(seat));
         assertEquals(6, m.size());
         assertTrue(seat.getState() instanceof EmptyState);
@@ -45,9 +49,9 @@ class CommandManagerTest {
 
     @Test
     void failedCommandIsNotRecorded() {
-        Seat seat = new Seat(1, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
         CommandManager m = new CommandManager();
-        assertThrows(IllegalStateException.class, () -> m.execute(new CheckInCommand(seat)));
+        assertThrows(IllegalStateException.class, () -> m.execute(SeatCommands.checkIn(seat)));
         assertEquals(0, m.size());
         assertFalse(m.canUndo());
     }
@@ -59,19 +63,19 @@ class CommandManagerTest {
 
     @Test
     void undoReturnsTheUndoneCommand() {
-        Seat seat = new Seat(2, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(2, 1, 1);
         CommandManager m = new CommandManager();
-        Command reserve = new ReserveCommand(seat);
+        Command reserve = SeatCommands.reserve(seat);
         m.execute(reserve);
         assertSame(reserve, m.undo());
     }
 
     @Test
     void undoWorksAcrossDifferentSeats() {
-        Seat a = new Seat(1, 1, 1), b = new Seat(7, 1, 2);
+        Seat a = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1), b = OpenSeatFactory.INSTANCE.createSeat(7, 1, 2);
         CommandManager m = new CommandManager();
-        m.execute(new ReserveCommand(a));
-        m.execute(new ReserveCommand(b));
+        m.execute(SeatCommands.reserve(a));
+        m.execute(SeatCommands.reserve(b));
         m.undo();
         assertSame(EmptyState.INSTANCE, b.getState());
         assertNotSame(EmptyState.INSTANCE, a.getState());
@@ -79,9 +83,9 @@ class CommandManagerTest {
 
     @Test
     void divergedCommandIsDroppedWhenUndoFails() {
-        Seat seat = new Seat(1, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
         CommandManager m = new CommandManager();
-        m.execute(new ReserveCommand(seat));
+        m.execute(SeatCommands.reserve(seat));
         seat.checkIn();
         assertThrows(IllegalStateException.class, m::undo);
         assertEquals(0, m.size());
@@ -95,10 +99,10 @@ class CommandManagerTest {
 
     @Test
     void redoReappliesUndoneCommand() {
-        Seat seat = new Seat(1, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
         CommandManager m = new CommandManager();
-        m.execute(new ReserveCommand(seat));
-        m.execute(new CheckInCommand(seat));
+        m.execute(SeatCommands.reserve(seat));
+        m.execute(SeatCommands.checkIn(seat));
 
         m.undo();
         assertTrue(seat.getState() instanceof ReservedState);
@@ -115,11 +119,11 @@ class CommandManagerTest {
 
     @Test
     void redoWalksForwardInReverseOfUndoOrder() {
-        Seat seat = new Seat(1, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
         CommandManager m = new CommandManager();
-        m.execute(new ReserveCommand(seat));
-        m.execute(new CheckInCommand(seat));
-        m.execute(new GoOutCommand(seat));
+        m.execute(SeatCommands.reserve(seat));
+        m.execute(SeatCommands.checkIn(seat));
+        m.execute(SeatCommands.goOut(seat));
         m.undo();
         m.undo();
         m.undo();
@@ -134,12 +138,12 @@ class CommandManagerTest {
 
     @Test
     void newCommandClearsRedoHistory() {
-        Seat seat = new Seat(1, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
         CommandManager m = new CommandManager();
-        m.execute(new ReserveCommand(seat));
+        m.execute(SeatCommands.reserve(seat));
         m.undo();
         assertTrue(m.canRedo());
-        m.execute(new ReserveCommand(seat));
+        m.execute(SeatCommands.reserve(seat));
         assertFalse(m.canRedo());
         assertThrows(IllegalStateException.class, m::redo);
     }
@@ -151,9 +155,9 @@ class CommandManagerTest {
 
     @Test
     void failedRedoIsDropped() {
-        Seat seat = new Seat(1, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
         CommandManager m = new CommandManager();
-        m.execute(new ReserveCommand(seat));
+        m.execute(SeatCommands.reserve(seat));
         m.undo();
         seat.reserve();
         assertThrows(IllegalStateException.class, m::redo);
@@ -163,10 +167,10 @@ class CommandManagerTest {
 
     @Test
     void clearEmptiesBothStacks() {
-        Seat seat = new Seat(1, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
         CommandManager m = new CommandManager();
-        m.execute(new ReserveCommand(seat));
-        m.execute(new CheckInCommand(seat));
+        m.execute(SeatCommands.reserve(seat));
+        m.execute(SeatCommands.checkIn(seat));
         m.undo();
         m.clear();
         assertFalse(m.canUndo());
@@ -176,7 +180,7 @@ class CommandManagerTest {
     @Test
     void listenersReceiveExecuteUndoRedoAndFailureEvents() {
         List<String> events = new ArrayList<>();
-        Seat seat = new Seat(1, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
         CommandManager m = new CommandManager();
         m.addListener(new CommandListener() {
             @Override public void onExecuted(Command c) { events.add("EXECUTED " + c.getDescription()); }
@@ -187,10 +191,10 @@ class CommandManagerTest {
             }
         });
 
-        m.execute(new ReserveCommand(seat));
+        m.execute(SeatCommands.reserve(seat));
         m.undo();
         m.redo();
-        assertThrows(IllegalStateException.class, () -> m.execute(new ReserveCommand(seat)));
+        assertThrows(IllegalStateException.class, () -> m.execute(SeatCommands.reserve(seat)));
 
         assertEquals(List.of(
                 "EXECUTED 1F A-1 — 예약",
@@ -202,18 +206,18 @@ class CommandManagerTest {
     @Test
     void failedUndoAndRedoAreReported() {
         List<String> failures = new ArrayList<>();
-        Seat seat = new Seat(1, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
         CommandManager m = new CommandManager();
         m.addListener(new CommandListener() {
             @Override public void onFailed(CommandAction action, Command c, RuntimeException cause) { failures.add(action.name()); }
         });
 
-        m.execute(new ReserveCommand(seat));
+        m.execute(SeatCommands.reserve(seat));
         seat.checkIn();
         assertThrows(IllegalStateException.class, m::undo);
 
-        Seat other = new Seat(2, 1, 1);
-        m.execute(new ReserveCommand(other));
+        Seat other = OpenSeatFactory.INSTANCE.createSeat(2, 1, 1);
+        m.execute(SeatCommands.reserve(other));
         m.undo();
         other.reserve();
         assertThrows(IllegalStateException.class, m::redo);
@@ -224,7 +228,7 @@ class CommandManagerTest {
     @Test
     void failingListenerDoesNotBreakCommandsOrOtherListeners() {
         int[] notified = {0};
-        Seat seat = new Seat(1, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
         CommandManager m = new CommandManager();
         m.addListener(new CommandListener() {
             @Override public void onExecuted(Command c) { throw new IllegalArgumentException("disk full"); }
@@ -235,7 +239,7 @@ class CommandManagerTest {
             @Override public void onUndone(Command c)   { notified[0]++; }
         });
 
-        m.execute(new ReserveCommand(seat));
+        m.execute(SeatCommands.reserve(seat));
         assertTrue(seat.getState() instanceof ReservedState);
         m.undo();
         assertTrue(seat.getState() instanceof EmptyState);
@@ -248,8 +252,24 @@ class CommandManagerTest {
         CommandManager m = new CommandManager();
         m.addListener(new CommandListener() { @Override public void onExecuted(Command c) { order.add("first"); } });
         m.addListener(new CommandListener() { @Override public void onExecuted(Command c) { order.add("second"); } });
-        m.execute(new ReserveCommand(new Seat(1, 1, 1)));
+        m.execute(SeatCommands.reserve(OpenSeatFactory.INSTANCE.createSeat(1, 1, 1)));
         assertEquals(List.of("first", "second"), order);
+    }
+
+    @Test
+    void removedListenerStopsReceivingEvents() {
+        int[] count = {0};
+        CommandListener listener = new CommandListener() {
+            @Override public void onExecuted(Command c) { count[0]++; }
+        };
+        CommandManager m = new CommandManager();
+        m.addListener(listener);
+        m.execute(SeatCommands.reserve(OpenSeatFactory.INSTANCE.createSeat(1, 1, 1)));
+        m.removeListener(listener);
+        m.execute(SeatCommands.reserve(OpenSeatFactory.INSTANCE.createSeat(2, 1, 1)));
+
+        assertEquals(1, count[0]);
+        assertThrows(IllegalArgumentException.class, () -> m.removeListener(null));
     }
 
     @Test
@@ -259,15 +279,15 @@ class CommandManagerTest {
 
     @Test
     void seatAndOrderCommandsShareOneHistory() {
-        Seat seat = new Seat(1, 1, 1);
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
         OrderBook book = new OrderBook();
         Member member = new Member("m1", "홍길동", "010");
         CommandManager m = new CommandManager();
 
-        m.execute(new ReserveCommand(seat));
-        m.execute(new PlaceOrderCommand(book, member, Drink.LATTE));
+        m.execute(SeatCommands.reserve(seat));
+        m.execute(new PlaceOrderCommand(book, new Inventory(java.util.Map.of(Drink.LATTE, 100)), member, Drink.LATTE));
         Order order = book.getOrders().get(0);
-        m.execute(new StartPreparingCommand(order));
+        m.execute(OrderCommands.startPreparing(order));
         assertEquals("제조중", order.getStateName());
 
         m.undo();

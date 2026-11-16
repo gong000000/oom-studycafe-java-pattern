@@ -1,6 +1,7 @@
 package cse.oom.team14.order.model;
 
 import cse.oom.team14.common.state.StateSnapshot;
+import cse.oom.team14.common.state.StatusSnapshot;
 import cse.oom.team14.order.state.OrderState;
 import cse.oom.team14.order.state.OrderStatus;
 import cse.oom.team14.order.state.ReceivedState;
@@ -42,24 +43,49 @@ public class Order implements Serializable {
     public void pickUp()          { state = state.pickUp(); }
     public void cancel()          { state = state.cancel(); }
 
-    public StateSnapshot<OrderState> snapshot() {
-        return new StateSnapshot<>(state, state.status());
+    public static final class Snapshot implements StateSnapshot<OrderState> {
+        private final StatusSnapshot<OrderState, OrderStatus> value;
+
+        private Snapshot(OrderState state) {
+            this.value = StatusSnapshot.of(state, OrderState::status);
+        }
+
+        @Override
+        public OrderState state() {
+            return value.state();
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Snapshot snapshot && snapshot.value.equals(value);
+        }
+
+        @Override
+        public int hashCode() {
+            return value.hashCode();
+        }
     }
 
-    public void restore(StateSnapshot<OrderState> snapshot) {
+    public Snapshot snapshot() {
+        return new Snapshot(state);
+    }
+
+    public void restore(Snapshot snapshot) {
         if (snapshot == null) throw new IllegalArgumentException("snapshot must not be null");
         this.state = snapshot.state();
     }
 
-    public boolean isReceived() { return state.status() == OrderStatus.RECEIVED; }
+    public boolean isReceived() { return state.isReceived(); }
     public OrderState getState() { return state; }
+    public OrderStatus getStatus() { return state.status(); }
+    public boolean holdsStock() { return state.holdsStock(); }
     public String getStateName() { return state.getName(); }
     public int getOrderId() { return orderId; }
     public String getMemberId() { return memberId; }
     public String getMemberName() { return memberName; }
     public Drink getDrink() { return drink; }
     public int getQuantity() { return quantity == 0 ? 1 : quantity; }
-    /** Orders created before stock tracking have no stock key. */
+
     public String stockEventKey() { return stockEventKey; }
     public int getPrice() { return drink.getPrice() * getQuantity(); }
 

@@ -28,7 +28,6 @@ public record Reservation(String memberId, String seatKey, TimeRange period, Cha
             throw new IllegalArgumentException("청구 정보가 필요합니다.");
         }
         if (id == null) {
-            // Files saved before reservation IDs were introduced have no ID field.
             String legacyKey = memberId.length() + ":" + memberId + seatKey.length()
                     + ":" + seatKey + ":" + period.start() + ":" + period.end();
             id = UUID.nameUUIDFromBytes(legacyKey.getBytes(StandardCharsets.UTF_8)).toString();

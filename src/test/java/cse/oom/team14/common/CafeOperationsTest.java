@@ -1,11 +1,13 @@
 package cse.oom.team14.common;
 
 import cse.oom.team14.booking.BookingService;
+import cse.oom.team14.common.command.CommitHook;
 import cse.oom.team14.common.command.CommandManager;
+import cse.oom.team14.order.StockService;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.notification.Notification;
 import cse.oom.team14.notification.NotificationType;
-import cse.oom.team14.notification.ReservationSubject;
+import cse.oom.team14.notification.NotificationSubject;
 import cse.oom.team14.order.OrderService;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
@@ -14,7 +16,7 @@ import cse.oom.team14.pricing.TicketSelection;
 import cse.oom.team14.pricing.TimeRange;
 import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.seat.model.Seat;
-import cse.oom.team14.seat.model.StandardSeatFactory;
+import cse.oom.team14.seat.model.SeatLayout;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -35,10 +37,10 @@ class CafeOperationsTest {
 
     @TempDir Path data;
     private final MutableClock clock = new MutableClock();
-    private final ReservationSubject subject = new ReservationSubject();
+    private final NotificationSubject subject = new NotificationSubject();
 
     private CafeSession open(FileDataStore store) {
-        return CafeSession.open(store, new StandardSeatFactory(), Map.of(Drink.LATTE, 4));
+        return CafeSession.open(store, SeatLayout.standard(), Map.of(Drink.LATTE, 4));
     }
 
     private BookingService booking(CafeSession cafe, CommandManager commands) {
@@ -58,7 +60,7 @@ class CafeOperationsTest {
         subject.subscribeMember("a", delivered::add);
 
         store.rejectWrites = true;
-        assertThrows(CommandManager.SaveFailure.class, () -> booking.reserve("a", seat, PERIOD, TICKET));
+        assertThrows(CommitHook.SaveFailure.class, () -> booking.reserve("a", seat, PERIOD, TICKET));
         assertTrue(seat.isEmpty());
         assertTrue(cafe.reservations().all().isEmpty());
         assertFalse(commands.canUndo());
@@ -71,7 +73,7 @@ class CafeOperationsTest {
         assertEquals(saved, open(store).reservations().find(seat.getSeatKey()).orElseThrow());
 
         store.rejectWrites = true;
-        assertThrows(CommandManager.SaveFailure.class, commands::undo);
+        assertThrows(CommitHook.SaveFailure.class, commands::undo);
         assertTrue(commands.canUndo());
         assertFalse(commands.canRedo());
         assertEquals(saved, cafe.reservations().find(seat.getSeatKey()).orElseThrow());
@@ -152,7 +154,7 @@ class CafeOperationsTest {
         CafeSession cafe = open(store);
         CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
         CommandManager commands = new CommandManager(operations::beginCommand);
-        OrderService orders = new OrderService(cafe.orders(), commands, cafe::stock, 2);
+        OrderService orders = new OrderService(cafe.orders(), commands, cafe.inventory(), 2);
         Member member = new Member("a", "회원 A", "010");
         List<Notification> admin = new ArrayList<>();
         List<Notification> user = new ArrayList<>();
@@ -178,6 +180,20 @@ class CafeOperationsTest {
     }
 
     @Test
+    void stockAdjustmentIsSavedAndUndoableThroughTheCommandBus() throws Exception {
+        FileDataStore store = new FileDataStore(data);
+        CafeSession cafe = open(store);
+        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
+        CommandManager commands = new CommandManager(operations::beginCommand);
+
+        new StockService(cafe.inventory(), commands).adjust(Drink.LATTE, 1);
+        assertEquals(1, open(store).stock().get(Drink.LATTE));
+
+        commands.undo();
+        assertEquals(4, open(store).stock().get(Drink.LATTE));
+    }
+
+    @Test
     void cancelingAMigratedOrderDoesNotRestockAnItemThatWasNeverDeducted() throws Exception {
         FileDataStore store = new FileDataStore(data);
         Order legacy = new Order(1, "a", "회원 A", Drink.LATTE);
@@ -189,7 +205,7 @@ class CafeOperationsTest {
         CafeSession cafe = open(store);
         CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
         CommandManager commands = new CommandManager(operations::beginCommand);
-        OrderService orders = new OrderService(cafe.orders(), commands, cafe::stock, 2);
+        OrderService orders = new OrderService(cafe.orders(), commands, cafe.inventory(), 2);
         orders.cancel(orders.orders().getFirst());
 
         assertEquals(4, open(store).stock().get(Drink.LATTE));

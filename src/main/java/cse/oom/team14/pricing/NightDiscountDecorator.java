@@ -1,6 +1,8 @@
 package cse.oom.team14.pricing;
 
 public final class NightDiscountDecorator implements PricingStrategy {
+    private static final String LABEL = "심야할인";
+
     private final PricingStrategy base;
     private final NightPricingPolicy policy;
 
@@ -11,13 +13,9 @@ public final class NightDiscountDecorator implements PricingStrategy {
         this.policy = policy;
     }
 
-    @Override public String id() { return "NIGHT_DISCOUNT"; }
-    @Override public String displayName() { return "심야할인"; }
-
-    @Override
-    public boolean supports(PricingRequest request) {
-        return base.supports(request);
-    }
+    @Override public String id() { return base.id(); }
+    @Override public String displayName() { return base.displayName() + " + " + LABEL; }
+    @Override public Class<? extends TicketSelection> ticketType() { return base.ticketType(); }
 
     @Override
     public PricingQuote calculate(PricingRequest request) {
@@ -26,7 +24,7 @@ public final class NightDiscountDecorator implements PricingStrategy {
             return quote;
         }
         long discountedFee = quote.seatFeeWon() * (100 - policy.discountPercent()) / 100;
-        Charge charge = new Charge(id(), quote.policyName() + " + " + displayName(), discountedFee);
+        Charge charge = new Charge(quote.strategyId(), quote.policyName() + " + " + LABEL, discountedFee);
         return new PricingQuote(charge, request);
     }
 }

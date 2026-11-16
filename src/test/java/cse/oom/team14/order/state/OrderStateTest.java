@@ -79,7 +79,7 @@ class OrderStateTest {
     }
 
     @Test
-    void statesAreSharedFlyweights() {
+    void statesAreSharedInstances() {
         Order a = newOrder();
         Order b = new Order(2, "m2", "김철수", Drink.LATTE);
         assertSame(a.getState(), b.getState());
@@ -88,6 +88,16 @@ class OrderStateTest {
         b.startPreparing();
         assertSame(PreparingState.INSTANCE, a.getState());
         assertSame(a.getState(), b.getState());
+    }
+
+    @Test
+    void onlyCanceledOrdersReleaseTheirStock() {
+        Order o = newOrder();
+        assertTrue(o.getState().holdsStock());
+        assertTrue(o.isReceived());
+        o.cancel();
+        assertFalse(o.getState().holdsStock());
+        assertFalse(o.isReceived());
     }
 
     @Test

@@ -1,155 +1,112 @@
 package cse.oom.team14.common.command;
 
-import cse.oom.team14.common.DataStore.StaleRevisionException;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-public class CommandManager {
-    @FunctionalInterface
-    public interface PendingCommit {
-        Runnable save(CommandAction action);
-    }
-
-    public static final class SaveFailure extends IllegalStateException {
-        public SaveFailure(Throwable cause) {
-            super(cause instanceof StaleRevisionException ? cause.getMessage()
-                    : "저장에 실패하여 변경 사항을 취소했습니다.", cause);
-        }
-    }
-
-    private final Deque<Command> undoStack = new ArrayDeque<>();
-    private final Deque<Command> redoStack = new ArrayDeque<>();
-    private final List<CommandListener> listeners = new CopyOnWriteArrayList<>();
-    private final Supplier<PendingCommit> beginCommit;
-    private boolean recoveryNeeded;
+public class CommandManager implements CommandBus {
+    private final CommandHistory history = new CommandHistory();
+    private final CommandNotifier notifier = new CommandNotifier();
+    private final CommitHook commitHook;
 
     public CommandManager() {
-        this(() -> action -> () -> { });
+        this(CommitHook.NONE);
     }
 
-    public CommandManager(Supplier<PendingCommit> beginCommit) {
-        this.beginCommit = Objects.requireNonNull(beginCommit);
+    public CommandManager(Supplier<CommitHook.Pending> beginCommit) {
+        this(new CommitGuard(beginCommit));
     }
 
+    public CommandManager(CommitHook commitHook) {
+        this.commitHook = Objects.requireNonNull(commitHook);
+    }
+
+    @Override
     public void addListener(CommandListener listener) {
-        if (listener == null) throw new IllegalArgumentException("listener must not be null");
-        listeners.add(listener);
+        notifier.add(listener);
     }
 
+    @Override
+    public void removeListener(CommandListener listener) {
+        notifier.remove(listener);
+    }
+
+    @Override
     public void execute(Command command) {
         if (command == null) throw new IllegalArgumentException("command must not be null");
-        PendingCommit commit = startCommit();
-        Runnable publish;
-        try {
-            command.execute();
-            publish = save(commit, CommandAction.EXECUTE, command::undo);
-        } catch (RuntimeException e) {
-            fire(l -> l.onFailed(CommandAction.EXECUTE, command, e));
-            throw e;
-        }
-        undoStack.push(command);
-        redoStack.clear();
-        fire(l -> l.onExecuted(command));
+        CommitHook.Pending pending = commitHook.begin();
+        perform(CommandAction.EXECUTE, command, command::execute, () -> { });
+        CommitHook.PostCommit publish = save(CommandAction.EXECUTE, command, pending, command::undo, () -> { });
+        history.executed(command);
+        fire(listener -> listener.onExecuted(command));
         publish.run();
     }
 
+    @Override
     public Command undo() {
-        if (undoStack.isEmpty()) {
-            throw new IllegalStateException("되돌릴 내역이 없습니다.");
-        }
-        PendingCommit commit = startCommit();
-        Command command = undoStack.peek();
-        Runnable publish;
-        try {
+        Command command = history.peekUndo();
+        CommitHook.Pending pending = commitHook.begin();
+        perform(CommandAction.UNDO, command, () -> {
             command.validateUndo();
             command.undo();
-        } catch (RuntimeException e) {
-            undoStack.pop();
-            fire(l -> l.onFailed(CommandAction.UNDO, command, e));
-            throw e;
-        }
-        try {
-            publish = save(commit, CommandAction.UNDO, command::execute);
-        } catch (RuntimeException e) {
-            fire(l -> l.onFailed(CommandAction.UNDO, command, e));
-            throw e;
-        }
-        undoStack.pop();
-        redoStack.push(command);
-        fire(l -> l.onUndone(command));
+        }, history::discardUndo);
+        CommitHook.PostCommit publish = save(CommandAction.UNDO, command, pending, command::execute, () -> { });
+        history.undoCompleted(command);
+        fire(listener -> listener.onUndone(command));
         publish.run();
         return command;
     }
 
+    @Override
     public Command redo() {
-        if (redoStack.isEmpty()) {
-            throw new IllegalStateException("다시 실행할 내역이 없습니다.");
-        }
-        PendingCommit commit = startCommit();
-        Command command = redoStack.peek();
-        Runnable publish;
-        try {
+        Command command = history.peekRedo();
+        CommitHook.Pending pending = commitHook.begin();
+        perform(CommandAction.REDO, command, () -> {
             command.validateRedo();
             command.execute();
-        } catch (RuntimeException e) {
-            redoStack.pop();
-            fire(l -> l.onFailed(CommandAction.REDO, command, e));
-            throw e;
-        }
-        try {
-            publish = save(commit, CommandAction.REDO, command::undo);
-        } catch (RuntimeException e) {
-            fire(l -> l.onFailed(CommandAction.REDO, command, e));
-            throw e;
-        }
-        redoStack.pop();
-        undoStack.push(command);
-        fire(l -> l.onRedone(command));
+        }, history::discardRedo);
+        CommitHook.PostCommit publish = save(CommandAction.REDO, command, pending, command::undo, () -> { });
+        history.redoCompleted(command);
+        fire(listener -> listener.onRedone(command));
         publish.run();
         return command;
     }
 
-    public boolean canUndo() { return !undoStack.isEmpty(); }
-    public boolean canRedo() { return !redoStack.isEmpty(); }
-    public int size() { return undoStack.size(); }
+    @Override
+    public boolean canUndo() { return history.canUndo(); }
 
+    @Override
+    public boolean canRedo() { return history.canRedo(); }
+
+    public int size() { return history.size(); }
+
+    @Override
     public void clear() {
-        undoStack.clear();
-        redoStack.clear();
+        history.clear();
     }
 
-    private PendingCommit startCommit() {
-        if (recoveryNeeded) throw new IllegalStateException("앱을 재시작해 저장 상태를 복구하세요.");
-        return beginCommit.get();
-    }
-
-    private Runnable save(PendingCommit commit, CommandAction action, Runnable rollback) {
+    private void perform(CommandAction action, Command command, Runnable work, Runnable onFailure) {
         try {
-            return commit.save(action);
+            work.run();
         } catch (RuntimeException failure) {
-            try {
-                rollback.run();
-            } catch (RuntimeException rollbackFailure) {
-                recoveryNeeded = true;
-                failure.addSuppressed(rollbackFailure);
-                throw new IllegalStateException("변경 복구에 실패했습니다. 앱을 재시작하세요.", failure);
-            }
+            onFailure.run();
+            fire(listener -> listener.onFailed(action, command, failure));
+            throw failure;
+        }
+    }
+
+    private CommitHook.PostCommit save(CommandAction action, Command command, CommitHook.Pending pending,
+                                       Runnable rollback, Runnable onFailure) {
+        try {
+            return commitHook.save(pending, action, rollback);
+        } catch (RuntimeException failure) {
+            onFailure.run();
+            fire(listener -> listener.onFailed(action, command, failure));
             throw failure;
         }
     }
 
     private void fire(Consumer<CommandListener> event) {
-        for (CommandListener listener : listeners) {
-            try {
-                event.accept(listener);
-            } catch (RuntimeException e) {
-                System.err.println("명령 리스너 오류(" + listener.getClass().getSimpleName() + "): " + e);
-            }
-        }
+        notifier.fire(event);
     }
 }

@@ -1,7 +1,7 @@
 package cse.oom.team14.order.command;
 
-import cse.oom.team14.common.command.Command;
-import cse.oom.team14.common.command.MacroCommand;
+import cse.oom.team14.core.command.Command;
+import cse.oom.team14.core.command.MacroCommand;
 import cse.oom.team14.order.model.Inventory;
 import cse.oom.team14.order.model.Order;
 import java.util.ArrayList;

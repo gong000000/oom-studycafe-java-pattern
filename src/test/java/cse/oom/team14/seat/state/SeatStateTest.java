@@ -102,6 +102,18 @@ class SeatStateTest {
     }
 
     @Test
+    void onlyOccupiedStateAllowsExtension() {
+        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        assertFalse(seat.allowsExtension());
+        seat.reserve();
+        assertFalse(seat.allowsExtension());
+        seat.checkIn();
+        assertTrue(seat.allowsExtension());
+        seat.goOut();
+        assertFalse(seat.allowsExtension());
+    }
+
+    @Test
     void onlyEmptyStateIsVacant() {
         Seat seat = OpenSeatFactory.INSTANCE.createSeat(9, 1, 1);
         assertSame(EmptyState.INSTANCE, seat.getState());

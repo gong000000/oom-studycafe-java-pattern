@@ -10,7 +10,6 @@ public final class ReceivedState extends AbstractOrderState {
     private Object readResolve() { return INSTANCE; }
 
     @Override public OrderStatus status() { return OrderStatus.RECEIVED; }
-    @Override public boolean isReceived() { return true; }
     @Override public OrderState startPreparing() { return PreparingState.INSTANCE; }
     @Override public OrderState cancel() { return CanceledState.INSTANCE; }
 }

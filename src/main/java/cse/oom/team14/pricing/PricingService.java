@@ -1,28 +1,19 @@
 package cse.oom.team14.pricing;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import static cse.oom.team14.pricing.PricingRejectedException.Reason.UNSUPPORTED_TICKET;
 
 public final class PricingService implements PriceQuoter {
-    private final Map<Class<?>, PricingStrategy> strategies;
+    private final List<PricingStrategy> strategies;
 
     public PricingService(List<PricingStrategy> strategies) {
         if (strategies == null || strategies.isEmpty()) {
             throw new IllegalArgumentException("요금 정책이 하나 이상 필요합니다.");
         }
-        Map<Class<?>, PricingStrategy> byType = new HashMap<>();
-        for (PricingStrategy strategy : strategies) {
-            Class<? extends TicketSelection> type = strategy.ticketType();
-            if (type == TicketSelection.class) {
-                throw new IllegalArgumentException("이용권 타입을 지정해야 합니다: " + strategy.id());
-            }
-            if (byType.putIfAbsent(type, strategy) != null) {
-                throw new IllegalArgumentException("같은 이용권에 요금 정책이 중복됩니다: " + type.getSimpleName());
-            }
+        if (strategies.stream().anyMatch(strategy -> strategy == null)) {
+            throw new IllegalArgumentException("요금 정책은 null일 수 없습니다.");
         }
-        this.strategies = Map.copyOf(byType);
+        this.strategies = List.copyOf(strategies);
     }
 
     @Override
@@ -30,10 +21,16 @@ public final class PricingService implements PriceQuoter {
         if (request == null) {
             throw new IllegalArgumentException("요금 견적 요청이 필요합니다.");
         }
-        PricingStrategy strategy = strategies.get(request.selection().getClass());
-        if (strategy == null) {
+        List<PricingStrategy> matches = strategies.stream()
+                .filter(strategy -> strategy.supports(request.selection()))
+                .toList();
+        if (matches.isEmpty()) {
             throw new PricingRejectedException(UNSUPPORTED_TICKET);
         }
-        return strategy.calculate(request).plusSurcharge(request.seatSurcharge());
+        if (matches.size() > 1) {
+            throw new IllegalArgumentException("같은 이용권에 적용 가능한 요금 정책이 중복입니다: "
+                    + matches.stream().map(PricingStrategy::id).toList());
+        }
+        return matches.get(0).calculate(request).plusSurcharge(request.seatSurcharge());
     }
 }

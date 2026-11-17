@@ -1,6 +1,8 @@
 package cse.oom.team14.notification;
 
-public sealed interface Recipient permits Recipient.Member, Recipient.Admin {
+import java.io.Serializable;
+
+public sealed interface Recipient extends Serializable {
     record Member(String memberId) implements Recipient {
         public Member {
             if (memberId == null || memberId.isBlank()) {

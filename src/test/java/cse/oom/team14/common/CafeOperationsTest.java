@@ -1,13 +1,14 @@
 package cse.oom.team14.common;
 
 import cse.oom.team14.booking.BookingService;
-import cse.oom.team14.common.command.CommitHook;
-import cse.oom.team14.common.command.CommandManager;
+import cse.oom.team14.core.command.CommitHook;
+import cse.oom.team14.core.command.CommandManager;
 import cse.oom.team14.order.StockService;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.notification.Notification;
-import cse.oom.team14.notification.NotificationType;
+import cse.oom.team14.notification.NotificationService;
 import cse.oom.team14.notification.NotificationSubject;
+import cse.oom.team14.notification.NotificationType;
 import cse.oom.team14.order.OrderService;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
@@ -49,12 +50,16 @@ class CafeOperationsTest {
                 commands, cafe.reservations(), clock);
     }
 
+    private CafeOperations newOperations(CafeSession cafe, int threshold) {
+        return new CafeOperations(cafe, subject, clock, new NotificationService(), new StockLedger(threshold));
+    }
+
     @Test
     void rejectsFailedReservationAndUndoSavesWithoutChangingHistoryOrNotifying() {
         FailingStore store = new FailingStore(data);
         CafeSession cafe = open(store);
-        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
-        CommandManager commands = new CommandManager(operations::beginCommand);
+        CafeOperations operations = newOperations(cafe, 2);
+        CommandManager commands = CommandManager.withCommit(operations::beginCommand);
         BookingService booking = booking(cafe, commands);
         Seat seat = cafe.seats().getFirst();
         List<Notification> delivered = new ArrayList<>();
@@ -90,8 +95,8 @@ class CafeOperationsTest {
     void timerUsesSavedReservationAndReschedulesAfterExtensionAndRestart() {
         FileDataStore store = new FileDataStore(data);
         CafeSession cafe = open(store);
-        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
-        CommandManager commands = new CommandManager(operations::beginCommand);
+        CafeOperations operations = newOperations(cafe, 2);
+        CommandManager commands = CommandManager.withCommit(operations::beginCommand);
         BookingService booking = booking(cafe, commands);
         Seat seat = cafe.seats().getFirst();
         booking.reserve("a", seat, PERIOD, TICKET);
@@ -115,7 +120,7 @@ class CafeOperationsTest {
         booking.extend("a", seat, 30);
 
         CafeSession reopened = open(store);
-        CafeOperations restarted = new CafeOperations(reopened, subject, clock, 2);
+        CafeOperations restarted = newOperations(reopened, 2);
         restarted.notifyDue();
         assertEquals(3, reopened.notificationsForMember("a").size());
         clock.now = PERIOD.end().plusSeconds(1500);
@@ -129,8 +134,8 @@ class CafeOperationsTest {
     void checkInBeforePollingSavesBothDueAlertsExactlyOnce() {
         FailingStore store = new FailingStore(data);
         CafeSession cafe = open(store);
-        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
-        CommandManager commands = new CommandManager(operations::beginCommand);
+        CafeOperations operations = newOperations(cafe, 2);
+        CommandManager commands = CommandManager.withCommit(operations::beginCommand);
         BookingService booking = booking(cafe, commands);
         Seat seat = cafe.seats().getFirst();
         List<Notification> delivered = new ArrayList<>();
@@ -149,7 +154,7 @@ class CafeOperationsTest {
         commands.redo();
         operations.notifyDue();
         CafeSession reopened = open(store);
-        new CafeOperations(reopened, subject, clock, 2).notifyDue();
+        newOperations(reopened, 2).notifyDue();
 
         List<NotificationType> expected = List.of(NotificationType.RESERVATION_CONFIRMED,
                 NotificationType.CHECK_IN_AVAILABLE, NotificationType.CHECK_OUT_REMINDER);
@@ -161,8 +166,8 @@ class CafeOperationsTest {
     void timerDoesNotRedeliverClearedAlertsAfterPollingOrRestart() throws IOException {
         FileDataStore store = new FileDataStore(data);
         CafeSession cafe = open(store);
-        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
-        BookingService booking = booking(cafe, new CommandManager(operations::beginCommand));
+        CafeOperations operations = newOperations(cafe, 2);
+        BookingService booking = booking(cafe, CommandManager.withCommit(operations::beginCommand));
         Seat seat = cafe.seats().getFirst();
         Member member = new Member("a", "회원 A", "010");
         List<Notification> delivered = new ArrayList<>();
@@ -180,7 +185,7 @@ class CafeOperationsTest {
         operations.notifyDue();
         operations.clearNotifications(member);
         CafeSession reopened = open(store);
-        new CafeOperations(reopened, subject, clock, 2).notifyDue();
+        newOperations(reopened, 2).notifyDue();
 
         assertTrue(reopened.notificationsForMember("a").isEmpty());
         assertEquals(List.of(NotificationType.RESERVATION_CONFIRMED, NotificationType.CHECK_IN_AVAILABLE,
@@ -188,32 +193,10 @@ class CafeOperationsTest {
     }
 
     @Test
-    void recoveryOfAnOrphanedLegacySeatIsSaved() throws IOException {
-        FileDataStore store = new FileDataStore(data);
-        List<Seat> legacySeats = SeatLayout.standard().build();
-        Seat orphan = legacySeats.getFirst();
-        orphan.reserve();
-        orphan.checkIn();
-        store.saveSeats(legacySeats);
-        CafeSession cafe = open(store);
-        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
-        BookingService booking = booking(cafe, new CommandManager(operations::beginCommand));
-        Seat other = cafe.seats().get(1);
-        Reservation unaffected = booking.reserve("a", other, PERIOD, TICKET);
-
-        booking.recoverLegacySeat(cafe.seats().getFirst());
-
-        CafeSession restored = open(store);
-        assertEquals(SeatStatus.CLEANING, restored.seats().getFirst().getStatus());
-        assertEquals(unaffected, restored.reservations().find(other.getSeatKey()).orElseThrow());
-        assertEquals(List.of(NotificationType.RESERVATION_CONFIRMED), types(restored.notificationsForMember("a")));
-    }
-
-    @Test
     void cleaningIsAnnouncedOnlyOnTheNextSavedReservationEvenAfterUndo() {
         CafeSession cafe = open(new FileDataStore(data));
-        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
-        CommandManager commands = new CommandManager(operations::beginCommand);
+        CafeOperations operations = newOperations(cafe, 2);
+        CommandManager commands = CommandManager.withCommit(operations::beginCommand);
         BookingService booking = booking(cafe, commands);
         Seat seat = cafe.seats().getFirst();
         booking.reserve("a", seat, PERIOD, TICKET);
@@ -238,8 +221,8 @@ class CafeOperationsTest {
     void rejectsInsufficientStockAndOnlyNotifiesAdminAtOrBelowThreshold() {
         FileDataStore store = new FileDataStore(data);
         CafeSession cafe = open(store);
-        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
-        CommandManager commands = new CommandManager(operations::beginCommand);
+        CafeOperations operations = newOperations(cafe, 2);
+        CommandManager commands = CommandManager.withCommit(operations::beginCommand);
         OrderService orders = new OrderService(cafe.orders(), commands, cafe.inventory(), 2);
         Member member = new Member("a", "회원 A", "010");
         List<Notification> admin = new ArrayList<>();
@@ -269,8 +252,8 @@ class CafeOperationsTest {
     void stockAdjustmentIsSavedAndUndoableThroughTheCommandBus() throws Exception {
         FileDataStore store = new FileDataStore(data);
         CafeSession cafe = open(store);
-        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
-        CommandManager commands = new CommandManager(operations::beginCommand);
+        CafeOperations operations = newOperations(cafe, 2);
+        CommandManager commands = CommandManager.withCommit(operations::beginCommand);
 
         new StockService(cafe.inventory(), commands).adjust(Drink.LATTE, 1);
         assertEquals(1, open(store).stock().get(Drink.LATTE));
@@ -283,8 +266,8 @@ class CafeOperationsTest {
     void newOrdersAfterRestockSendSeparateAlertsAtTheSameQuantity() {
         FileDataStore store = new FileDataStore(data);
         CafeSession cafe = open(store);
-        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
-        CommandManager commands = new CommandManager(operations::beginCommand);
+        CafeOperations operations = newOperations(cafe, 2);
+        CommandManager commands = CommandManager.withCommit(operations::beginCommand);
         OrderService orders = new OrderService(cafe.orders(), commands, cafe.inventory(), 2);
         StockService stock = new StockService(cafe.inventory(), commands);
         Member member = new Member("a", "회원 A", "010");
@@ -311,8 +294,8 @@ class CafeOperationsTest {
         store.saveOrders(List.of(legacy));
 
         CafeSession cafe = open(store);
-        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
-        CommandManager commands = new CommandManager(operations::beginCommand);
+        CafeOperations operations = newOperations(cafe, 2);
+        CommandManager commands = CommandManager.withCommit(operations::beginCommand);
         OrderService orders = new OrderService(cafe.orders(), commands, cafe.inventory(), 2);
         orders.cancel(orders.orders().getFirst());
 

@@ -12,7 +12,7 @@ class SeatNoticeTest {
         Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
         seat.reserve();
 
-        assertEquals(SeatNotice.CHECK_IN_AVAILABLE, seat.getState().dueNotice().orElseThrow());
+        assertEquals(SeatNotice.CHECK_IN_AVAILABLE, seat.dueNotice().orElseThrow());
     }
 
     @Test
@@ -26,8 +26,8 @@ class SeatNoticeTest {
         away.checkIn();
         away.goOut();
 
-        assertEquals(SeatNotice.CHECK_OUT_REMINDER, occupied.getState().dueNotice().orElseThrow());
-        assertEquals(SeatNotice.CHECK_OUT_REMINDER, away.getState().dueNotice().orElseThrow());
+        assertEquals(SeatNotice.CHECK_OUT_REMINDER, occupied.dueNotice().orElseThrow());
+        assertEquals(SeatNotice.CHECK_OUT_REMINDER, away.dueNotice().orElseThrow());
     }
 
     @Test
@@ -39,7 +39,7 @@ class SeatNoticeTest {
         cleaning.checkIn();
         cleaning.checkOut();
 
-        assertTrue(empty.getState().dueNotice().isEmpty());
-        assertTrue(cleaning.getState().dueNotice().isEmpty());
+        assertTrue(empty.dueNotice().isEmpty());
+        assertTrue(cleaning.dueNotice().isEmpty());
     }
 }

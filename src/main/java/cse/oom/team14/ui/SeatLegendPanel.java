@@ -19,7 +19,7 @@ final class SeatLegendPanel extends JPanel {
         super(new GridLayout(0, 1, 2, 2));
         setBorder(BorderFactory.createTitledBorder("좌석 범례"));
         for (SeatState state : SeatStates.all()) {
-            add(new JLabel(state.getName(), new ColorIcon(SeatPalette.of(state)), SwingConstants.LEFT));
+            add(new JLabel(state.status().label(), new ColorIcon(SeatPalette.of(state.status())), SwingConstants.LEFT));
         }
     }
 

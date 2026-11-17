@@ -1,13 +1,14 @@
 package cse.oom.team14.ui;
 
 import cse.oom.team14.booking.BookingService;
+import cse.oom.team14.common.CafeConfig;
 import cse.oom.team14.common.CafeOperations;
 import cse.oom.team14.common.CafeSession;
-import cse.oom.team14.common.command.Command;
-import cse.oom.team14.common.command.CommandAction;
-import cse.oom.team14.common.command.CommandBus;
-import cse.oom.team14.common.command.CommandListener;
-import cse.oom.team14.common.command.CommitHook;
+import cse.oom.team14.core.command.Command;
+import cse.oom.team14.core.command.CommandAction;
+import cse.oom.team14.core.command.CommandBus;
+import cse.oom.team14.core.command.CommandListener;
+import cse.oom.team14.core.command.CommitHook;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.member.model.MemberService;
 import cse.oom.team14.notification.Notification;
@@ -70,7 +71,7 @@ public class StudyCafeFrame extends JFrame {
     public StudyCafeFrame(CafeSession cafe, BookingService bookingService, CommandBus commandManager,
                           OrderService orderService, StockService stockService, CafeOperations operations,
                           MemberService memberService, PriceList prices, NotificationRegistry subject) {
-        super("무인 스터디카페 좌석 및 음료 예약 시스템");
+        super(CafeConfig.getInstance().cafeName() + " 좌석 및 음료 예약 시스템");
         this.cafe = Objects.requireNonNull(cafe);
         this.bookingService = Objects.requireNonNull(bookingService);
         this.commandManager = Objects.requireNonNull(commandManager);
@@ -84,7 +85,6 @@ public class StudyCafeFrame extends JFrame {
             @Override public void login() { guarded(StudyCafeFrame.this::login); }
             @Override public void registerMember() { guarded(StudyCafeFrame.this::registerMember); }
             @Override public void logout() { changeSession(null); }
-            @Override public void activateLegacyMember() { guarded(StudyCafeFrame.this::activateLegacyMember); }
         });
         this.seatBoard = new SeatBoardPanel(cafe.seats(), this::selectSeat);
         this.seatActions = new SeatActionPanel(Objects.requireNonNull(prices), new SeatActionPanel.Actions() {
@@ -96,7 +96,6 @@ public class StudyCafeFrame extends JFrame {
             @Override public void back() { bookingService.back(requireMember().getMemberId(), requireSeat()); }
             @Override public void checkOut() { bookingService.checkOut(requireMember().getMemberId(), requireSeat()); }
             @Override public void clean() { requireManager(); bookingService.clean(requireSeat()); }
-            @Override public void recoverLegacySeat() { requireManager(); bookingService.recoverLegacySeat(requireSeat()); }
             @Override public void undo() { requireLogin(); commandManager.undo(); }
             @Override public void redo() { requireLogin(); commandManager.redo(); }
             @Override public void save() { requireManager(); saveData("수동"); }
@@ -233,38 +232,6 @@ public class StudyCafeFrame extends JFrame {
             Arrays.fill(secret, '\0');
         }
         JOptionPane.showMessageDialog(this, "회원으로 등록되었습니다. 로그인하세요.");
-    }
-
-    private void activateLegacyMember() {
-        requireManager();
-        Member administrator = session;
-        JTextField id = new JTextField(12);
-        JPasswordField password = new JPasswordField(12);
-        JPasswordField confirmation = new JPasswordField(12);
-        JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
-        addField(form, "확인한 기존 회원 ID", id);
-        addField(form, "회원이 입력할 새 비밀번호", password);
-        addField(form, "새 비밀번호 확인", confirmation);
-        int result = showForm(form, "기존 회원 활성화");
-        char[] secret = password.getPassword();
-        char[] repeated = confirmation.getPassword();
-        password.setText("");
-        confirmation.setText("");
-        try {
-            if (result != JOptionPane.OK_OPTION || session != administrator || !isDisplayable()) return;
-            if (!Arrays.equals(secret, repeated)) {
-                throw new IllegalArgumentException("새 비밀번호와 확인 값이 일치하지 않습니다.");
-            }
-            cafe.activateLegacyMember(administrator, id.getText().trim(), secret);
-        } catch (IOException ex) {
-            seatActions.setSaveText("저장 실패");
-            throw new CommitHook.SaveFailure("기존 회원 활성화 저장 실패: " + ex.getMessage(), ex);
-        } finally {
-            Arrays.fill(secret, '\0');
-            Arrays.fill(repeated, '\0');
-        }
-        seatActions.setSaveText("저장 완료 (기존 회원 활성화)");
-        JOptionPane.showMessageDialog(this, "기존 회원 ID로 로그인할 수 있습니다.");
     }
 
     private static void addField(JPanel form, String label, JTextField field) {

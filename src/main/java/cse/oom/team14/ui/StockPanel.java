@@ -33,6 +33,7 @@ final class StockPanel extends JPanel {
 
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         controls.add(new JLabel("음료"));
+        drink.setRenderer(new DrinkRenderer());
         controls.add(drink);
         controls.add(new JLabel("수량"));
         controls.add(quantity);
@@ -52,7 +53,7 @@ final class StockPanel extends JPanel {
         StringBuilder message = new StringBuilder("재고 부족 기준 ").append(threshold).append("개 이하\n");
         for (Drink item : Drink.values()) {
             int count = current.getOrDefault(item, 0);
-            message.append(item.getLabel()).append("  ").append(count).append("개");
+            message.append(item.getMenuLabel()).append("  ").append(count).append("개");
             if (count <= threshold) message.append("  [부족]");
             message.append('\n');
         }
@@ -68,6 +69,17 @@ final class StockPanel extends JPanel {
     private void syncQuantity() {
         Drink selected = (Drink) drink.getSelectedItem();
         if (selected != null) quantity.setValue(current.getOrDefault(selected, 0));
+    }
+
+    private static final class DrinkRenderer extends javax.swing.DefaultListCellRenderer {
+        @Override
+        public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> list, Object value, int index,
+                                                               boolean isSelected, boolean cellHasFocus) {
+            javax.swing.JLabel label = (javax.swing.JLabel) super.getListCellRendererComponent(
+                    list, value, index, isSelected, cellHasFocus);
+            if (value instanceof Drink drink) label.setText(drink.getMenuLabel());
+            return label;
+        }
     }
 
     private static JTextArea textArea() {

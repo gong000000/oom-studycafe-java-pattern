@@ -1,5 +1,6 @@
 package cse.oom.team14.ui;
 
+import cse.oom.team14.common.CafeConfig;
 import cse.oom.team14.pricing.PriceList;
 import cse.oom.team14.pricing.TicketSelection;
 import cse.oom.team14.pricing.TicketSelections;
@@ -24,7 +25,7 @@ import javax.swing.JTextField;
 
 final class BookingBar extends JPanel {
     private static final long serialVersionUID = 1L;
-    static final ZoneId STORE_ZONE = ZoneId.of("Asia/Seoul");
+    static final ZoneId STORE_ZONE = CafeConfig.getInstance().zone();
     static final DateTimeFormatter STORE_TIME = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm")
             .withResolverStyle(ResolverStyle.STRICT);
 

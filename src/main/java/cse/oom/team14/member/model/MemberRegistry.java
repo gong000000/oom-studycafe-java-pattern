@@ -40,19 +40,6 @@ public final class MemberRegistry {
         return Optional.of(admin);
     }
 
-    public MemberRegistry withActivatedLegacyMember(Member administrator, String memberId, char[] password) {
-        if (administrator == null || !administrator.isAdmin()
-                || find(administrator.getMemberId()).orElse(null) != administrator) {
-            throw new IllegalStateException("매장 관리자만 기존 회원을 활성화할 수 있습니다.");
-        }
-        Member member = find(memberId).orElseThrow(() -> new IllegalArgumentException("등록된 회원 ID가 아닙니다."));
-        Member activated = member.withLegacyPassword(password);
-        MemberRegistry updated = new MemberRegistry();
-        updated.members.addAll(members);
-        updated.members.set(members.indexOf(member), activated);
-        return updated;
-    }
-
     public void remove(Member member) {
         members.remove(member);
     }

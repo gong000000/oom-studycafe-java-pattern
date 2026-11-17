@@ -1,6 +1,6 @@
 package cse.oom.team14.booking.command;
 
-import cse.oom.team14.common.command.Command;
+import cse.oom.team14.core.command.Command;
 
 public record TimeGuardedCommand(Command command, Runnable redoCheck, Runnable undoCheck) implements Command {
     public TimeGuardedCommand {
@@ -17,7 +17,6 @@ public record TimeGuardedCommand(Command command, Runnable redoCheck, Runnable u
         command.validateRedo();
         redoCheck.run();
     }
-    // Failed Undo persistence can reapply the command after its time window closes.
     @Override public void execute() { command.execute(); }
     @Override public void undo() { command.undo(); }
     @Override public String getDescription() { return command.getDescription(); }

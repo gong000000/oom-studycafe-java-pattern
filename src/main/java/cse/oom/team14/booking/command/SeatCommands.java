@@ -1,7 +1,7 @@
 package cse.oom.team14.booking.command;
 
-import cse.oom.team14.common.command.Command;
-import cse.oom.team14.common.command.MacroCommand;
+import cse.oom.team14.core.command.Command;
+import cse.oom.team14.core.command.MacroCommand;
 import cse.oom.team14.seat.model.Seat;
 import java.util.List;
 

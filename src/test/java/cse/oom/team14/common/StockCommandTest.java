@@ -1,6 +1,6 @@
 package cse.oom.team14.common;
 
-import cse.oom.team14.common.command.CommandManager;
+import cse.oom.team14.core.command.CommandManager;
 import cse.oom.team14.order.StockService;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.seat.model.SeatLayout;

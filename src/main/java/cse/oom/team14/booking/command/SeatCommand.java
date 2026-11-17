@@ -1,6 +1,6 @@
 package cse.oom.team14.booking.command;
 
-import cse.oom.team14.common.command.SnapshotCommand;
+import cse.oom.team14.core.command.SnapshotCommand;
 import cse.oom.team14.seat.model.Seat;
 
 public abstract class SeatCommand extends SnapshotCommand<Seat.BookingSnapshot> {

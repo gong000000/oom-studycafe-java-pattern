@@ -1,6 +1,6 @@
 package cse.oom.team14.order;
 
-import cse.oom.team14.common.command.CommandBus;
+import cse.oom.team14.core.command.CommandExecutor;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.order.command.OrderCommands;
 import cse.oom.team14.order.command.PlaceOrderCommand;
@@ -13,13 +13,13 @@ import java.util.Map;
 
 public final class OrderService {
     private final OrderBook book;
-    private final CommandBus commands;
+    private final CommandExecutor commands;
     private final Inventory inventory;
     private final int lowStockThreshold;
 
-    public OrderService(OrderBook book, CommandBus commands, Inventory inventory, int lowStockThreshold) {
+    public OrderService(OrderBook book, CommandExecutor commands, Inventory inventory, int lowStockThreshold) {
         if (book == null) throw new IllegalArgumentException("주문 목록이 필요합니다.");
-        if (commands == null) throw new IllegalArgumentException("명령 관리자가 필요합니다.");
+        if (commands == null) throw new IllegalArgumentException("명령 실행기가 필요합니다.");
         if (inventory == null) throw new IllegalArgumentException("재고가 필요합니다.");
         if (lowStockThreshold < 0) throw new IllegalArgumentException("재고 기준치는 음수일 수 없습니다.");
         this.book = book;

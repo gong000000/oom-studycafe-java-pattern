@@ -19,11 +19,13 @@ class SeatFactoryTest {
     void standardLayoutCreatesTheDefaultLayout() {
         List<Seat> seats = SeatLayout.standard().build();
 
-        assertEquals(12, seats.size());
+        assertEquals(38, seats.size());
         assertEquals(1, seats.get(0).getSeatNumber());
         assertEquals(1, seats.get(0).getZone());
-        assertEquals(12, seats.get(11).getSeatNumber());
-        assertEquals(2, seats.get(11).getZone());
+        assertEquals(1, seats.get(0).getFloor());
+        assertEquals(8, seats.get(37).getSeatNumber());
+        assertEquals(2, seats.get(37).getZone());
+        assertEquals(3, seats.get(37).getFloor());
         assertTrue(seats.get(0).isEmpty());
     }
 
@@ -61,6 +63,7 @@ class SeatFactoryTest {
         assertEquals(OpenSeat.class, OpenSeatFactory.INSTANCE.createSeat(1, 1, 1).getClass());
         assertInstanceOf(FocusRoomSeat.class, FocusRoomSeatFactory.INSTANCE.createSeat(1, 1, 1));
         assertInstanceOf(StudyRoomSeat.class, StudyRoomSeatFactory.INSTANCE.createSeat(1, 1, 1));
+        assertInstanceOf(MeetingRoomSeat.class, MeetingRoomSeatFactory.INSTANCE.createSeat(1, 1, 1));
     }
 
     @Test
@@ -68,24 +71,33 @@ class SeatFactoryTest {
         assertEquals("오픈석", OpenSeatFactory.INSTANCE.createSeat(1, 1, 1).getTypeName());
         assertEquals("포커스룸", FocusRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getTypeName());
         assertEquals("스터디룸", StudyRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getTypeName());
+        assertEquals("회의실", MeetingRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getTypeName());
         assertEquals(1, OpenSeatFactory.INSTANCE.createSeat(1, 1, 1).getCapacity());
         assertEquals(1, FocusRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getCapacity());
         assertEquals(4, StudyRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getCapacity());
+        assertEquals(6, MeetingRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getCapacity());
+        assertEquals(3_000, MeetingRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getSurchargeWon());
     }
 
     @Test
     void standardLayoutPlacesEachTypeWhereDocumented() {
         List<Seat> seats = SeatLayout.standard().build();
 
-        for (int no = 1; no <= 12; no++) {
-            Seat seat = seats.get(no - 1);
-            String expected = (no == 5 || no == 6) ? "포커스룸" : (no == 7 || no == 8) ? "스터디룸" : "오픈석";
-            assertEquals(no, seat.getSeatNumber());
-            assertEquals(expected, seat.getTypeName(), "seat " + no);
-            assertEquals(1, seat.getFloor());
-            assertEquals(no <= 6 ? 1 : 2, seat.getZone());
-            assertTrue(seat.isEmpty());
-        }
+        assertSeat(seats, "1F/A/1", "오픈석");
+        assertSeat(seats, "1F/A/5", "포커스룸");
+        assertSeat(seats, "1F/B/7", "스터디룸");
+        assertSeat(seats, "2F/A/1", "오픈석");
+        assertSeat(seats, "2F/B/1", "스터디룸");
+        assertSeat(seats, "3F/A/1", "회의실");
+        assertSeat(seats, "3F/A/3", "포커스룸");
+        assertSeat(seats, "3F/B/1", "오픈석");
+        assertTrue(seats.stream().allMatch(Seat::isEmpty));
+    }
+
+    private static void assertSeat(List<Seat> seats, String key, String typeName) {
+        Seat seat = seats.stream().filter(candidate -> candidate.getSeatKey().equals(key))
+                .findFirst().orElseThrow();
+        assertEquals(typeName, seat.getTypeName(), key);
     }
 
     @Test
@@ -161,26 +173,6 @@ class SeatFactoryTest {
         assertEquals(focus.getStateName(), restoredFocus.getStateName());
         assertInstanceOf(StudyRoomSeat.class, roundTrip(study));
         assertEquals("오픈석", roundTrip(open).getTypeName());
-    }
-
-    @Test
-    void legacySeatRestoresAsOpenSeatWithPositionAndBookingState() throws Exception {
-        Seat occupied = new Seat(3, 2, 2);
-        occupied.reserve();
-        occupied.checkIn();
-        occupied.goOut();
-        Seat cleaned = new Seat(4, 2, 2);
-        cleaned.reserve();
-        cleaned.checkIn();
-        cleaned.checkOut();
-        cleaned.clean("legacy-clean-key");
-
-        Seat restoredOccupied = assertInstanceOf(OpenSeat.class, roundTrip(occupied));
-        Seat restoredCleaned = assertInstanceOf(OpenSeat.class, roundTrip(cleaned));
-        assertEquals(occupied.getSeatKey(), restoredOccupied.getSeatKey());
-        assertEquals(occupied.bookingSnapshot(), restoredOccupied.bookingSnapshot());
-        assertEquals(cleaned.getSeatKey(), restoredCleaned.getSeatKey());
-        assertEquals(cleaned.bookingSnapshot(), restoredCleaned.bookingSnapshot());
     }
 
     @Test

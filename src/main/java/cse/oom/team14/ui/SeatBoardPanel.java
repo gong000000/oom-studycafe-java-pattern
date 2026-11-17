@@ -10,8 +10,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -48,6 +50,7 @@ final class SeatBoardPanel extends JPanel {
     private final List<Seat> seats;
     private final Consumer<Seat> onSelect;
     private final JComboBox<Filter> filter = new JComboBox<>(Filter.values());
+    private final JComboBox<Integer> floorFilter = new JComboBox<>();
     private final JTextField search = new JTextField(9);
     private final JLabel count = new JLabel();
     private final JPanel board = new JPanel(new GridLayout(0, 2, 12, 6));
@@ -62,6 +65,19 @@ final class SeatBoardPanel extends JPanel {
         this.onSelect = onSelect;
 
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+        tools.add(new JLabel("층"));
+        floorFilter.addItem(null);
+        new TreeSet<>(seats.stream().map(Seat::getFloor).toList()).forEach(floorFilter::addItem);
+        floorFilter.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> list, Object value,
+                    int index, boolean selected, boolean focused) {
+                JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, selected, focused);
+                label.setText(value == null ? "전체 층" : value + "F");
+                return label;
+            }
+        });
+        tools.add(floorFilter);
         tools.add(new JLabel("상태"));
         tools.add(filter);
         tools.add(new JLabel("검색"));
@@ -70,6 +86,7 @@ final class SeatBoardPanel extends JPanel {
         add(tools, BorderLayout.NORTH);
         add(new JScrollPane(board), BorderLayout.CENTER);
 
+        floorFilter.addActionListener(e -> rebuild());
         filter.addActionListener(e -> rebuild());
         search.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { rebuild(); }
@@ -147,6 +164,8 @@ final class SeatBoardPanel extends JPanel {
     }
 
     private boolean matches(Seat seat) {
+        Integer selectedFloor = (Integer) floorFilter.getSelectedItem();
+        if (selectedFloor != null && seat.getFloor() != selectedFloor) return false;
         Filter selectedFilter = (Filter) filter.getSelectedItem();
         if (selectedFilter != null && !selectedFilter.matches(seat)) return false;
         String query = search.getText().trim().toLowerCase();

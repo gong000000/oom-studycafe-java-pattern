@@ -1,17 +1,16 @@
 package cse.oom.team14.seat.model;
 
-import cse.oom.team14.common.state.StateSnapshot;
-import cse.oom.team14.common.state.StatusSnapshot;
+import cse.oom.team14.core.state.StateSnapshot;
+import cse.oom.team14.core.state.StatusSnapshot;
 import cse.oom.team14.seat.state.EmptyState;
 import cse.oom.team14.seat.state.SeatNotice;
 import cse.oom.team14.seat.state.SeatState;
 import cse.oom.team14.seat.state.SeatStatus;
-import java.io.Serial;
 import java.io.Serializable;
 import java.util.Optional;
 import java.util.UUID;
 
-public class Seat implements Serializable {
+public abstract class Seat implements Serializable {
     private static final long serialVersionUID = 1L;
     private final int seatNumber;
     private final int floor;
@@ -51,7 +50,7 @@ public class Seat implements Serializable {
     }
 
     public void reset() {
-        state = state.reset();
+        state = EmptyState.INSTANCE;
         readyAfterCleanKey = null;
     }
 
@@ -105,19 +104,19 @@ public class Seat implements Serializable {
 
     public SeatState getState() { return state; }
     public SeatStatus getStatus() { return state.status(); }
-    public boolean hasStatus(SeatStatus status) { return state.hasStatus(status); }
-    public boolean allowsExtension() { return state.allowsExtension(); }
-    public Optional<SeatNotice> dueNotice() { return state.dueNotice(); }
-    public String getStateName() { return state.getName(); }
+    public boolean hasStatus(SeatStatus status) { return getStatus() == status; }
+    public boolean allowsExtension() { return getStatus().allowsExtension(); }
+    public Optional<SeatNotice> dueNotice() { return getStatus().notice(); }
+    public String getStateName() { return getStatus().label(); }
     public int getSeatNumber() { return seatNumber; }
     public int getFloor() { return floor; }
     public int getZone() { return zone; }
     public char getZoneName() { return zoneName(); }
 
-    public String getTypeName() { return "오픈석"; }
-    public int getCapacity() { return 1; }
-    public long getSurchargeWon() { return 0; }
-    public boolean isEmpty() { return state.isEmpty(); }
+    public abstract String getTypeName();
+    public abstract int getCapacity();
+    public abstract long getSurchargeWon();
+    public boolean isEmpty() { return getStatus() == SeatStatus.EMPTY; }
     public String readyAfterCleanKey() { return readyAfterCleanKey; }
 
     public String getSeatKey() {
@@ -132,18 +131,10 @@ public class Seat implements Serializable {
         return (char) ('A' + zone - 1);
     }
 
-    // PR #11까지의 main에서 기본 Seat로 저장한 좌석을 OpenSeat로 복원한다.
-    @Serial
-    private Object readResolve() {
-        Seat openSeat = OpenSeatFactory.INSTANCE.createSeat(seatNumber, floor, zone);
-        openSeat.restoreBookingSnapshot(bookingSnapshot());
-        return openSeat;
-    }
-
     @Override
     public String toString() {
         return "Seat[type=" + getTypeName() + ", capacity=" + getCapacity()
                 + ", floor=" + floor + ", zone=" + zone + ", no=" + seatNumber
-                + ", state=" + state.getName() + "]";
+                + ", state=" + getStateName() + "]";
     }
 }

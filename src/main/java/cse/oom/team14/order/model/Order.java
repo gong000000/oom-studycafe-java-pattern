@@ -1,7 +1,7 @@
 package cse.oom.team14.order.model;
 
-import cse.oom.team14.common.state.StateSnapshot;
-import cse.oom.team14.common.state.StatusSnapshot;
+import cse.oom.team14.core.state.StateSnapshot;
+import cse.oom.team14.core.state.StatusSnapshot;
 import cse.oom.team14.order.state.OrderState;
 import cse.oom.team14.order.state.OrderStatus;
 import cse.oom.team14.order.state.ReceivedState;
@@ -75,11 +75,11 @@ public class Order implements Serializable {
         this.state = snapshot.state();
     }
 
-    public boolean isReceived() { return state.isReceived(); }
+    public boolean isReceived() { return getStatus().isReceived(); }
     public OrderState getState() { return state; }
     public OrderStatus getStatus() { return state.status(); }
-    public boolean holdsStock() { return state.holdsStock(); }
-    public String getStateName() { return state.getName(); }
+    public boolean holdsStock() { return getStatus().holdsStock(); }
+    public String getStateName() { return getStatus().label(); }
     public int getOrderId() { return orderId; }
     public String getMemberId() { return memberId; }
     public String getMemberName() { return memberName; }
@@ -96,6 +96,6 @@ public class Order implements Serializable {
     @Override
     public String toString() {
         return "Order[id=" + orderId + ", member=" + memberId + ", drink=" + drink.name()
-                + ", state=" + state.getName() + "]";
+                + ", state=" + getStateName() + "]";
     }
 }

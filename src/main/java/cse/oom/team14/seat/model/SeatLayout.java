@@ -27,7 +27,12 @@ public final class SeatLayout {
                 new Slot(1, 1, 1, 4, OpenSeatFactory.INSTANCE),
                 new Slot(1, 1, 5, 6, FocusRoomSeatFactory.INSTANCE),
                 new Slot(1, 2, 7, 8, StudyRoomSeatFactory.INSTANCE),
-                new Slot(1, 2, 9, 12, OpenSeatFactory.INSTANCE)));
+                new Slot(1, 2, 9, 12, OpenSeatFactory.INSTANCE),
+                new Slot(2, 1, 1, 8, OpenSeatFactory.INSTANCE),
+                new Slot(2, 2, 1, 4, StudyRoomSeatFactory.INSTANCE),
+                new Slot(3, 1, 1, 2, MeetingRoomSeatFactory.INSTANCE),
+                new Slot(3, 1, 3, 6, FocusRoomSeatFactory.INSTANCE),
+                new Slot(3, 2, 1, 8, OpenSeatFactory.INSTANCE)));
     }
 
     public List<Seat> build() {

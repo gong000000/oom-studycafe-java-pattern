@@ -1,14 +1,7 @@
 package cse.oom.team14.booking;
 
-import cse.oom.team14.booking.command.SeatCommands;
-import cse.oom.team14.booking.command.ClearReservationsCommand;
-import cse.oom.team14.booking.command.ExtendReservationCommand;
-import cse.oom.team14.booking.command.PutReservationCommand;
-import cse.oom.team14.booking.command.RemoveReservationCommand;
-import cse.oom.team14.booking.command.TimeGuardedCommand;
-import cse.oom.team14.common.command.Command;
-import cse.oom.team14.common.command.CommandBus;
-import cse.oom.team14.common.command.MacroCommand;
+import cse.oom.team14.booking.command.BookingCommands;
+import cse.oom.team14.core.command.CommandExecutor;
 import cse.oom.team14.pricing.PriceQuoter;
 import cse.oom.team14.pricing.PricingQuote;
 import cse.oom.team14.pricing.PricingRequest;
@@ -17,7 +10,6 @@ import cse.oom.team14.pricing.TimeRange;
 import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.reservation.model.ReservationBook;
 import cse.oom.team14.seat.model.Seat;
-import cse.oom.team14.seat.state.SeatStatus;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -26,19 +18,19 @@ import java.util.Optional;
 
 public final class BookingService {
     private final PriceQuoter pricing;
-    private final CommandBus commands;
+    private final CommandExecutor commands;
     private final ReservationBook book;
     private final Clock clock;
     private final ReservationPolicy policy;
 
-    public BookingService(PriceQuoter pricing, CommandBus commands, ReservationBook book, Clock clock) {
+    public BookingService(PriceQuoter pricing, CommandExecutor commands, ReservationBook book, Clock clock) {
         this(pricing, commands, book, clock, new ReservationPolicy(book, clock));
     }
 
-    public BookingService(PriceQuoter pricing, CommandBus commands, ReservationBook book, Clock clock,
+    public BookingService(PriceQuoter pricing, CommandExecutor commands, ReservationBook book, Clock clock,
                           ReservationPolicy policy) {
         if (pricing == null) throw new IllegalArgumentException("요금 서비스가 필요합니다.");
-        if (commands == null) throw new IllegalArgumentException("명령 관리자가 필요합니다.");
+        if (commands == null) throw new IllegalArgumentException("명령 실행기가 필요합니다.");
         if (book == null) throw new IllegalArgumentException("예약 기록 저장소가 필요합니다.");
         if (clock == null) throw new IllegalArgumentException("시계가 필요합니다.");
         if (policy == null) throw new IllegalArgumentException("예약 정책이 필요합니다.");
@@ -79,16 +71,13 @@ public final class BookingService {
     private Reservation createReservation(String memberId, Seat seat, TimeRange period, TicketSelection selection) {
         PricingQuote quote = quote(seat, period, selection);
         Reservation reservation = new Reservation(memberId, seat.getSeatKey(), period, quote.charge());
-        Command reserve = new MacroCommand(
-                seat.getDisplayName() + " — 예약 (" + memberId + ", " + quote.seatFeeWon() + "원, " + quote.policyName() + ")",
-                List.of(SeatCommands.reserve(seat), new PutReservationCommand(book, reservation)));
         policy.requireUnexpired(period);
-        commands.execute(new TimeGuardedCommand(reserve, () -> policy.requireUnexpired(period), () -> { }));
+        commands.execute(BookingCommands.reserve(seat, book, reservation, () -> policy.requireUnexpired(period)));
         return reservation;
     }
 
     public void cancel(Seat seat) {
-        commands.execute(withRecordRemoval(seat, "예약취소", SeatCommands.cancel(seat)));
+        commands.execute(BookingCommands.cancel(seat, book));
     }
 
     public void cancel(String memberId, Seat seat) {
@@ -98,31 +87,30 @@ public final class BookingService {
             policy.requireBeforeStart(reservation);
         };
         check.run();
-        commands.execute(new TimeGuardedCommand(withRecordRemoval(seat, "예약취소", SeatCommands.cancel(seat)), check,
+        commands.execute(BookingCommands.cancel(seat, book, check,
                 () -> policy.requireUnexpired(reservation.period())));
     }
 
     public void cancelAsAdmin(Seat seat) {
         Optional<Reservation> reservation = find(seat);
-        Command cancel = withRecordRemoval(seat, "예약취소", SeatCommands.cancel(seat));
-        commands.execute(reservation.isEmpty() ? cancel : new TimeGuardedCommand(cancel, () -> { },
-                () -> policy.requireUnexpired(reservation.get().period())));
+        Runnable undoCheck = reservation.isPresent()
+                ? () -> policy.requireUnexpired(reservation.get().period()) : () -> { };
+        commands.execute(BookingCommands.cancelAsAdmin(seat, book, reservation, undoCheck));
     }
 
     public void checkIn(Seat seat) {
-        commands.execute(SeatCommands.checkIn(seat));
+        commands.execute(BookingCommands.checkIn(seat));
     }
 
     public void checkIn(String memberId, Seat seat) {
         Reservation reservation = policy.requireOwned(memberId, seat);
-        TimeRange period = reservation.period();
         Runnable check = () -> {
             policy.requireSame(seat, reservation);
             policy.requireWithin(reservation);
         };
         check.run();
-        commands.execute(new TimeGuardedCommand(SeatCommands.checkIn(seat), check,
-                () -> policy.requireUnexpired(period)));
+        commands.execute(BookingCommands.checkIn(seat, check,
+                () -> policy.requireUnexpired(reservation.period())));
     }
 
     public void goOut(String memberId, Seat seat) {
@@ -137,18 +125,7 @@ public final class BookingService {
 
     public void checkOut(String memberId, Seat seat) {
         policy.requireOwned(memberId, seat);
-        commands.execute(withRecordRemoval(seat, "퇴실", SeatCommands.checkOut(seat)));
-    }
-
-    public void recoverLegacySeat(Seat seat) {
-        SeatStatus status = seat.getStatus();
-        if (find(seat).isPresent() || (status != SeatStatus.OCCUPIED && status != SeatStatus.AWAY)) {
-            throw new IllegalStateException("예약 기록이 없는 사용 중 또는 외출 좌석만 복구할 수 있습니다.");
-        }
-        Command checkout = SeatCommands.checkOut(seat);
-        commands.execute(status == SeatStatus.AWAY
-                ? new MacroCommand(seat.getDisplayName() + " — #11 좌석 퇴실", List.of(SeatCommands.back(seat), checkout))
-                : checkout);
+        commands.execute(BookingCommands.checkOut(seat, book));
     }
 
     public void extend(String memberId, Seat seat, int minutes) {
@@ -163,20 +140,21 @@ public final class BookingService {
         if (minutes <= 0) throw new IllegalArgumentException("연장 시간은 1분 이상이어야 합니다.");
         Runnable check = () -> policy.requireExtendable(seat, current);
         check.run();
-        TimeRange extended = new TimeRange(current.period().start(), current.period().end().plus(minutes, ChronoUnit.MINUTES));
-        Reservation updated = new Reservation(current.memberId(), current.seatKey(), extended, current.charge(), current.id());
-        commands.execute(new TimeGuardedCommand(new ExtendReservationCommand(book, current, updated), check,
+        TimeRange extended = new TimeRange(current.period().start(),
+                current.period().end().plus(minutes, ChronoUnit.MINUTES));
+        Reservation updated = new Reservation(current.memberId(), current.seatKey(), extended,
+                current.charge(), current.id());
+        commands.execute(BookingCommands.extend(book, current, updated, check,
                 () -> policy.requireUnexpired(current.period())));
     }
 
-    public void goOut(Seat seat)    { commands.execute(SeatCommands.goOut(seat)); }
-    public void back(Seat seat)     { commands.execute(SeatCommands.back(seat)); }
-    public void checkOut(Seat seat) { commands.execute(withRecordRemoval(seat, "퇴실", SeatCommands.checkOut(seat))); }
-    public void clean(Seat seat)    { commands.execute(SeatCommands.clean(seat)); }
+    public void goOut(Seat seat)    { commands.execute(BookingCommands.goOut(seat)); }
+    public void back(Seat seat)     { commands.execute(BookingCommands.back(seat)); }
+    public void checkOut(Seat seat) { commands.execute(BookingCommands.checkOut(seat, book)); }
+    public void clean(Seat seat)    { commands.execute(BookingCommands.clean(seat)); }
 
     public void resetSeats(List<Seat> seats) {
-        commands.execute(new MacroCommand("좌석 전체 초기화",
-                List.of(SeatCommands.resetAll(seats), new ClearReservationsCommand(book))));
+        commands.execute(BookingCommands.resetSeats(seats, book));
     }
 
     public Optional<Reservation> find(Seat seat) {
@@ -189,13 +167,5 @@ public final class BookingService {
 
     public void restore(List<Reservation> saved) {
         book.putAll(saved);
-    }
-
-    private Command withRecordRemoval(Seat seat, String label, Command seatCommand) {
-        if (book.find(seat.getSeatKey()).isEmpty()) {
-            return seatCommand;
-        }
-        return new MacroCommand(seat.getDisplayName() + " — " + label,
-                List.of(seatCommand, new RemoveReservationCommand(book, seat.getSeatKey())));
     }
 }

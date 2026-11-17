@@ -2,9 +2,9 @@ package cse.oom.team14.booking.command;
 
 import cse.oom.team14.seat.model.OpenSeatFactory;
 
-import cse.oom.team14.common.command.Command;
-import cse.oom.team14.common.command.CommandListener;
-import cse.oom.team14.common.command.CommandManager;
+import cse.oom.team14.core.command.Command;
+import cse.oom.team14.core.command.CommandListener;
+import cse.oom.team14.core.command.CommandManager;
 import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.state.AwayState;
 import cse.oom.team14.seat.state.EmptyState;

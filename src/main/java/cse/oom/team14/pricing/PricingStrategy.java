@@ -6,7 +6,7 @@ public interface PricingStrategy {
 
     String displayName();
 
-    Class<? extends TicketSelection> ticketType();
+    boolean supports(TicketSelection selection);
 
     PricingQuote calculate(PricingRequest request);
 }

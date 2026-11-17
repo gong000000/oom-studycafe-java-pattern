@@ -42,6 +42,7 @@ public class OrderPanel extends JPanel {
         this.guard = guard;
 
         setBorder(BorderFactory.createTitledBorder("음료 주문"));
+        drinkCombo.setRenderer(new DrinkRenderer());
         orderList.setCellRenderer(new OrderRenderer());
         orderList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
@@ -126,6 +127,18 @@ public class OrderPanel extends JPanel {
         }
         if (selectedOrder != null && canSee(selectedOrder)) {
             orderList.setSelectedValue(selectedOrder, true);
+        }
+    }
+
+    private static final class DrinkRenderer extends DefaultListCellRenderer {
+        @Override
+        public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                                                      boolean isSelected, boolean cellHasFocus) {
+            JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+            if (value instanceof Drink drink) {
+                label.setText(drink.getMenuLabel() + "  ·  " + String.format("%,d", drink.getPrice()) + "원");
+            }
+            return label;
         }
     }
 

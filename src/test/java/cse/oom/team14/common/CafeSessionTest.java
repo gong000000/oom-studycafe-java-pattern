@@ -72,15 +72,35 @@ class CafeSessionTest {
     void notificationsCanBeClearedForTheLoggedInRecipient() throws Exception {
         withTempSession((session, store) -> {
             Member member = new Member("m1", "회원", "010");
+            Notification confirmation =
+                    new Notification("n1", NotificationType.RESERVATION_CONFIRMED, "m1", Instant.now(), "예약");
             session.commit(List.of(
-                    new Notification("n1", NotificationType.RESERVATION_CONFIRMED, "m1", Instant.now(), "예약"),
+                    confirmation,
                     new Notification("n2", NotificationType.LOW_STOCK, null, Instant.now(), "재고")));
 
             session.clearNotifications(member);
 
             assertTrue(session.notificationsForMember("m1").isEmpty());
-            assertEquals(1, session.adminNotifications().size());
-            assertTrue(CafeSession.open(store, SeatLayout.standard()).notificationsForMember("m1").isEmpty());
+            CafeSession reopened = CafeSession.open(store, SeatLayout.standard());
+            assertTrue(reopened.hasNotification(confirmation.id()));
+            assertTrue(reopened.commit(List.of(confirmation)).isEmpty());
+            assertTrue(reopened.notificationsForMember("m1").isEmpty());
+            assertEquals(1, reopened.adminNotifications().size());
+        });
+    }
+
+    @Test
+    void failedClearLeavesTheInboxUnchanged() throws Exception {
+        withTempSession((session, store) -> {
+            Member member = new Member("m1", "회원", "010");
+            Notification confirmation =
+                    new Notification("n1", NotificationType.RESERVATION_CONFIRMED, "m1", Instant.now(), "예약");
+            session.commit(List.of(confirmation));
+            CafeSession.open(store, SeatLayout.standard()).save();
+
+            assertThrows(DataStore.StaleRevisionException.class, () -> session.clearNotifications(member));
+            assertEquals(List.of(confirmation), session.notificationsForMember("m1"));
+            assertEquals(List.of(confirmation), CafeSession.open(store, SeatLayout.standard()).notificationsForMember("m1"));
         });
     }
 

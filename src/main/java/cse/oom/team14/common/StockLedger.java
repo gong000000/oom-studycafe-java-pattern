@@ -5,6 +5,7 @@ import cse.oom.team14.notification.NotificationType;
 import cse.oom.team14.order.model.Drink;
 import java.time.Instant;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 final class StockLedger {
@@ -22,7 +23,7 @@ final class StockLedger {
             int current = after.getOrDefault(drink, 0);
             if (current >= previous || current > threshold) continue;
             lowStock.accept(new Notification(
-                    NotificationType.LOW_STOCK + ":" + drink + ":" + current,
+                    NotificationType.LOW_STOCK + ":" + UUID.randomUUID(),
                     NotificationType.LOW_STOCK, null, now,
                     "재고 부족 · " + drink.getLabel() + " " + current + "개 (기준 " + threshold + "개)"));
         }

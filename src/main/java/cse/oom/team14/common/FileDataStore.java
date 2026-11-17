@@ -28,6 +28,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 import static java.nio.file.StandardOpenOption.CREATE;
@@ -39,12 +40,14 @@ public class FileDataStore implements DataStore {
     private static final String ORDERS_FILE = "orders.dat";
     private static final String RESERVATIONS_FILE = "reservations.dat";
     private static final String NOTIFICATIONS_FILE = "notifications.dat";
+    private static final String CLEARED_NOTIFICATIONS_FILE = "cleared-notifications.dat";
     private static final String STOCK_FILE = "stock.dat";
     private static final String COMMAND_LOG_FILE = "command.log";
     private static final String SNAPSHOT_LOCK_FILE = ".operational.lock";
     private static final String GENERATION_PREFIX = "generation-";
     private static final List<String> SNAPSHOT_FILES = List.of(
-            SEATS_FILE, MEMBERS_FILE, ORDERS_FILE, RESERVATIONS_FILE, NOTIFICATIONS_FILE, STOCK_FILE);
+            SEATS_FILE, MEMBERS_FILE, ORDERS_FILE, RESERVATIONS_FILE, NOTIFICATIONS_FILE,
+            STOCK_FILE, CLEARED_NOTIFICATIONS_FILE);
 
     private final Path dataDir;
     private final Object lock;
@@ -124,6 +127,8 @@ public class FileDataStore implements DataStore {
                 writeObject(staging.resolve(ORDERS_FILE), new ArrayList<>(snapshot.orders()));
                 writeObject(staging.resolve(RESERVATIONS_FILE), new ArrayList<>(snapshot.reservations()));
                 writeObject(staging.resolve(NOTIFICATIONS_FILE), new ArrayList<>(snapshot.notifications()));
+                writeObject(staging.resolve(CLEARED_NOTIFICATIONS_FILE),
+                        new ArrayList<>(snapshot.clearedNotificationIds()));
                 writeObject(staging.resolve(STOCK_FILE), new HashMap<>(snapshot.stock()));
                 Files.move(staging, dataDir.resolve(GENERATION_PREFIX + snapshot.revision()), ATOMIC_MOVE);
             } catch (IOException | RuntimeException e) {
@@ -235,13 +240,15 @@ public class FileDataStore implements DataStore {
     private static OperationalSnapshot readSnapshot(Generation generation) throws IOException {
         Path directory = generation.directory();
         try {
+            Path clearedNotifications = directory.resolve(CLEARED_NOTIFICATIONS_FILE);
             return new OperationalSnapshot(generation.revision(),
                     readList(directory.resolve(SEATS_FILE), Seat.class),
                     readList(directory.resolve(MEMBERS_FILE), Member.class),
                     readList(directory.resolve(ORDERS_FILE), Order.class),
                     readList(directory.resolve(RESERVATIONS_FILE), Reservation.class),
                     readList(directory.resolve(NOTIFICATIONS_FILE), Notification.class),
-                    readStock(directory.resolve(STOCK_FILE)));
+                    readStock(directory.resolve(STOCK_FILE)),
+                    Files.notExists(clearedNotifications) ? Set.of() : Set.copyOf(readList(clearedNotifications, String.class)));
         } catch (ClassNotFoundException | RuntimeException e) {
             throw new IOException("운영 저장본을 복원할 수 없습니다: " + directory, e);
         }

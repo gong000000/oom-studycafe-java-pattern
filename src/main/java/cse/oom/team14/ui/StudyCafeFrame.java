@@ -43,6 +43,8 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
 public class StudyCafeFrame extends JFrame {
+    private static final String NOTIFICATION_TAB_TITLE = "알림";
+
     private final CafeSession cafe;
     private final BookingService bookingService;
     private final CommandBus commandManager;
@@ -134,7 +136,12 @@ public class StudyCafeFrame extends JFrame {
     private void buildTabs() {
         tabs.addTab("좌석", seatBoard);
         tabs.addTab("음료 주문", orderPanel);
-        tabs.addTab("알림", notificationPanel);
+        tabs.addTab(NOTIFICATION_TAB_TITLE, notificationPanel);
+        tabs.addChangeListener(event -> {
+            if (tabs.getSelectedComponent() == notificationPanel) {
+                tabs.setTitleAt(tabs.getSelectedIndex(), NOTIFICATION_TAB_TITLE);
+            }
+        });
         add(tabs, BorderLayout.CENTER);
     }
 
@@ -154,7 +161,7 @@ public class StudyCafeFrame extends JFrame {
         orderPanel.setUser(member);
         seatActions.setMember(member);
         seatActions.setSaveText(" ");
-        notificationPanel.setStatus(" ");
+        tabs.setTitleAt(tabs.indexOfComponent(notificationPanel), NOTIFICATION_TAB_TITLE);
         notificationPanel.setClearEnabled(member != null);
         activityLog.clear();
         activityLog.setLogVisible(manager);
@@ -167,10 +174,10 @@ public class StudyCafeFrame extends JFrame {
         }
         if (session != null) {
             Recipient recipient = manager ? Recipient.Admin.INSTANCE : new Recipient.Member(member.getMemberId());
-            unsubscribe = subject.subscribe(recipient, this::onNotification);
+            unsubscribe = subject.subscribe(recipient, notification -> onNotification(member, notification));
         }
         refreshAll();
-        refreshNotifications();
+        refreshNotifications(null);
     }
 
     private void closeSubscription() {
@@ -334,7 +341,7 @@ public class StudyCafeFrame extends JFrame {
     private void clearNotifications() {
         try {
             operations.clearNotifications(requireLogin());
-            refreshNotifications();
+            refreshNotifications(null);
             seatActions.setSaveText("알림 정리 완료 (" + LocalTime.now(BookingBar.STORE_ZONE) + ")");
         } catch (IOException ex) {
             throw new CommitHook.SaveFailure("알림 정리에 실패했습니다: " + ex.getMessage(), ex);
@@ -417,15 +424,14 @@ public class StudyCafeFrame extends JFrame {
         }
     }
 
-    private void onNotification(Notification notification) {
+    private void onNotification(Member recipientSession, Notification notification) {
         SwingUtilities.invokeLater(() -> {
-            if (session == null || !isDisplayable()) return;
-            notificationPanel.setStatus("새 알림: " + notification.message());
-            refreshNotifications();
+            if (session != recipientSession || !isDisplayable()) return;
+            refreshNotifications(notification);
         });
     }
 
-    private void refreshNotifications() {
+    private void refreshNotifications(Notification newAlert) {
         if (session == null) {
             notificationPanel.setNotifications(List.of());
             notificationPanel.setStatus("로그인하세요");
@@ -434,7 +440,14 @@ public class StudyCafeFrame extends JFrame {
         List<Notification> notifications = session.isAdmin()
                 ? cafe.adminNotifications() : cafe.notificationsForMember(session.getMemberId());
         notificationPanel.setNotifications(notifications);
-        notificationPanel.setStatus("알림 " + notifications.size() + "건");
+        if (newAlert != null && notifications.contains(newAlert)) {
+            notificationPanel.setStatus("새 알림: " + newAlert.message());
+            if (tabs.getSelectedComponent() != notificationPanel) {
+                tabs.setTitleAt(tabs.indexOfComponent(notificationPanel), "알림 (새 알림)");
+            }
+        } else {
+            notificationPanel.setStatus("알림 " + notifications.size() + "건");
+        }
     }
 
     private void refreshStock() {

@@ -147,7 +147,7 @@ public final class BookingService {
         }
         Command checkout = SeatCommands.checkOut(seat);
         commands.execute(status == SeatStatus.AWAY
-                ? new MacroCommand(seat.getDisplayName() + " — 구버전 좌석 퇴실", List.of(SeatCommands.back(seat), checkout))
+                ? new MacroCommand(seat.getDisplayName() + " — #11 좌석 퇴실", List.of(SeatCommands.back(seat), checkout))
                 : checkout);
     }
 

@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static java.nio.file.StandardOpenOption.CREATE;
@@ -47,7 +48,22 @@ class OperationalSnapshotTest {
         assertEquals(Drink.LATTE, restored.orders().getFirst().getDrink());
         assertEquals(saved.reservations(), restored.reservations());
         assertEquals(saved.notifications(), restored.notifications());
+        assertEquals(Set.of("cleared-1"), restored.clearedNotificationIds());
         assertEquals(Map.of(Drink.LATTE, 3), restored.stock());
+    }
+
+    @Test
+    void restoresAnOlderGenerationWithoutClearedNotificationHistory() throws Exception {
+        FileDataStore store = new FileDataStore(directory);
+        OperationalSnapshot saved = snapshot(1, new Member("m1", "회원", "010-1111-2222"));
+        store.saveOperationalSnapshot(saved, 0);
+        Files.delete(directory.resolve("generation-1").resolve("cleared-notifications.dat"));
+
+        OperationalSnapshot restored = store.loadOperationalSnapshot().orElseThrow();
+        assertEquals(saved.notifications(), restored.notifications());
+        assertTrue(restored.clearedNotificationIds().isEmpty());
+        store.saveOperationalSnapshot(snapshot(2, restored.members().getFirst()), restored.revision());
+        assertEquals(2, store.loadOperationalSnapshot().orElseThrow().revision());
     }
 
     @Test
@@ -125,7 +141,7 @@ class OperationalSnapshotTest {
                 "m1", START, "예약이 완료되었습니다.");
         return new OperationalSnapshot(revision, List.of(seat), List.of(member),
                 List.of(new Order(1, "m1", member.getName(), Drink.LATTE)), List.of(reservation),
-                List.of(notification), Map.of(Drink.LATTE, 3));
+                List.of(notification), Map.of(Drink.LATTE, 3), Set.of("cleared-" + revision));
     }
 
     private static final class UnwritableMember extends Member {

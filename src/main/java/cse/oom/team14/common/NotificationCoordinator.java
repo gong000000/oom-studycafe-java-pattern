@@ -41,7 +41,7 @@ public final class NotificationCoordinator {
     }
 
     public CommitHook.Pending beginCommand() {
-        Set<String> reservations = cafe.reservations().all().stream().map(Reservation::id)
+        Set<String> reservationIdsBefore = cafe.reservations().all().stream().map(Reservation::id)
                 .collect(Collectors.toSet());
         Map<String, String> readySeats = new HashMap<>();
         for (Seat seat : cafe.seats()) {
@@ -54,13 +54,13 @@ public final class NotificationCoordinator {
 
         return action -> {
             Instant now = clock.instant();
-            List<Notification> candidates = action == CommandAction.EXECUTE
-                    ? notifications.confirmed(reservations, cafe.reservations().all(), readySeats, now)
-                    : new ArrayList<>();
+            List<Reservation> currentReservations = cafe.reservations().all();
+            List<Notification> candidates = new ArrayList<>();
             if (action == CommandAction.EXECUTE) {
+                candidates.addAll(notifications.confirmed(reservationIdsBefore, currentReservations, readySeats, now));
                 stockLedger.lowStock(stockBefore, cafe.stock(), now, candidates::add);
             }
-            candidates.addAll(notifications.due(cafe.reservations().all(), states(), statesBefore,
+            candidates.addAll(notifications.due(currentReservations, states(), statesBefore,
                     now, cafe::hasNotification));
             List<Notification> saved = commit(candidates);
             return () -> saved.forEach(publisher::publish);

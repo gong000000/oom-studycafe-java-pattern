@@ -10,8 +10,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DataStoreRegistryTest {
     @Test
+    void exposesASingleRegistryInstance() {
+        assertSame(DataStoreRegistry.instance(), DataStoreRegistry.instance());
+    }
+
+    @Test
     void samePathReturnsTheSameStoreAndLock() {
-        DataStoreRegistry registry = new DataStoreRegistry();
+        DataStoreRegistry registry = DataStoreRegistry.instance();
         Path directory = Path.of("build", "registry-test");
 
         DataStore first = registry.open(directory);
@@ -24,7 +29,7 @@ class DataStoreRegistryTest {
 
     @Test
     void differentPathsGetDifferentStores() {
-        DataStoreRegistry registry = new DataStoreRegistry();
+        DataStoreRegistry registry = DataStoreRegistry.instance();
         Path root = Path.of("build", "registry-test");
 
         DataStore a = registry.open(root.resolve("a"));
@@ -36,7 +41,6 @@ class DataStoreRegistryTest {
 
     @Test
     void nullPathIsRejected() {
-        DataStoreRegistry registry = new DataStoreRegistry();
-        assertThrows(IllegalArgumentException.class, () -> registry.open(null));
+        assertThrows(IllegalArgumentException.class, () -> DataStoreRegistry.instance().open(null));
     }
 }

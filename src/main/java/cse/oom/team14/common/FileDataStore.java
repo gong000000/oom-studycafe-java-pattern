@@ -67,30 +67,18 @@ public class FileDataStore implements DataStore {
         return dataDir;
     }
 
-    @Override public void saveSeats(List<Seat> seats) throws IOException {
-        synchronized (lock) { saveList(SEATS_FILE, seats); }
-    }
     @Override public List<Seat> loadSeats() throws IOException, ClassNotFoundException {
         synchronized (lock) { return loadLegacyList(SEATS_FILE, Seat.class); }
     }
 
-    @Override public void saveMembers(List<Member> members) throws IOException {
-        synchronized (lock) { saveList(MEMBERS_FILE, members); }
-    }
     @Override public List<Member> loadMembers() throws IOException, ClassNotFoundException {
         synchronized (lock) { return loadLegacyList(MEMBERS_FILE, Member.class); }
     }
 
-    @Override public void saveOrders(List<Order> orders) throws IOException {
-        synchronized (lock) { saveList(ORDERS_FILE, orders); }
-    }
     @Override public List<Order> loadOrders() throws IOException, ClassNotFoundException {
         synchronized (lock) { return loadLegacyList(ORDERS_FILE, Order.class); }
     }
 
-    @Override public void saveReservations(List<Reservation> reservations) throws IOException {
-        synchronized (lock) { saveList(RESERVATIONS_FILE, reservations); }
-    }
     @Override public List<Reservation> loadReservations() throws IOException, ClassNotFoundException {
         synchronized (lock) { return loadLegacyList(RESERVATIONS_FILE, Reservation.class); }
     }
@@ -162,16 +150,6 @@ public class FileDataStore implements DataStore {
             }
             return new ArrayList<>(Files.readAllLines(log, StandardCharsets.UTF_8));
         }
-    }
-
-    private <T extends Serializable> void saveList(String fileName, List<T> items) throws IOException {
-        withFileLock(() -> {
-            if (!generations().isEmpty()) {
-                throw new IOException("운영 데이터는 일괄 저장으로 변경해야 합니다.");
-            }
-            writeObject(dataDir.resolve(fileName), new ArrayList<>(items));
-            return null;
-        });
     }
 
     private static void writeObject(Path file, Serializable value) throws IOException {

@@ -1,6 +1,7 @@
 package cse.oom.team14.booking.command;
 
 import cse.oom.team14.core.command.Command;
+import cse.oom.team14.core.command.CommandGuard;
 import cse.oom.team14.core.command.MacroCommand;
 import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.reservation.model.ReservationBook;
@@ -11,59 +12,47 @@ import java.util.Optional;
 public final class BookingCommands {
     private BookingCommands() { }
 
-    public static Command reserve(Seat seat, ReservationBook book, Reservation reservation, Runnable check) {
+    public static Command reserve(Seat seat, ReservationBook book, Reservation reservation, CommandGuard guard) {
         requireSeat(seat);
         requireBook(book);
         if (reservation == null) throw new IllegalArgumentException("reservation must not be null");
-        if (check == null) throw new IllegalArgumentException("check must not be null");
+        if (guard == null) throw new IllegalArgumentException("guard must not be null");
         String description = seat.getDisplayName() + " — 예약 (" + reservation.memberId() + ", "
                 + reservation.charge().feeWon() + "원, " + reservation.charge().policyName() + ")";
         Command reserve = new MacroCommand(description,
                 List.of(SeatCommands.reserve(seat), new PutReservationCommand(book, reservation)));
-        return new TimeGuardedCommand(reserve, check, () -> { });
+        return new TimeGuardedCommand(reserve, guard);
     }
 
-    public static Command cancel(Seat seat, ReservationBook book) {
+    public static Command cancel(Seat seat, ReservationBook book, CommandGuard guard) {
         requireSeat(seat);
         requireBook(book);
-        return withRecordRemoval(seat, book, "예약취소", SeatCommands.cancel(seat));
-    }
-
-    public static Command cancel(Seat seat, ReservationBook book, Runnable check, Runnable undoCheck) {
-        requireSeat(seat);
-        requireBook(book);
-        requireChecks(check, undoCheck);
-        return new TimeGuardedCommand(withRecordRemoval(seat, book, "예약취소", SeatCommands.cancel(seat)),
-                check, undoCheck);
+        if (guard == null) throw new IllegalArgumentException("guard must not be null");
+        return new TimeGuardedCommand(withRecordRemoval(seat, book, "예약취소", SeatCommands.cancel(seat)), guard);
     }
 
     public static Command cancelAsAdmin(Seat seat, ReservationBook book, Optional<Reservation> reservation,
-                                        Runnable undoCheck) {
+                                        CommandGuard guard) {
         requireSeat(seat);
         requireBook(book);
         if (reservation == null) throw new IllegalArgumentException("reservation must not be null");
-        if (undoCheck == null) throw new IllegalArgumentException("undoCheck must not be null");
+        if (guard == null) throw new IllegalArgumentException("guard must not be null");
         Command cancel = withRecordRemoval(seat, book, "예약취소", SeatCommands.cancel(seat));
-        return reservation.isEmpty() ? cancel : new TimeGuardedCommand(cancel, () -> { }, undoCheck);
+        return reservation.isEmpty() ? cancel : new TimeGuardedCommand(cancel, guard);
     }
 
-    public static Command checkIn(Seat seat) {
+    public static Command checkIn(Seat seat, CommandGuard guard) {
         requireSeat(seat);
-        return SeatCommands.checkIn(seat);
-    }
-
-    public static Command checkIn(Seat seat, Runnable check, Runnable undoCheck) {
-        requireSeat(seat);
-        requireChecks(check, undoCheck);
-        return new TimeGuardedCommand(SeatCommands.checkIn(seat), check, undoCheck);
+        if (guard == null) throw new IllegalArgumentException("guard must not be null");
+        return new TimeGuardedCommand(SeatCommands.checkIn(seat), guard);
     }
 
     public static Command extend(ReservationBook book, Reservation current, Reservation updated,
-                                 Runnable check, Runnable undoCheck) {
+                                 CommandGuard guard) {
         requireBook(book);
         if (current == null || updated == null) throw new IllegalArgumentException("reservations must not be null");
-        requireChecks(check, undoCheck);
-        return new TimeGuardedCommand(new ExtendReservationCommand(book, current, updated), check, undoCheck);
+        if (guard == null) throw new IllegalArgumentException("guard must not be null");
+        return new TimeGuardedCommand(new ExtendReservationCommand(book, current, updated), guard);
     }
 
     public static Command goOut(Seat seat) {
@@ -106,10 +95,5 @@ public final class BookingCommands {
 
     private static void requireBook(ReservationBook book) {
         if (book == null) throw new IllegalArgumentException("book must not be null");
-    }
-
-    private static void requireChecks(Runnable check, Runnable undoCheck) {
-        if (check == null) throw new IllegalArgumentException("check must not be null");
-        if (undoCheck == null) throw new IllegalArgumentException("undoCheck must not be null");
     }
 }

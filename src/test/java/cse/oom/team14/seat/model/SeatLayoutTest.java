@@ -11,16 +11,28 @@ class SeatLayoutTest {
     void standardLayoutBuildsAllFloorsWithDocumentedTypes() {
         List<Seat> seats = SeatLayout.standard().build();
 
-        assertEquals(38, seats.size());
+        assertEquals(46, seats.size());
         assertEquals("오픈석", seats.get(0).getTypeName());
         assertEquals("포커스룸", seats.get(4).getTypeName());
         assertEquals("포커스룸", seats.get(5).getTypeName());
         assertEquals("스터디룸", seats.get(6).getTypeName());
         assertEquals("스터디룸", seats.get(7).getTypeName());
         assertEquals("오픈석", seats.get(11).getTypeName());
-        assertEquals("회의실", seats.get(24).getTypeName());
-        assertEquals("포커스룸", seats.get(26).getTypeName());
-        assertEquals("오픈석", seats.get(30).getTypeName());
+        assertEquals("스터디룸", seats.get(20).getTypeName());
+        assertEquals("라운지석", seats.get(24).getTypeName());
+        assertEquals("회의실", seats.get(28).getTypeName());
+        assertEquals("포커스룸", seats.get(30).getTypeName());
+        assertEquals("오픈석", seats.get(34).getTypeName());
+        assertEquals("전화부스", seats.get(42).getTypeName());
+    }
+
+    @Test
+    void examLayoutAddsExtraFocusRooms() {
+        List<Seat> seats = SeatLayout.exam().build();
+
+        assertEquals(48, seats.size());
+        assertEquals("포커스룸", seats.get(12).getTypeName());
+        assertEquals("포커스룸", seats.get(35).getTypeName());
     }
 
     @Test

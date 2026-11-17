@@ -1,22 +1,12 @@
 package cse.oom.team14.pricing;
 
-public final class TimeDiscountDecorator implements PricingStrategy {
-    private final PricingStrategy base;
+public final class TimeDiscountDecorator extends PricingDecorator {
     private final DiscountPolicy policy;
 
     public TimeDiscountDecorator(PricingStrategy base, DiscountPolicy policy) {
-        if (base == null) throw new IllegalArgumentException("기본 요금 전략이 필요합니다.");
+        super(base);
         if (policy == null) throw new IllegalArgumentException("할인 정책이 필요합니다.");
-        this.base = base;
         this.policy = policy;
-    }
-
-    @Override public String id() { return base.id(); }
-    @Override public String displayName() { return base.displayName() + " + " + policy.label(); }
-
-    @Override
-    public boolean supports(TicketSelection selection) {
-        return base.supports(selection);
     }
 
     @Override

@@ -17,10 +17,12 @@ public abstract class TicketTypeStrategy<T extends TicketSelection> implements P
 
     @Override
     public final PricingQuote calculate(PricingRequest request) {
-        if (!supports(request.selection())) {
+        if (request == null) throw new IllegalArgumentException("요금 견적 요청이 필요합니다.");
+        TicketSelection selection = request.selection();
+        if (!ticketType.isInstance(selection)) {
             throw new PricingRejectedException(UNSUPPORTED_TICKET);
         }
-        return calculate(request, ticketType.cast(request.selection()));
+        return calculate(request, ticketType.cast(selection));
     }
 
     protected abstract PricingQuote calculate(PricingRequest request, T ticket);

@@ -1,6 +1,9 @@
 package cse.oom.team14.booking;
 
+import cse.oom.team14.seat.model.LoungeSeatFactory;
+import cse.oom.team14.seat.model.MeetingRoomSeatFactory;
 import cse.oom.team14.seat.model.OpenSeatFactory;
+import cse.oom.team14.seat.model.PhoneBoothSeatFactory;
 
 import cse.oom.team14.core.command.CommandAction;
 import cse.oom.team14.core.command.CommandManager;
@@ -25,6 +28,7 @@ import java.time.Instant;
 import java.time.InstantSource;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -506,5 +510,49 @@ class BookingServiceTest {
         assertSame(extended, failingService.find(seat).orElseThrow());
         assertTrue(failingManager.canUndo());
         assertFalse(failingManager.canRedo());
+    }
+
+    @Test
+    void meetingRoomRequiresAtLeastTwoHours() {
+        Seat meeting = MeetingRoomSeatFactory.INSTANCE.createSeat(1, 3, 1);
+
+        assertThrows(IllegalArgumentException.class, () -> service.reserve("m1", meeting, 1, single(1)));
+
+        assertTrue(meeting.isEmpty());
+        assertTrue(book.all().isEmpty());
+    }
+
+    @Test
+    void phoneBoothCapsReservationsAtTwoHours() {
+        Seat booth = PhoneBoothSeatFactory.INSTANCE.createSeat(1, 3, 3);
+
+        assertThrows(IllegalArgumentException.class, () -> service.reserve("m1", booth, 3, single(3)));
+
+        assertTrue(booth.isEmpty());
+        assertTrue(book.all().isEmpty());
+    }
+
+    @Test
+    void loungeSeatAllowsTwoToFourHours() {
+        Seat lounge = LoungeSeatFactory.INSTANCE.createSeat(1, 2, 3);
+
+        assertThrows(IllegalArgumentException.class, () -> service.reserve("m1", lounge, 1, single(1)));
+        assertThrows(IllegalArgumentException.class, () -> service.reserve("m1", lounge, 6, single(6)));
+        service.reserve("m1", lounge, 4, single(4));
+
+        assertEquals("예약", lounge.getStateName());
+    }
+
+    @Test
+    void extensionCannotExceedTheSeatTimeLimit() {
+        Seat lounge = LoungeSeatFactory.INSTANCE.createSeat(1, 2, 3);
+        service.reserve("m1", lounge, 4, single(4));
+        service.checkIn("m1", lounge);
+
+        assertThrows(IllegalArgumentException.class, () -> service.extend("m1", lounge, 30));
+
+        assertEquals(4 * 60, ChronoUnit.MINUTES.between(
+                service.find(lounge).orElseThrow().period().start(),
+                service.find(lounge).orElseThrow().period().end()));
     }
 }

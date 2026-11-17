@@ -6,9 +6,7 @@ import java.time.ZoneId;
 public record WeekendPricingPolicy(ZoneId zone, int discountPercent) implements DiscountPolicy {
     public WeekendPricingPolicy {
         if (zone == null) throw new IllegalArgumentException("시간대가 필요합니다.");
-        if (discountPercent < 0 || discountPercent > 100) {
-            throw new IllegalArgumentException("할인율은 0~100%여야 합니다.");
-        }
+        discountPercent = DiscountPolicy.requirePercent(discountPercent);
     }
 
     @Override

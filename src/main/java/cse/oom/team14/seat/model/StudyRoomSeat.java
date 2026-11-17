@@ -15,4 +15,7 @@ public final class StudyRoomSeat extends Seat {
 
     @Override
     public long getSurchargeWon() { return 2_000; }
+
+    @Override
+    public int maxReservationHours() { return 6; }
 }

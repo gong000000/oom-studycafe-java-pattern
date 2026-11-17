@@ -15,4 +15,7 @@ public final class FocusRoomSeat extends Seat {
 
     @Override
     public long getSurchargeWon() { return 1_000; }
+
+    @Override
+    public int maxReservationHours() { return 6; }
 }

@@ -54,16 +54,16 @@ public final class MacroCommand extends AbstractCommand {
     }
 
     @Override
-    public void validateUndo() {
-        for (int i = parts.size() - 1; i >= 0; i--) {
-            parts.get(i).validateUndo();
+    public void validateExecute() {
+        for (Command part : parts) {
+            part.validateExecute();
         }
     }
 
     @Override
-    public void validateRedo() {
-        for (Command part : parts) {
-            part.validateRedo();
+    public void validateUndo() {
+        for (int i = parts.size() - 1; i >= 0; i--) {
+            parts.get(i).validateUndo();
         }
     }
 

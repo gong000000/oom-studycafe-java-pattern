@@ -4,9 +4,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
-import static cse.oom.team14.pricing.PricingRejectedException.Reason.ASSIGNED_SEAT_MISMATCH;
 import static cse.oom.team14.pricing.PricingRejectedException.Reason.PERIOD_PASS_NOT_VALID;
 import static cse.oom.team14.pricing.PricingRejectedException.Reason.TICKET_DURATION_EXCEEDED;
 import static cse.oom.team14.pricing.PricingRejectedException.Reason.UNSUPPORTED_TICKET;
@@ -93,13 +91,60 @@ class PricingStrategyTest {
     @Test
     void happyHourDoesNotApplyOnTheWeekend() {
         var happyHour = new TimeDiscountDecorator(new HourlyStrategy(PRICES),
-                new HappyHourPricingPolicy(SEOUL, LocalTime.of(14, 0), LocalTime.of(17, 0), 15));
+                new WeekdayOnlyDiscountDecorator(SEOUL,
+                        new HappyHourPricingPolicy(SEOUL, LocalTime.of(14, 0), LocalTime.of(17, 0), 15)));
         var quote = new PricingService(List.of(happyHour, new PeriodPassStrategy(PRICES)))
                 .quote(new PricingRequest(range("2026-11-14T14:00", "2026-11-14T16:00"),
                         SEAT_KEY, new TicketSelection.SingleUse(2)));
 
         assertEquals("시간제", quote.policyName());
         assertEquals(3_000, quote.seatFeeWon());
+    }
+
+    @Test
+    void weekdayOnlyPassesThroughOnWeekdays() {
+        var policy = new WeekdayOnlyDiscountDecorator(SEOUL,
+                new HappyHourPricingPolicy(SEOUL, LocalTime.of(14, 0), LocalTime.of(17, 0), 15));
+
+        assertTrue(policy.appliesTo(range("2026-11-10T14:00", "2026-11-10T16:00")));
+        assertFalse(policy.appliesTo(range("2026-11-14T14:00", "2026-11-14T16:00")));
+        assertEquals("해피아워", policy.label());
+        assertEquals(15, policy.percent());
+    }
+
+    @Test
+    void withStackedDiscountsAppliesPoliciesInOrder() {
+        var stacked = PricingStrategies.withStackedDiscounts(new HourlyStrategy(PRICES), List.of(
+                new NightPricingPolicy(SEOUL, LocalTime.of(22, 0), LocalTime.of(6, 0), 20),
+                new WeekendPricingPolicy(SEOUL, 10)));
+
+        var quote = stacked.calculate(new PricingRequest(
+                range("2026-11-14T22:00", "2026-11-15T00:00"), SEAT_KEY, new TicketSelection.SingleUse(2)));
+
+        assertEquals("시간제 + 심야할인 + 주말할인", quote.policyName());
+        assertEquals(2_160, quote.seatFeeWon());
+    }
+
+    @Test
+    void seatSurchargeIsExcludedFromDiscounts() {
+        var focus = cse.oom.team14.seat.model.FocusRoomSeatFactory.INSTANCE.createSeat(5, 1, 1);
+        var quote = service.quote(new PricingRequest(range("2026-11-10T22:00", "2026-11-11T00:00"),
+                focus.getSeatKey(), new TicketSelection.SingleUse(2), focus.getSurchargeWon()));
+
+        assertEquals("시간제 + 심야할인", quote.policyName());
+        assertEquals(3_400, quote.seatFeeWon());
+    }
+
+    @Test
+    void strategyNameStaysTheBaseNameWhileQuoteShowsAppliedDiscounts() {
+        var decorated = new TimeDiscountDecorator(new HourlyStrategy(PRICES), nightPolicy(20));
+
+        assertEquals("시간제", decorated.displayName());
+
+        var daytime = decorated.calculate(new PricingRequest(range("2026-11-10T10:00", "2026-11-10T12:00"),
+                SEAT_KEY, new TicketSelection.SingleUse(2)));
+        assertEquals("시간제", daytime.policyName());
+        assertEquals(3_000, daytime.seatFeeWon());
     }
 
     @Test
@@ -114,6 +159,27 @@ class PricingStrategyTest {
 
         assertEquals("시간제 + 심야할인 + 주말할인", quote.policyName());
         assertEquals(2_160, quote.seatFeeWon());
+    }
+
+    @Test
+    void stackedDiscountOrderChangesTheRoundedResult() {
+        PricingStrategy flat = new PricingStrategy() {
+            @Override public String id() { return "FLAT"; }
+            @Override public String displayName() { return "정가"; }
+            @Override public boolean supports(TicketSelection selection) { return true; }
+            @Override public PricingQuote calculate(PricingRequest request) {
+                return PricingQuote.of(id(), displayName(), 7, request);
+            }
+        };
+        var request = new PricingRequest(range("2026-11-14T22:00", "2026-11-15T00:00"),
+                SEAT_KEY, new TicketSelection.SingleUse(2));
+        var nightThenWeekend = PricingStrategies.withStackedDiscounts(flat,
+                List.of(nightPolicy(15), new WeekendPricingPolicy(SEOUL, 10)));
+        var weekendThenNight = PricingStrategies.withStackedDiscounts(flat,
+                List.of(new WeekendPricingPolicy(SEOUL, 10), nightPolicy(15)));
+
+        assertEquals(4, nightThenWeekend.calculate(request).seatFeeWon());
+        assertEquals(5, weekendThenNight.calculate(request).seatFeeWon());
     }
 
     @Test
@@ -139,7 +205,7 @@ class PricingStrategyTest {
     @Test
     void chargesThePeriodPassPriceWhenThePassCoversTheReservation() {
         var reservation = range("2026-11-10T10:00", "2026-11-10T12:00");
-        var pass = new TicketSelection.PeriodPass("period-1", 4, reservation, Optional.empty());
+        var pass = new TicketSelection.PeriodPass("period-1", 4, reservation);
 
         var quote = service.quote(new PricingRequest(reservation, SEAT_KEY, pass));
 
@@ -152,7 +218,7 @@ class PricingStrategyTest {
     void rejectsAPeriodPassThatDoesNotCoverTheWholeReservation() {
         var reservation = range("2026-11-10T10:00", "2026-11-10T12:00");
         var pass = new TicketSelection.PeriodPass("period-1", 4,
-                range("2026-11-10T11:00", "2026-11-11T11:00"), Optional.empty());
+                range("2026-11-10T11:00", "2026-11-11T11:00"));
 
         var rejection = assertThrows(PricingRejectedException.class,
                 () -> service.quote(new PricingRequest(reservation, SEAT_KEY, pass)));
@@ -161,21 +227,10 @@ class PricingStrategyTest {
     }
 
     @Test
-    void rejectsAPeriodPassBoundToAnotherSeat() {
-        var reservation = range("2026-11-10T10:00", "2026-11-10T12:00");
-        var pass = new TicketSelection.PeriodPass("period-1", 4, reservation, Optional.of("1F/A/2"));
-
-        var rejection = assertThrows(PricingRejectedException.class,
-                () -> service.quote(new PricingRequest(reservation, SEAT_KEY, pass)));
-
-        assertEquals(ASSIGNED_SEAT_MISMATCH, rejection.reason());
-    }
-
-    @Test
     void rejectsATicketThatNoRegisteredStrategySupports() {
         var hourlyOnly = new PricingService(List.of(new HourlyStrategy(PRICES)));
         var reservation = range("2026-11-10T10:00", "2026-11-10T12:00");
-        var pass = new TicketSelection.PeriodPass("period-1", 4, reservation, Optional.empty());
+        var pass = new TicketSelection.PeriodPass("period-1", 4, reservation);
 
         var rejection = assertThrows(PricingRejectedException.class,
                 () -> hourlyOnly.quote(new PricingRequest(reservation, SEAT_KEY, pass)));
@@ -264,7 +319,7 @@ class PricingStrategyTest {
         assertEquals("정가 + 심야할인", quote.policyName());
         assertTrue(decorated.supports(new TicketSelection.SingleUse(2)));
         assertFalse(decorated.supports(new TicketSelection.PeriodPass("p", 4,
-                range("2026-11-10T10:00", "2026-11-10T12:00"), Optional.empty())));
+                range("2026-11-10T10:00", "2026-11-10T12:00"))));
     }
 
     @Test
@@ -316,7 +371,7 @@ class PricingStrategyTest {
         var reservation = range("2026-11-10T10:00", "2026-11-10T12:00");
         var single = new PricingRequest(reservation, SEAT_KEY, new TicketSelection.SingleUse(2));
         var pass = new PricingRequest(reservation, SEAT_KEY,
-                new TicketSelection.PeriodPass("p", 4, reservation, Optional.empty()));
+                new TicketSelection.PeriodPass("p", 4, reservation));
 
         assertEquals(UNSUPPORTED_TICKET, assertThrows(PricingRejectedException.class,
                 () -> new HourlyStrategy(PRICES).calculate(pass)).reason());

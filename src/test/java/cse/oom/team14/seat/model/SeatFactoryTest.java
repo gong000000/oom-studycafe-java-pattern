@@ -19,13 +19,13 @@ class SeatFactoryTest {
     void standardLayoutCreatesTheDefaultLayout() {
         List<Seat> seats = SeatLayout.standard().build();
 
-        assertEquals(38, seats.size());
+        assertEquals(46, seats.size());
         assertEquals(1, seats.get(0).getSeatNumber());
         assertEquals(1, seats.get(0).getZone());
         assertEquals(1, seats.get(0).getFloor());
-        assertEquals(8, seats.get(37).getSeatNumber());
-        assertEquals(2, seats.get(37).getZone());
-        assertEquals(3, seats.get(37).getFloor());
+        assertEquals(4, seats.get(45).getSeatNumber());
+        assertEquals(3, seats.get(45).getZone());
+        assertEquals(3, seats.get(45).getFloor());
         assertTrue(seats.get(0).isEmpty());
     }
 
@@ -64,6 +64,8 @@ class SeatFactoryTest {
         assertInstanceOf(FocusRoomSeat.class, FocusRoomSeatFactory.INSTANCE.createSeat(1, 1, 1));
         assertInstanceOf(StudyRoomSeat.class, StudyRoomSeatFactory.INSTANCE.createSeat(1, 1, 1));
         assertInstanceOf(MeetingRoomSeat.class, MeetingRoomSeatFactory.INSTANCE.createSeat(1, 1, 1));
+        assertInstanceOf(LoungeSeat.class, LoungeSeatFactory.INSTANCE.createSeat(1, 1, 1));
+        assertInstanceOf(PhoneBoothSeat.class, PhoneBoothSeatFactory.INSTANCE.createSeat(1, 1, 1));
     }
 
     @Test
@@ -72,11 +74,15 @@ class SeatFactoryTest {
         assertEquals("포커스룸", FocusRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getTypeName());
         assertEquals("스터디룸", StudyRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getTypeName());
         assertEquals("회의실", MeetingRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getTypeName());
+        assertEquals("라운지석", LoungeSeatFactory.INSTANCE.createSeat(1, 1, 1).getTypeName());
+        assertEquals("전화부스", PhoneBoothSeatFactory.INSTANCE.createSeat(1, 1, 1).getTypeName());
         assertEquals(1, OpenSeatFactory.INSTANCE.createSeat(1, 1, 1).getCapacity());
         assertEquals(1, FocusRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getCapacity());
         assertEquals(4, StudyRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getCapacity());
         assertEquals(6, MeetingRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getCapacity());
+        assertEquals(2, LoungeSeatFactory.INSTANCE.createSeat(1, 1, 1).getCapacity());
         assertEquals(3_000, MeetingRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getSurchargeWon());
+        assertEquals(500, PhoneBoothSeatFactory.INSTANCE.createSeat(1, 1, 1).getSurchargeWon());
     }
 
     @Test
@@ -91,6 +97,8 @@ class SeatFactoryTest {
         assertSeat(seats, "3F/A/1", "회의실");
         assertSeat(seats, "3F/A/3", "포커스룸");
         assertSeat(seats, "3F/B/1", "오픈석");
+        assertSeat(seats, "2F/C/1", "라운지석");
+        assertSeat(seats, "3F/C/1", "전화부스");
         assertTrue(seats.stream().allMatch(Seat::isEmpty));
     }
 
@@ -141,22 +149,22 @@ class SeatFactoryTest {
 
     @Test
     void aNewSeatKindNeedsOnlyNewClasses() {
-        class LoungeSeat extends Seat {
+        class CustomSeat extends Seat {
             private static final long serialVersionUID = 1L;
-            LoungeSeat(int no, int floor, int zone) { super(no, floor, zone); }
-            @Override public String getTypeName() { return "라운지석"; }
+            CustomSeat(int no, int floor, int zone) { super(no, floor, zone); }
+            @Override public String getTypeName() { return "야외석"; }
             @Override public int getCapacity() { return 1; }
             @Override public long getSurchargeWon() { return 0; }
         }
-        SeatFactory loungeFactory = new SeatFactory() {
+        SeatFactory customFactory = new SeatFactory() {
             @Override
-            public Seat createSeat(int no, int floor, int zone) { return new LoungeSeat(no, floor, zone); }
+            public Seat createSeat(int no, int floor, int zone) { return new CustomSeat(no, floor, zone); }
         };
 
-        List<Seat> seats = new SeatLayout(List.of(new SeatLayout.Slot(1, 1, 1, 12, loungeFactory))).build();
+        List<Seat> seats = new SeatLayout(List.of(new SeatLayout.Slot(1, 1, 1, 12, customFactory))).build();
 
         assertEquals(12, seats.size());
-        assertEquals("라운지석", seats.get(0).getTypeName());
+        assertEquals("야외석", seats.get(0).getTypeName());
     }
 
     @Test

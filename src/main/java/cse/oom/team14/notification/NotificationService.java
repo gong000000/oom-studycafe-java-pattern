@@ -14,8 +14,13 @@ import java.util.function.Predicate;
 
 public final class NotificationService {
     private static final Duration REMINDER_LEAD = Duration.ofMinutes(10);
-    private static final DateTimeFormatter LOCAL_TIME =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.of("Asia/Seoul"));
+
+    private final DateTimeFormatter localTime;
+
+    public NotificationService(ZoneId zone) {
+        if (zone == null) throw new IllegalArgumentException("시간대가 필요합니다.");
+        this.localTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(zone);
+    }
 
     public List<Notification> confirmed(Set<String> before, List<Reservation> reservations,
             Map<String, String> readySeats, Instant now) {
@@ -24,14 +29,14 @@ public final class NotificationService {
             if (before.contains(reservation.id())) continue;
             candidates.add(forMember(reservation, NotificationType.RESERVATION_CONFIRMED, now,
                     "예약 완료 · " + reservation.seatKey() + " · "
-                            + LOCAL_TIME.format(reservation.period().start()) + " ~ "
-                            + LOCAL_TIME.format(reservation.period().end()), ""));
+                            + localTime.format(reservation.period().start()) + " ~ "
+                            + localTime.format(reservation.period().end()), ""));
             String preparation = readySeats.get(reservation.seatKey());
             if (preparation != null) {
                 candidates.add(new Notification(NotificationType.SEAT_READY + ":" + preparation,
                         NotificationType.SEAT_READY, Recipient.member(reservation.memberId()), now,
                         "좌석 준비 완료 · " + reservation.seatKey() + " · 입실 "
-                                + LOCAL_TIME.format(reservation.period().start()) + "부터"));
+                                + localTime.format(reservation.period().start()) + "부터"));
             }
         }
         return candidates;

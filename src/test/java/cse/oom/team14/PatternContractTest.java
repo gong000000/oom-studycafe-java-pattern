@@ -1,30 +1,38 @@
 package cse.oom.team14;
 
-import cse.oom.team14.common.CafeConfig;
 import cse.oom.team14.core.command.Command;
 import cse.oom.team14.core.command.CommandBus;
 import cse.oom.team14.core.command.CommandExecutor;
+import cse.oom.team14.core.command.CommandGuard;
 import cse.oom.team14.core.command.CommandManager;
 import cse.oom.team14.notification.NotificationPublisher;
 import cse.oom.team14.notification.NotificationRegistry;
 import cse.oom.team14.notification.NotificationSubject;
 import cse.oom.team14.order.state.OrderState;
-import cse.oom.team14.pricing.PricingService;
-import cse.oom.team14.pricing.PriceQuoter;
 import cse.oom.team14.pricing.DiscountPolicy;
+import cse.oom.team14.pricing.PriceQuoter;
+import cse.oom.team14.pricing.PricingDecorator;
+import cse.oom.team14.pricing.PricingService;
 import cse.oom.team14.pricing.PricingStrategy;
 import cse.oom.team14.pricing.TicketSelection;
 import cse.oom.team14.pricing.TimeDiscountDecorator;
 import cse.oom.team14.seat.model.FocusRoomSeat;
+import cse.oom.team14.seat.model.FocusRoomSeatFactory;
+import cse.oom.team14.seat.model.LoungeSeat;
+import cse.oom.team14.seat.model.LoungeSeatFactory;
 import cse.oom.team14.seat.model.MeetingRoomSeat;
 import cse.oom.team14.seat.model.MeetingRoomSeatFactory;
-import cse.oom.team14.seat.model.FocusRoomSeatFactory;
 import cse.oom.team14.seat.model.OpenSeat;
 import cse.oom.team14.seat.model.OpenSeatFactory;
+import cse.oom.team14.seat.model.PhoneBoothSeat;
+import cse.oom.team14.seat.model.PhoneBoothSeatFactory;
 import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.model.SeatFactory;
 import cse.oom.team14.seat.model.StudyRoomSeat;
 import cse.oom.team14.seat.model.StudyRoomSeatFactory;
+import cse.oom.team14.seat.state.EmptyState;
+import cse.oom.team14.seat.state.ReservedState;
+import cse.oom.team14.seat.state.SeatOperation;
 import cse.oom.team14.seat.state.SeatState;
 import cse.oom.team14.seat.state.SeatStates;
 import cse.oom.team14.seat.state.SeatStatus;
@@ -38,11 +46,14 @@ class PatternContractTest {
         assertEquals(SeatStatus.values().length, SeatStates.all().size());
         assertTrue(SeatState.class.isInterface());
         assertTrue(OrderState.class.isInterface());
+        assertSame(EmptyState.INSTANCE, ReservedState.INSTANCE.reset());
+        assertTrue(ReservedState.INSTANCE.allows(SeatOperation.CHECK_IN));
     }
 
     @Test
     void commandPatternExposesInvokerAndCommandContracts() {
         assertTrue(Command.class.isInterface());
+        assertTrue(CommandGuard.class.isInterface());
         assertTrue(CommandBus.class.isAssignableFrom(CommandManager.class));
         assertTrue(CommandExecutor.class.isAssignableFrom(CommandManager.class));
     }
@@ -64,7 +75,9 @@ class PatternContractTest {
 
     @Test
     void decoratorPatternSharesTheStrategyContractAndADiscountPolicy() {
-        assertTrue(PricingStrategy.class.isAssignableFrom(TimeDiscountDecorator.class));
+        assertTrue(PricingStrategy.class.isAssignableFrom(PricingDecorator.class));
+        assertTrue(Modifier.isAbstract(PricingDecorator.class.getModifiers()));
+        assertTrue(PricingDecorator.class.isAssignableFrom(TimeDiscountDecorator.class));
         assertTrue(DiscountPolicy.class.isInterface());
     }
 
@@ -80,12 +93,7 @@ class PatternContractTest {
         assertInstanceOf(FocusRoomSeat.class, FocusRoomSeatFactory.INSTANCE.createSeat(1, 1, 1));
         assertInstanceOf(StudyRoomSeat.class, StudyRoomSeatFactory.INSTANCE.createSeat(1, 1, 1));
         assertInstanceOf(MeetingRoomSeat.class, MeetingRoomSeatFactory.INSTANCE.createSeat(1, 1, 1));
-    }
-
-    @Test
-    void singletonPatternHasAPrivateConstructorAndOneConfiguration() {
-        assertTrue(Modifier.isPrivate(CafeConfig.class.getDeclaredConstructors()[0].getModifiers()));
-        assertSame(CafeConfig.getInstance(), CafeConfig.getInstance());
-        assertSame(CafeConfig.getInstance().dataDir(), CafeConfig.getInstance().dataDir());
+        assertInstanceOf(LoungeSeat.class, LoungeSeatFactory.INSTANCE.createSeat(1, 1, 1));
+        assertInstanceOf(PhoneBoothSeat.class, PhoneBoothSeatFactory.INSTANCE.createSeat(1, 1, 1));
     }
 }

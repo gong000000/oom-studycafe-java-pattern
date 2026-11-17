@@ -26,9 +26,7 @@ public record PricingQuote(Charge charge, PricingRequest request) {
     }
 
     public PricingQuote discounted(int percent, String label) {
-        if (percent < 0 || percent > 100) {
-            throw new IllegalArgumentException("할인율은 0~100%여야 합니다.");
-        }
+        DiscountPolicy.requirePercent(percent);
         if (label == null || label.isBlank()) {
             throw new IllegalArgumentException("할인 이름이 필요합니다.");
         }

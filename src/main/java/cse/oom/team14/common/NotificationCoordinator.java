@@ -2,7 +2,6 @@ package cse.oom.team14.common;
 
 import cse.oom.team14.core.command.CommandAction;
 import cse.oom.team14.core.command.CommitHook;
-import cse.oom.team14.member.model.Member;
 import cse.oom.team14.notification.Notification;
 import cse.oom.team14.notification.NotificationPublisher;
 import cse.oom.team14.notification.NotificationService;
@@ -20,22 +19,22 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-public final class CafeOperations {
+public final class NotificationCoordinator {
     private final CafeSession cafe;
-    private final NotificationPublisher subject;
+    private final NotificationPublisher publisher;
     private final Clock clock;
     private final StockLedger stockLedger;
     private final NotificationService notifications;
 
-    public CafeOperations(CafeSession cafe, NotificationPublisher subject, Clock clock,
-                          NotificationService notifications, StockLedger stockLedger) {
+    public NotificationCoordinator(CafeSession cafe, NotificationPublisher publisher, Clock clock,
+                                   NotificationService notifications, StockLedger stockLedger) {
         if (cafe == null) throw new IllegalArgumentException("세션이 필요합니다.");
-        if (subject == null) throw new IllegalArgumentException("알림 발행자가 필요합니다.");
+        if (publisher == null) throw new IllegalArgumentException("알림 발행자가 필요합니다.");
         if (clock == null) throw new IllegalArgumentException("시계가 필요합니다.");
         if (notifications == null) throw new IllegalArgumentException("알림 서비스가 필요합니다.");
-        if (stockLedger == null) throw new IllegalArgumentException("재고 원장이 필요합니다.");
+        if (stockLedger == null) throw new IllegalArgumentException("재고 장부가 필요합니다.");
         this.cafe = cafe;
-        this.subject = subject;
+        this.publisher = publisher;
         this.clock = clock;
         this.notifications = notifications;
         this.stockLedger = stockLedger;
@@ -64,22 +63,14 @@ public final class CafeOperations {
             candidates.addAll(notifications.due(cafe.reservations().all(), states(), statesBefore,
                     now, cafe::hasNotification));
             List<Notification> saved = commit(candidates);
-            return () -> saved.forEach(subject::publish);
+            return () -> saved.forEach(publisher::publish);
         };
     }
 
     public void notifyDue() {
         List<Notification> due = notifications.due(cafe.reservations().all(), states(), Map.of(),
                 clock.instant(), cafe::hasNotification);
-        if (!due.isEmpty()) commit(due).forEach(subject::publish);
-    }
-
-    public void clearNotifications(Member member) throws IOException {
-        cafe.clearNotifications(member);
-    }
-
-    public void save() throws IOException {
-        cafe.save();
+        if (!due.isEmpty()) commit(due).forEach(publisher::publish);
     }
 
     private Map<String, SeatNotice> states() {

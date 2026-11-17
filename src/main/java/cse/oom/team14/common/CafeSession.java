@@ -93,7 +93,7 @@ public final class CafeSession {
         store.saveOperationalSnapshot(snapshot, revision);
         revision = snapshot.revision();
         inbox = new NotificationInbox(snapshot.notifications(), snapshot.clearedNotificationIds());
-        inventory.replace(savedStock);
+        inventory.restore(savedStock);
     }
 
     public List<String> commandLog() throws IOException {

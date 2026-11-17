@@ -1,7 +1,14 @@
 package cse.oom.team14.seat.state;
 
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Supplier;
+
 public final class AwayState extends AbstractSeatState {
     private static final long serialVersionUID = 1L;
+    private static final Map<SeatOperation, Supplier<SeatState>> TRANSITIONS = Map.of(
+            SeatOperation.BACK, () -> OccupiedState.INSTANCE,
+            SeatOperation.RESET, () -> EmptyState.INSTANCE);
 
     public static final AwayState INSTANCE = new AwayState();
 
@@ -10,5 +17,6 @@ public final class AwayState extends AbstractSeatState {
     private Object readResolve() { return INSTANCE; }
 
     @Override public SeatStatus status() { return SeatStatus.AWAY; }
-    @Override public SeatState back() { return OccupiedState.INSTANCE; }
+    @Override public Optional<SeatNotice> dueNotice() { return Optional.of(SeatNotice.CHECK_OUT_REMINDER); }
+    @Override protected Map<SeatOperation, Supplier<SeatState>> transitions() { return TRANSITIONS; }
 }

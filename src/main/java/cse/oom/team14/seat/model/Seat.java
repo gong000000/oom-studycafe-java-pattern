@@ -1,16 +1,16 @@
 package cse.oom.team14.seat.model;
 
-import cse.oom.team14.core.state.StateSnapshot;
-import cse.oom.team14.core.state.StatusSnapshot;
+import cse.oom.team14.core.state.Restorable;
 import cse.oom.team14.seat.state.EmptyState;
 import cse.oom.team14.seat.state.SeatNotice;
+import cse.oom.team14.seat.state.SeatOperation;
 import cse.oom.team14.seat.state.SeatState;
 import cse.oom.team14.seat.state.SeatStatus;
 import java.io.Serializable;
 import java.util.Optional;
 import java.util.UUID;
 
-public abstract class Seat implements Serializable {
+public abstract class Seat implements Serializable, Restorable<Seat.BookingSnapshot> {
     private static final long serialVersionUID = 1L;
     private final int seatNumber;
     private final int floor;
@@ -50,63 +50,37 @@ public abstract class Seat implements Serializable {
     }
 
     public void reset() {
-        state = EmptyState.INSTANCE;
+        state = state.reset();
         readyAfterCleanKey = null;
     }
 
-    public static final class Snapshot implements StateSnapshot<SeatState> {
-        private final StatusSnapshot<SeatState, SeatStatus> value;
-
-        private Snapshot(SeatState state) {
-            this.value = StatusSnapshot.of(state, SeatState::status);
-        }
-
-        @Override
-        public SeatState state() {
-            return value.state();
-        }
-
-        @Override
-        public boolean equals(Object other) {
-            return other instanceof Snapshot snapshot && snapshot.value.equals(value);
-        }
-
-        @Override
-        public int hashCode() {
-            return value.hashCode();
-        }
-    }
-
-    public Snapshot snapshot() {
-        return new Snapshot(state);
-    }
-
-    public void restore(Snapshot snapshot) {
-        if (snapshot == null) throw new IllegalArgumentException("snapshot must not be null");
-        this.state = snapshot.state();
-    }
-
-    public record BookingSnapshot(Snapshot state, String readyAfterCleanKey) {
+    public record BookingSnapshot(SeatState state, String readyAfterCleanKey) {
         public BookingSnapshot {
             if (state == null) throw new IllegalArgumentException("state must not be null");
         }
     }
 
-    public BookingSnapshot bookingSnapshot() {
-        return new BookingSnapshot(snapshot(), readyAfterCleanKey);
+    @Override
+    public BookingSnapshot snapshot() {
+        return new BookingSnapshot(state, readyAfterCleanKey);
     }
 
-    public void restoreBookingSnapshot(BookingSnapshot snapshot) {
+    @Override
+    public void restore(BookingSnapshot snapshot) {
         if (snapshot == null) throw new IllegalArgumentException("snapshot must not be null");
-        restore(snapshot.state());
+        this.state = snapshot.state();
         readyAfterCleanKey = snapshot.readyAfterCleanKey();
     }
 
     public SeatState getState() { return state; }
     public SeatStatus getStatus() { return state.status(); }
     public boolean hasStatus(SeatStatus status) { return getStatus() == status; }
-    public boolean allowsExtension() { return getStatus().allowsExtension(); }
-    public Optional<SeatNotice> dueNotice() { return getStatus().notice(); }
+    public boolean can(SeatOperation operation) {
+        if (operation == null) throw new IllegalArgumentException("operation must not be null");
+        return state.allows(operation);
+    }
+    public boolean allowsExtension() { return state.allowsExtension(); }
+    public Optional<SeatNotice> dueNotice() { return state.dueNotice(); }
     public String getStateName() { return getStatus().label(); }
     public int getSeatNumber() { return seatNumber; }
     public int getFloor() { return floor; }
@@ -116,6 +90,19 @@ public abstract class Seat implements Serializable {
     public abstract String getTypeName();
     public abstract int getCapacity();
     public abstract long getSurchargeWon();
+
+    public int minReservationHours() { return 1; }
+    public int maxReservationHours() { return 12; }
+
+    public void validateReservationMinutes(long minutes) {
+        long minimum = minReservationHours() * 60L;
+        long maximum = maxReservationHours() * 60L;
+        if (minutes < minimum || minutes > maximum) {
+            throw new IllegalArgumentException(getTypeName() + "은 " + minReservationHours()
+                    + "~" + maxReservationHours() + "시간만 예약할 수 있습니다.");
+        }
+    }
+
     public boolean isEmpty() { return getStatus() == SeatStatus.EMPTY; }
     public String readyAfterCleanKey() { return readyAfterCleanKey; }
 

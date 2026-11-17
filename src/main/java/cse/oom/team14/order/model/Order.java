@@ -1,14 +1,14 @@
 package cse.oom.team14.order.model;
 
-import cse.oom.team14.core.state.StateSnapshot;
-import cse.oom.team14.core.state.StatusSnapshot;
+import cse.oom.team14.core.state.Restorable;
+import cse.oom.team14.order.state.OrderOperation;
 import cse.oom.team14.order.state.OrderState;
 import cse.oom.team14.order.state.OrderStatus;
 import cse.oom.team14.order.state.ReceivedState;
 import java.io.Serializable;
 import java.util.UUID;
 
-public class Order implements Serializable {
+public class Order implements Serializable, Restorable<OrderState> {
     private static final long serialVersionUID = 1L;
     private final int orderId;
     private final String memberId;
@@ -43,42 +43,21 @@ public class Order implements Serializable {
     public void pickUp()          { state = state.pickUp(); }
     public void cancel()          { state = state.cancel(); }
 
-    public static final class Snapshot implements StateSnapshot<OrderState> {
-        private final StatusSnapshot<OrderState, OrderStatus> value;
-
-        private Snapshot(OrderState state) {
-            this.value = StatusSnapshot.of(state, OrderState::status);
-        }
-
-        @Override
-        public OrderState state() {
-            return value.state();
-        }
-
-        @Override
-        public boolean equals(Object other) {
-            return other instanceof Snapshot snapshot && snapshot.value.equals(value);
-        }
-
-        @Override
-        public int hashCode() {
-            return value.hashCode();
-        }
+    @Override
+    public OrderState snapshot() {
+        return state;
     }
 
-    public Snapshot snapshot() {
-        return new Snapshot(state);
-    }
-
-    public void restore(Snapshot snapshot) {
-        if (snapshot == null) throw new IllegalArgumentException("snapshot must not be null");
-        this.state = snapshot.state();
+    @Override
+    public void restore(OrderState state) {
+        if (state == null) throw new IllegalArgumentException("snapshot must not be null");
+        this.state = state;
     }
 
     public boolean isReceived() { return getStatus().isReceived(); }
     public OrderState getState() { return state; }
     public OrderStatus getStatus() { return state.status(); }
-    public boolean holdsStock() { return getStatus().holdsStock(); }
+    public boolean can(OrderOperation operation) { return state.allows(operation); }
     public String getStateName() { return getStatus().label(); }
     public int getOrderId() { return orderId; }
     public String getMemberId() { return memberId; }

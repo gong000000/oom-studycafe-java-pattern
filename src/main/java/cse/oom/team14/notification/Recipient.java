@@ -11,8 +11,8 @@ public sealed interface Recipient extends Serializable {
         }
     }
 
-    record Admin() implements Recipient {
-        public static final Admin INSTANCE = new Admin();
+    enum Admin implements Recipient {
+        INSTANCE
     }
 
     static Recipient member(String memberId) {

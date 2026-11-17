@@ -4,20 +4,21 @@
 
 ## 현재 구현 상태
 
-좌석 상태 전이, 명령 기록·되돌리기, 요금 정책 교체, 예약 기록 저장, 파일 저장을 구현했다. 좌석은 1~3층 38석(오픈석·포커스룸·스터디룸·회의실)으로 구성되고, 예약 시 선택한 이용 시간과 좌석 종류에 따라 요금이 계산된다. 요금은 시간제·정액권 전략 위에 심야·주말·해피아워 할인 Decorator를 겹쳐 적용한다. 예약과 예약 기록은 하나의 명령으로 묶여 함께 실행되고 함께 되돌려진다.
+좌석 상태 전이, 명령 기록·되돌리기, 요금 정책 교체, 예약 기록 저장, 파일 저장을 구현했다. 좌석은 1–3층 46석(오픈석·포커스룸·스터디룸·회의실·라운지석·전화부스)으로 구성되고, 예약 시 선택한 이용 시간과 좌석 종류에 따라 요금과 예약 가능 시간이 달라진다. 회의실은 2–6시간, 포커스룸·스터디룸은 최대 6시간, 라운지석은 2–4시간, 전화부스는 최대 2시간만 예약할 수 있다. 요금은 시간제·정액권 전략 위에 심야·주말·해피아워 할인 Decorator를 겹쳐 적용한다. 예약과 예약 기록은 하나의 명령으로 묶여 함께 실행되고 함께 되돌려진다.
 
 회원·관리자 로그인과 F-10 알림을 연결했다. 회원에게 예약 완료, 입실 가능, 이용 중 종료 10분 전 퇴실 예정, 청소를 마친 좌석의 준비 완료를 알린다. 좌석 준비 완료는 해당 좌석을 다음으로 예약한 회원에게 전달한다. 관리자는 음료 주문 후 재고가 기준 수량 이하일 때 알림을 받는다. 알림함은 로그아웃이나 프로그램 재시작 후에도 조회할 수 있고, 지운 알림은 다시 표시되지 않는다.
 
-저장은 `OperationalSnapshot` 단위로 `data/generation-*`에 원자 기록된다. 좌석은 추상 Product `Seat`와 `OpenSeat`·`FocusRoomSeat`·`StudyRoomSeat`·`MeetingRoomSeat` ConcreteProduct로 저장된다. 기존 기본 `Seat` 직렬화 데이터는 새 구조에서 읽지 않으므로 새 데이터 폴더에서 시작한다.
+저장은 `OperationalSnapshot` 단위로 `data/generation-*`에 원자 기록된다. 좌석은 추상 Product `Seat`와 `OpenSeat`·`FocusRoomSeat`·`StudyRoomSeat`·`MeetingRoomSeat`·`LoungeSeat`·`PhoneBoothSeat` ConcreteProduct로 저장된다. 기존 기본 `Seat` 직렬화 데이터는 새 구조에서 읽지 않으므로 새 데이터 폴더에서 시작한다.
 
-- Java 파일: main 138개, test 41개
-- 테스트: `mvn clean test` 기준 267개 통과
+- Java 파일: main 150개, test 43개
+- 테스트: `mvn clean test` 기준 283개 통과
 - 소스 주석: 0줄
 
 ## 주요 기능
 
-- 좌석 현황 조회 (빈좌석·예약·사용중·외출·퇴실정리중), 좌석 유형·수용 인원 표시 (오픈석·포커스룸·스터디룸·회의실)
-- 1~3층 38석 배치, 층·상태 필터와 이름 검색, 구역별 좌석 배치와 표시 수 요약
+- 좌석 현황 조회 (빈좌석·예약·사용중·외출·퇴실정리중), 좌석 유형·수용 인원 표시 (오픈석·포커스룸·스터디룸·회의실·라운지석·전화부스)
+- 1–3층 46석 배치, 층·상태 필터와 이름 검색, 상태에 따라 버튼이 켜지고 꺼지는 좌석 작업 패널
+- 시험기간 프리셋 (`-Dstudycafe.setup=exam`): 포커스룸 강화 48석 배치·시험기간 요금·기본 재고·할인 정책을 `CafeSetups` 레지스트리에서 선택
 - 좌석 예약·취소·연장 및 입실·퇴실·외출·복귀 처리, 예약 요금 계산
 - 음료 10종(커피·차·에이드·병음료) 주문·수량 및 제조·수령·취소 처리, 재고 차감·복원과 저재고 알림
 - 관리자 재고 변경, 부족 재고 표시와 변경 결과 안내 (재고 변경도 Command로 기록·되돌리기)
@@ -36,14 +37,15 @@
 
 | 패턴 | 적용 대상 |
 | --- | --- |
-| Singleton | `common.CafeConfig` — private 생성자 + Holder idiom으로 앱 설정(데이터 경로·초기 재고·저재고 기준·시간대·기본 배치·카페 이름)을 한 번만 읽는다. `DataStoreRegistry`는 경로별 `DataStore`와 잠금을 공유하는 일반 DI 컴포넌트이며, 전역 싱글턴이 아니라 `StudyCafeApp` 조립 지점에서 생성한다 |
-| State | `seat.state.SeatState`, `order.state.OrderState` — Context는 `state = state.전이()` 위임만 하며 분기 없음. 상태별 라벨·알림 종류·연장 가능 여부는 `SeatStatus`/`OrderStatus`가 답하고, `reset()`은 상태 전이가 아니라 Context의 관리자 연산으로 분리했다. `Seat.Snapshot`·`Order.Snapshot`은 `StatusSnapshot`을 공유하는 private 생성자 Memento라 임의 상태 주입이 컴파일 불가 |
-| Command | `core.command` — `Command`·`AbstractCommand`·`SnapshotCommand`(Template Method)·`CommandManager`(Invoker)·`MacroCommand`. `CommandBus`를 `CommandExecutor`·`CommandHistoryControl`·`CommandEvents`로 분리해 서비스는 실행 계약만 의존한다. 저장 트랜잭션은 `CommitHook`·`CommitGuard`, 이력은 `CommandHistory`, 통지는 `CommandNotifier`로 분리. 좌석·예약·주문 조립은 `SeatCommands`·`BookingCommands`·`OrderCommands`가 담당하고, `StockService`/`AdjustStockCommand`로 재고를 조정한다. `TimeGuardedCommand`와 `validateUndo/validateRedo`로 만료된 redo·undo를 거부 |
-| Observer | `notification.NotificationSubject` + `NotificationObserver` + `NotificationRegistry` + `Subscription` + `Recipient`(Member/Admin) — 구독 해제 `Subscription`, 독립 핸들, 옵저버 예외 격리. `Notification`이 `Recipient`를 직접 보유해 `memberId == null` 관례를 제거했고, `NotificationInbox`가 알림함과 지운 알림 tombstone을 캡슐화한다. `NotificationService`는 `notification` 패키지에 있고, `NotificationPublisher`로 발행 측이 구체 Subject에 의존하지 않는다. `CommandListener` + `CommandFileLogger`는 명령 생명주기용 별도 Observer로 조립 지점에서 연결한다 |
-| Strategy | `pricing` — `PricingStrategy.supports(TicketSelection)`로 `PricingService`가 적용 가능한 전략을 찾고, 정확히 하나만 매칭되도록 검증한다. `TicketSelection`은 sealed 계층이라 이용권 타입이 닫혀 있고, `HourlyStrategy`·`PeriodPassStrategy`는 `TicketTypeStrategy`를 상속해 계산 규칙만 구현한다. `PricingService`가 좌석 추가 요금을 한 번만 더한다 |
-| Decorator | `pricing.TimeDiscountDecorator` — `PricingStrategy`를 감싸 같은 계약을 유지하며, `DiscountPolicy`를 구현한 `NightPricingPolicy`·`WeekendPricingPolicy`·`HappyHourPricingPolicy`를 조합한다. `PricingQuote.discounted()`가 할인 계산과 정책 이름 합성을 담당해 데코레이터를 여러 겹 쌓아도 기반 전략은 그대로 유지된다 |
-| Factory Method | `seat.model.SeatFactory` — 추상 Product `Seat`를 `OpenSeat`·`FocusRoomSeat`·`StudyRoomSeat`·`MeetingRoomSeat`가 구현한다. 좌석 생성자는 패키지 내부에 두고, 각 팩토리는 private 생성자와 `INSTANCE`를 사용한다. 기본 배치는 `SeatLayout.standard()`에서 1~3층 38석으로 관리한다 |
-| Template Method | `core.command.AbstractCommand`·`SnapshotCommand`, `SeatFactory.createSeats`, `TicketTypeStrategy` — 실행 골격과 검증 흐름은 상위 타입이 고정하고 구체 동작만 하위 타입이 구현한다 |
+| State | `seat.state.SeatState`, `order.state.OrderState` — Context는 `state = state.전이()` 위임만 하며 분기 없음. 좌석과 주문 모두 ConcreteState의 `transitions()` 맵 하나에서 허용 연산과 다음 상태를 함께 선언해 `allows()`와 실제 전이가 같은 진실 공급원을 쓴다. `reset()`은 `RESET` 전이로 처리하고, 연장 가능 여부는 상태 변화가 없는 `allowsExtension()` 질의로 분리했다. 상태별 라벨은 `SeatStatus`/`OrderStatus`, 알림 종류는 `SeatState.dueNotice()`가 답한다 |
+| Command | `core.command` — `Command`·`AbstractCommand`·`SnapshotCommand`(실행 골격 고정)·`CommandManager`(Invoker)·`CommandTransaction`(트랜잭션 조정)·`MacroCommand`(복합 명령). `CommandBus`를 `CommandExecutor`·`CommandHistoryControl`·`CommandEvents`로 분리해 서비스는 실행 계약만 의존한다. 실행·undo·redo는 공통 트랜잭션 골격을 공유한다. `Command`의 기본 `validateExecute`/`validateUndo`를 모든 경로에서 호출하며 instanceof 분기를 쓰지 않는다. 저장 트랜잭션은 `CommitHook`·`CommitGuard`, 이력은 `CommandHistory`, 통지는 `CommandNotifier`로 분리. 좌석·예약·주문 조립은 `SeatCommands`·`BookingCommands`·`OrderCommands`가 담당하고, `StockService`/`AdjustStockCommand`로 재고를 조정한다. 가드 없는 서비스 경로는 패키지 내부로 제한하고 `CommandGuard.NONE`을 명시한다 |
+| Observer | `notification.NotificationSubject` + `NotificationObserver` + `NotificationRegistry` + `Subscription` + `Recipient`(Member/Admin) — 구독 해제 `Subscription`, 독립 핸들, 옵저버 예외 격리. `Notification`이 `Recipient`를 직접 보유해 `memberId == null` 관례를 제거했고, `NotificationInbox`가 알림함과 지운 알림 tombstone을 캡슐화한다. `NotificationPublisher`로 발행 측이 구체 Subject에 의존하지 않는다. `CommandListener` + `CommandFileLogger`는 명령 생명주기용 별도 Observer로 조립 지점에서 연결한다. 알림 후보 생성은 저장 트랜잭션과 묶기 위해 `NotificationCoordinator`가 명령 전후 상태를 비교하고, Subject는 전달만 담당한다 |
+| Strategy | `pricing` — `PricingStrategy.supports(TicketSelection)`로 `PricingService`가 적용 가능한 전략을 찾고, 정확히 하나만 매칭되도록 검증한다. `TicketSelection`은 sealed 계층이라 이용권 타입이 의도적으로 닫혀 있고, `HourlyStrategy`·`PeriodPassStrategy`는 `TicketTypeStrategy`를 상속해 계산 규칙만 구현한다. 같은 요청에 서로 다른 계산법을 갈아 끼우는 축은 `DiscountPolicy`(심야·주말·해피아워)이며, 두 축을 분리해 이용권 종류와 할인 조합을 독립적으로 확장한다. `PricingService`가 좌석 추가 요금을 한 번만 더한다 |
+| Decorator | `pricing.PricingDecorator`(추상 Decorator) → `pricing.TimeDiscountDecorator`(ConcreteDecorator) — `PricingDecorator`가 `PricingStrategy base`를 보유해 Component 연관을 형성하고, `TimeDiscountDecorator`가 `DiscountPolicy`를 적용한다. `NightPricingPolicy`·`WeekendPricingPolicy`·`HappyHourPricingPolicy`·`WeekdayOnlyDiscountDecorator`를 조합하며, 같은 할인이 겹치면 `PricingStrategies.withStackedDiscounts()`에 전달한 순서대로 누적한다(토요일 심야 3000원 → 심야 20% → 2400원 → 주말 10% → 2160원). 순서에 따라 정수 나눗셈 결과가 달라지는 점은 테스트로 고정했다. 평일 조건은 `WeekdayOnlyDiscountDecorator` 래퍼로 분리해 해피아워 정책이 주말을 알 필요가 없다. 할인율 검증은 `DiscountPolicy.requirePercent()` 한 곳에 모았고, `PricingQuote.discounted()`가 할인 계산과 정책 이름 합성을 담당한다. 좌석 추가 요금은 할인 대상이 아니라 할인 후 금액에 더한다 |
+| Factory Method | `seat.model.SeatFactory` — 추상 Product `Seat`를 `OpenSeat`·`FocusRoomSeat`·`StudyRoomSeat`·`MeetingRoomSeat`·`LoungeSeat`·`PhoneBoothSeat`가 구현하고, 좌석 종류마다 예약 가능 시간 규칙(`minReservationHours`/`maxReservationHours`)이 다르다. 좌석 생성자는 패키지 내부에 두고, 각 팩토리는 private 생성자와 `INSTANCE`를 사용한다. 기본 배치는 `SeatLayout.standard()` 46석, 시험기간 배치는 `SeatLayout.exam()` 48석이다. 저장된 운영 스냅샷이 있으면 기존 좌석 배치를 복원하므로 setup 변경은 새 데이터 폴더에서 적용된다 |
+| Singleton | 좌석·주문 상태 10종과 `*SeatFactory` 6종은 private 생성자 + `public static final INSTANCE` + `readResolve()`를 갖춘 무상태 싱글턴이다. `DataStoreRegistry`는 `instance()`로 프로세스 단일 인스턴스를 보장해 경로별 `DataStore`와 락 캐시를 공유한다. `Recipient.Admin`은 enum 싱글턴이다. `CommandManager`·`CafeSession` 같은 상태 보유 객체는 싱글턴으로 만들지 않고 `StudyCafeApp`에서 주입한다 |
+
+카페 운영 프리셋(평상시·시험기간)은 패턴으로 포장하지 않고 `common.CafeSetup` record와 `common.CafeSetups` 레지스트리로 관리한다. `CafeConfig.load(...)`가 `-Dstudycafe.setup` 값을 받아 좌석 배치·요금표·초기 재고·할인 정책 목록을 한 번에 고르며, 설정은 `StudyCafeApp` 조립 지점에서 생성해 생성자 주입한다.
 
 ## 협업 방식
 
@@ -96,4 +98,4 @@ try {
 
 초기 재고를 지정하지 않은 상품은 재고 0개로 처리한다. 특정 상품은 `-Dstudycafe.stock.LATTE=5`처럼 지정할 수 있다. 이미 저장된 상품 재고가 초기값보다 우선한다. 부족 알림 기준의 기본값은 2개다. 데이터 폴더에는 좌석·예약·사용자·주문·재고·알림이 한 저장본(`generation-*`)으로 기록된다.
 
-좌석 유형(오픈석·포커스룸·스터디룸·회의실)은 최초 실행 시 만들어지는 1~3층 38석 기본 배치에 반영된다. 기존 기본 `Seat` 직렬화 데이터는 새 추상 Product 구조와 호환되지 않으므로 `data/generation-*`를 비우고 새로 시작한다. 데이터 경로는 신뢰할 수 있는 로컬 폴더를 사용한다. 카페 이름과 시간대는 각각 `-Dstudycafe.name`, `-Dstudycafe.zone`으로 바꿀 수 있다.
+좌석 유형(오픈석·포커스룸·스터디룸·회의실·라운지석·전화부스)은 최초 실행 시 만들어지는 1–3층 46석 기본 배치에 반영된다. 기존 기본 `Seat` 직렬화 데이터는 새 추상 Product 구조와 호환되지 않으므로 `data/generation-*`를 비우고 새로 시작한다. 데이터 경로는 신뢰할 수 있는 로컬 폴더를 사용한다. 카페 이름과 시간대는 각각 `-Dstudycafe.name`, `-Dstudycafe.zone`으로 바꿀 수 있다.

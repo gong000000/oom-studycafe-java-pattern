@@ -11,9 +11,7 @@ public record NightPricingPolicy(ZoneId zone, LocalTime startsAt, LocalTime ends
         if (zone == null || startsAt == null || endsAt == null || startsAt.equals(endsAt)) {
             throw new IllegalArgumentException("심야 시간대의 시작, 종료, 시간대가 필요합니다.");
         }
-        if (discountPercent < 0 || discountPercent > 100) {
-            throw new IllegalArgumentException("할인율은 0~100%여야 합니다.");
-        }
+        discountPercent = DiscountPolicy.requirePercent(discountPercent);
     }
 
     @Override

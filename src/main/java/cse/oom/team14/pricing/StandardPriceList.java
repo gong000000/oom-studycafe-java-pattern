@@ -29,6 +29,21 @@ public final class StandardPriceList implements PriceList {
         return new StandardPriceList(hourly, weekly);
     }
 
+    public static StandardPriceList exam() {
+        Map<Integer, Long> hourly = new LinkedHashMap<>();
+        hourly.put(2, 2_500L);
+        hourly.put(3, 3_500L);
+        hourly.put(4, 4_500L);
+        hourly.put(6, 5_500L);
+        hourly.put(9, 7_500L);
+        hourly.put(12, 9_000L);
+        Map<Integer, Long> weekly = new LinkedHashMap<>();
+        weekly.put(4, 100_000L);
+        weekly.put(8, 190_000L);
+        weekly.put(12, 270_000L);
+        return new StandardPriceList(hourly, weekly);
+    }
+
     @Override public List<Integer> singleUseHours() { return List.copyOf(singleUse.keySet()); }
     @Override public List<Integer> periodPassWeeks() { return List.copyOf(periodPass.keySet()); }
 

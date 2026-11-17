@@ -2,11 +2,12 @@ package cse.oom.team14.ui;
 
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.pricing.PriceList;
+import cse.oom.team14.seat.model.Seat;
+import cse.oom.team14.seat.state.SeatOperation;
 import java.awt.BorderLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
-import java.util.ArrayList;
-import java.util.List;
+import java.time.ZoneId;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -33,17 +34,32 @@ final class SeatActionPanel extends JPanel {
     private final JLabel selected = new JLabel("좌석을 클릭하세요");
     private final JLabel reservation = new JLabel(" ");
     private final JLabel save = new JLabel(" ");
-    private final List<JButton> memberActions = new ArrayList<>();
-    private final List<JButton> managerActions = new ArrayList<>();
-    private final List<JButton> loginActions = new ArrayList<>();
+    private final JButton reserveButton;
+    private final JButton checkInButton;
+    private final JButton goOutButton;
+    private final JButton backButton;
+    private final JButton checkOutButton;
+    private final JButton cancelButton;
+    private final JButton extendButton;
+    private final JButton cleanButton;
+    private final JButton undoButton;
+    private final JButton redoButton;
+    private final JButton saveButton;
+    private final JButton resetButton;
+    private Seat seat;
+    private boolean customer;
+    private boolean manager;
+    private boolean loggedIn;
 
-    SeatActionPanel(PriceList prices, Actions actions, Consumer<Runnable> guard, Runnable onSelectionChanged) {
+    SeatActionPanel(PriceList prices, ZoneId zone, Actions actions, Consumer<Runnable> guard,
+                     Runnable onSelectionChanged) {
         super(new BorderLayout(4, 4));
         if (prices == null) throw new IllegalArgumentException("prices must not be null");
+        if (zone == null) throw new IllegalArgumentException("zone must not be null");
         if (actions == null) throw new IllegalArgumentException("actions must not be null");
         if (guard == null) throw new IllegalArgumentException("guard must not be null");
         if (onSelectionChanged == null) throw new IllegalArgumentException("onSelectionChanged must not be null");
-        this.bookingBar = new BookingBar(prices, onSelectionChanged);
+        this.bookingBar = new BookingBar(prices, zone, onSelectionChanged);
         setBorder(BorderFactory.createTitledBorder("선택한 좌석 작업"));
         selected.setFont(new Font("SansSerif", Font.BOLD, 14));
 
@@ -56,26 +72,27 @@ final class SeatActionPanel extends JPanel {
         add(north, BorderLayout.NORTH);
 
         JPanel seatActions = new JPanel(new GridLayout(1, 0, 6, 6));
-        addAction(seatActions, memberActions, "예약하기", actions::reserve, guard);
-        addAction(seatActions, memberActions, "입실하기", actions::checkIn, guard);
-        addAction(seatActions, memberActions, "외출하기", actions::goOut, guard);
-        addAction(seatActions, memberActions, "복귀하기", actions::back, guard);
-        addAction(seatActions, memberActions, "퇴실하기", actions::checkOut, guard);
-        addAction(seatActions, loginActions, "예약취소", actions::cancel, guard);
-        addAction(seatActions, loginActions, "연장", actions::extend, guard);
-        addAction(seatActions, managerActions, "청소완료", actions::clean, guard);
+        reserveButton = addAction(seatActions, "예약하기", actions::reserve, guard);
+        checkInButton = addAction(seatActions, "입실하기", actions::checkIn, guard);
+        goOutButton = addAction(seatActions, "외출하기", actions::goOut, guard);
+        backButton = addAction(seatActions, "복귀하기", actions::back, guard);
+        checkOutButton = addAction(seatActions, "퇴실하기", actions::checkOut, guard);
+        cancelButton = addAction(seatActions, "예약취소", actions::cancel, guard);
+        extendButton = addAction(seatActions, "연장", actions::extend, guard);
+        cleanButton = addAction(seatActions, "청소완료", actions::clean, guard);
 
         JPanel globalActions = new JPanel(new GridLayout(1, 4, 6, 6));
-        addAction(globalActions, loginActions, "되돌리기(Undo)", actions::undo, guard);
-        addAction(globalActions, loginActions, "다시실행(Redo)", actions::redo, guard);
-        addAction(globalActions, managerActions, "저장하기", actions::save, guard);
-        addAction(globalActions, managerActions, "좌석 초기화", actions::resetSeats, guard);
+        undoButton = addAction(globalActions, "되돌리기(Undo)", actions::undo, guard);
+        redoButton = addAction(globalActions, "다시실행(Redo)", actions::redo, guard);
+        saveButton = addAction(globalActions, "저장하기", actions::save, guard);
+        resetButton = addAction(globalActions, "좌석 초기화", actions::resetSeats, guard);
 
         JPanel actionsPanel = new JPanel(new GridLayout(2, 1, 6, 6));
         actionsPanel.add(seatActions);
         actionsPanel.add(globalActions);
         add(actionsPanel, BorderLayout.CENTER);
         add(save, BorderLayout.SOUTH);
+        refreshButtons();
     }
 
     BookingBar bookingBar() {
@@ -83,17 +100,18 @@ final class SeatActionPanel extends JPanel {
     }
 
     void setMember(Member member) {
-        boolean manager = member != null && member.isAdmin();
-        boolean customer = member != null && !manager;
-        setEnabled(memberActions, customer);
-        setEnabled(managerActions, manager);
-        setEnabled(loginActions, member != null);
+        manager = member != null && member.isAdmin();
+        customer = member != null && !manager;
+        loggedIn = member != null;
         bookingBar.setBookingEnabled(customer);
+        refreshButtons();
     }
 
-    void setSelected(String text, String reservationText) {
+    void setSelected(String text, String reservationText, Seat selectedSeat) {
         selected.setText(text);
         reservation.setText(reservationText);
+        seat = selectedSeat;
+        refreshButtons();
     }
 
     void setSaveText(String text) {
@@ -104,15 +122,29 @@ final class SeatActionPanel extends JPanel {
         bookingBar.showQuote(text);
     }
 
-    private static void addAction(JPanel panel, List<JButton> actions, String label,
-                                  Runnable action, Consumer<Runnable> guard) {
+    private void refreshButtons() {
+        reserveButton.setEnabled(customer && can(SeatOperation.RESERVE));
+        checkInButton.setEnabled(customer && can(SeatOperation.CHECK_IN));
+        goOutButton.setEnabled(customer && can(SeatOperation.GO_OUT));
+        backButton.setEnabled(customer && can(SeatOperation.BACK));
+        checkOutButton.setEnabled(customer && can(SeatOperation.CHECK_OUT));
+        cancelButton.setEnabled(loggedIn && can(SeatOperation.CANCEL));
+        extendButton.setEnabled(loggedIn && seat != null && seat.allowsExtension());
+        cleanButton.setEnabled(manager && can(SeatOperation.CLEAN));
+        undoButton.setEnabled(loggedIn);
+        redoButton.setEnabled(loggedIn);
+        saveButton.setEnabled(manager);
+        resetButton.setEnabled(manager);
+    }
+
+    private boolean can(SeatOperation operation) {
+        return seat != null && seat.can(operation);
+    }
+
+    private static JButton addAction(JPanel panel, String label, Runnable action, Consumer<Runnable> guard) {
         JButton button = new JButton(label);
         button.addActionListener(e -> guard.accept(action));
         panel.add(button);
-        actions.add(button);
-    }
-
-    private static void setEnabled(List<JButton> actions, boolean enabled) {
-        actions.forEach(button -> button.setEnabled(enabled));
+        return button;
     }
 }

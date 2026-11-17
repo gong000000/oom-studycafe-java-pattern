@@ -1,7 +1,6 @@
 package cse.oom.team14.pricing;
 
 import java.time.Duration;
-import java.util.Optional;
 
 public final class TicketSelections {
     private TicketSelections() {
@@ -16,6 +15,6 @@ public final class TicketSelections {
         if (weeks <= 0) throw new IllegalArgumentException("이용권 기간이 필요합니다.");
         if (period == null) throw new IllegalArgumentException("예약 구간이 필요합니다.");
         TimeRange validity = new TimeRange(period.start(), period.start().plus(Duration.ofDays(7L * weeks)));
-        return new TicketSelection.PeriodPass("pass-" + weeks + "w-" + memberId, weeks, validity, Optional.empty());
+        return new TicketSelection.PeriodPass("pass-" + weeks + "w-" + memberId, weeks, validity);
     }
 }

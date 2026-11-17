@@ -91,12 +91,10 @@ class OrderStateTest {
     }
 
     @Test
-    void onlyCanceledOrdersReleaseTheirStock() {
+    void receivedStatusTracksCancellation() {
         Order o = newOrder();
-        assertTrue(o.holdsStock());
         assertTrue(o.isReceived());
         o.cancel();
-        assertFalse(o.holdsStock());
         assertFalse(o.isReceived());
     }
 
@@ -139,6 +137,24 @@ class OrderStateTest {
         IllegalStateException e = assertThrows(IllegalStateException.class, o::pickUp);
         assertTrue(e.getMessage().contains("접수"));
         assertTrue(e.getMessage().contains("수령"));
+    }
+
+    @Test
+    void everyStateAllowsExactlyItsOwnOperations() {
+        record Expected(OrderState state, java.util.Set<OrderOperation> operations) { }
+        java.util.List<Expected> cases = java.util.List.of(
+                new Expected(ReceivedState.INSTANCE, java.util.Set.of(
+                        OrderOperation.START_PREPARING, OrderOperation.CANCEL)),
+                new Expected(PreparingState.INSTANCE, java.util.Set.of(OrderOperation.FINISH_PREPARING)),
+                new Expected(ReadyState.INSTANCE, java.util.Set.of(OrderOperation.PICK_UP)),
+                new Expected(PickedUpState.INSTANCE, java.util.Set.of()),
+                new Expected(CanceledState.INSTANCE, java.util.Set.of()));
+        for (Expected expected : cases) {
+            for (OrderOperation operation : OrderOperation.values()) {
+                assertEquals(expected.operations().contains(operation), expected.state().allows(operation),
+                        expected.state().status() + " " + operation);
+            }
+        }
     }
 
     @Test

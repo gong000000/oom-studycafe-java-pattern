@@ -1,16 +1,28 @@
 package cse.oom.team14.order.state;
 
 import cse.oom.team14.core.state.IllegalTransition;
+import java.util.Map;
+import java.util.function.Supplier;
 
 public abstract class AbstractOrderState implements OrderState {
     private static final long serialVersionUID = 1L;
 
-    protected final OrderState illegal(String action) {
-        throw IllegalTransition.of(status().label(), action);
+    protected abstract Map<OrderOperation, Supplier<OrderState>> transitions();
+
+    @Override public OrderState startPreparing()  { return next(OrderOperation.START_PREPARING); }
+    @Override public OrderState finishPreparing() { return next(OrderOperation.FINISH_PREPARING); }
+    @Override public OrderState pickUp()          { return next(OrderOperation.PICK_UP); }
+    @Override public OrderState cancel()          { return next(OrderOperation.CANCEL); }
+
+    @Override
+    public boolean allows(OrderOperation operation) {
+        if (operation == null) throw new IllegalArgumentException("operation must not be null");
+        return transitions().containsKey(operation);
     }
 
-    @Override public OrderState startPreparing()  { return illegal("조리 시작"); }
-    @Override public OrderState finishPreparing() { return illegal("조리 완료 처리"); }
-    @Override public OrderState pickUp()          { return illegal("수령"); }
-    @Override public OrderState cancel()          { return illegal("주문 취소"); }
+    private OrderState next(OrderOperation operation) {
+        Supplier<OrderState> next = transitions().get(operation);
+        if (next == null) throw IllegalTransition.of(status().label(), operation.label());
+        return next.get();
+    }
 }

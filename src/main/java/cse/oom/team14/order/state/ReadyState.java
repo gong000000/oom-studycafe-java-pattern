@@ -1,7 +1,12 @@
 package cse.oom.team14.order.state;
 
+import java.util.Map;
+import java.util.function.Supplier;
+
 public final class ReadyState extends AbstractOrderState {
     private static final long serialVersionUID = 1L;
+    private static final Map<OrderOperation, Supplier<OrderState>> TRANSITIONS =
+            Map.of(OrderOperation.PICK_UP, () -> PickedUpState.INSTANCE);
 
     public static final ReadyState INSTANCE = new ReadyState();
 
@@ -10,5 +15,5 @@ public final class ReadyState extends AbstractOrderState {
     private Object readResolve() { return INSTANCE; }
 
     @Override public OrderStatus status() { return OrderStatus.READY; }
-    @Override public OrderState pickUp() { return PickedUpState.INSTANCE; }
+    @Override protected Map<OrderOperation, Supplier<OrderState>> transitions() { return TRANSITIONS; }
 }

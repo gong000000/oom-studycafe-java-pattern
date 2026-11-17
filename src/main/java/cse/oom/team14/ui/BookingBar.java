@@ -1,6 +1,5 @@
 package cse.oom.team14.ui;
 
-import cse.oom.team14.common.CafeConfig;
 import cse.oom.team14.pricing.PriceList;
 import cse.oom.team14.pricing.TicketSelection;
 import cse.oom.team14.pricing.TicketSelections;
@@ -25,7 +24,6 @@ import javax.swing.JTextField;
 
 final class BookingBar extends JPanel {
     private static final long serialVersionUID = 1L;
-    static final ZoneId STORE_ZONE = CafeConfig.getInstance().zone();
     static final DateTimeFormatter STORE_TIME = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm")
             .withResolverStyle(ResolverStyle.STRICT);
 
@@ -33,13 +31,17 @@ final class BookingBar extends JPanel {
         @Override public String toString() { return label; }
     }
 
+    private final ZoneId zone;
+
     private final JTextField startField = new JTextField(16);
     private final JComboBox<TicketChoice> ticketCombo = new JComboBox<>();
     private final JComboBox<Integer> hoursCombo = new JComboBox<>();
     private final JLabel quoteLabel = new JLabel("예상 요금: -");
 
-    BookingBar(PriceList prices, Runnable onSelectionChanged) {
+    BookingBar(PriceList prices, ZoneId zone, Runnable onSelectionChanged) {
         super(new FlowLayout(FlowLayout.RIGHT, 6, 2));
+        if (zone == null) throw new IllegalArgumentException("zone must not be null");
+        this.zone = zone;
         List<TicketChoice> choices = new ArrayList<>();
         choices.add(new TicketChoice("1회 이용권", 0));
         for (int weeks : prices.periodPassWeeks()) {
@@ -88,7 +90,7 @@ final class BookingBar extends JPanel {
         try {
             Instant start = entered.isEmpty()
                     ? Instant.now().truncatedTo(ChronoUnit.MINUTES)
-                    : LocalDateTime.parse(entered, STORE_TIME).atZone(STORE_ZONE).toInstant();
+                    : LocalDateTime.parse(entered, STORE_TIME).atZone(zone).toInstant();
             return new TimeRange(start, start.plus(hours, ChronoUnit.HOURS));
         } catch (DateTimeParseException ex) {
             throw new IllegalArgumentException("시작 시각은 yyyy-MM-dd HH:mm 형식으로 입력하세요. 비우면 지금 예약합니다.");

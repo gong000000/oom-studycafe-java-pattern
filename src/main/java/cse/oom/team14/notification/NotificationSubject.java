@@ -1,7 +1,7 @@
 package cse.oom.team14.notification;
 
+import cse.oom.team14.core.event.ListenerList;
 import java.util.Objects;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -10,7 +10,7 @@ public final class NotificationSubject implements NotificationPublisher, Notific
 
     private record SubscriptionRecord(Recipient recipient, NotificationObserver observer) { }
 
-    private final CopyOnWriteArrayList<SubscriptionRecord> subscriptions = new CopyOnWriteArrayList<>();
+    private final ListenerList<SubscriptionRecord> subscriptions = new ListenerList<>();
 
     @Override
     public Subscription subscribe(Recipient recipient, NotificationObserver observer) {
@@ -32,16 +32,14 @@ public final class NotificationSubject implements NotificationPublisher, Notific
 
     @Override
     public void publish(Notification notification) {
-        boolean matched = false;
-        for (SubscriptionRecord subscription : subscriptions) {
-            if (!subscription.recipient().equals(notification.recipient())) continue;
-            matched = true;
-            try {
-                subscription.observer().onNotification(notification);
-            } catch (RuntimeException ex) {
-                LOG.log(Level.WARNING, "알림 전달 실패: " + notification.type(), ex);
-            }
+        Objects.requireNonNull(notification, "notification");
+        int matched = subscriptions.fire(
+                record -> record.recipient().equals(notification.recipient()),
+                record -> record.observer().onNotification(notification),
+                (record, failure) -> LOG.log(Level.WARNING,
+                        "알림 전달 실패: " + notification.type(), failure));
+        if (matched == 0) {
+            LOG.log(Level.INFO, "구독 중인 수신자가 없어 보류된 알림: {0}", notification.type());
         }
-        if (!matched) LOG.log(Level.INFO, "접속 중인 수신자가 없어 보관한 알림: {0}", notification.type());
     }
 }

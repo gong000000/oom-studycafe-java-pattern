@@ -3,6 +3,7 @@ package cse.oom.team14.ui;
 import cse.oom.team14.notification.Notification;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.time.ZoneId;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -16,9 +17,11 @@ final class NotificationPanel extends JPanel {
     private final JTextArea area = textArea();
     private final JButton clear = new JButton("알림 지우기");
 
-    NotificationPanel(Runnable onClear) {
+    NotificationPanel(ZoneId zone, Runnable onClear) {
         super(new BorderLayout(4, 4));
+        if (zone == null) throw new IllegalArgumentException("zone must not be null");
         if (onClear == null) throw new IllegalArgumentException("onClear must not be null");
+        this.zone = zone;
         setBorder(BorderFactory.createTitledBorder("알림"));
         JPanel header = new JPanel(new BorderLayout(4, 4));
         header.add(status, BorderLayout.WEST);
@@ -30,6 +33,8 @@ final class NotificationPanel extends JPanel {
         add(new JScrollPane(area), BorderLayout.CENTER);
         setClearEnabled(false);
     }
+
+    private final ZoneId zone;
 
     void setNotifications(List<Notification> notifications) {
         if (notifications == null || notifications.isEmpty()) {
@@ -53,8 +58,8 @@ final class NotificationPanel extends JPanel {
         clear.setEnabled(enabled);
     }
 
-    private static String formatTime(Notification notification) {
-        return BookingBar.STORE_TIME.format(notification.occurredAt().atZone(BookingBar.STORE_ZONE));
+    private String formatTime(Notification notification) {
+        return BookingBar.STORE_TIME.format(notification.occurredAt().atZone(zone));
     }
 
     private static JTextArea textArea() {

@@ -71,7 +71,7 @@ class OperationalSnapshotTest {
     void ignoresIncompleteStagingAndReadsLegacyFilesBeforeMigration() throws Exception {
         FileDataStore store = new FileDataStore(directory);
         Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
-        store.saveSeats(List.of(seat));
+        LegacyDataFiles.write(directory, "seats.dat", List.of(seat));
         Files.createFile(directory.resolve("members.dat"));
         Path staging = Files.createDirectory(directory.resolve(".pending-abandoned"));
         Files.createFile(staging.resolve("seats.dat"));
@@ -89,7 +89,6 @@ class OperationalSnapshotTest {
 
         assertThrows(IOException.class, () ->
                 second.saveOperationalSnapshot(snapshot(1, new Member("m1", "두 번째", "010-1111-2222")), 0));
-        assertThrows(IOException.class, () -> second.saveSeats(List.of()));
         assertEquals("첫 번째", second.loadOperationalSnapshot().orElseThrow().members().getFirst().getName());
     }
 

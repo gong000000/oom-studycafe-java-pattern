@@ -44,7 +44,7 @@ class CafeSessionTest {
     @Test
     void anEmptyStoreStartsWithTheDefaultLayout() throws Exception {
         withTempSession((session, store) -> {
-            assertEquals(38, session.seats().size());
+            assertEquals(46, session.seats().size());
             assertTrue(session.seats().get(0).isEmpty());
         });
     }
@@ -58,7 +58,7 @@ class CafeSessionTest {
             CafeSession reopened = CafeSession.open(store, SeatLayout.standard());
 
             assertEquals("예약", reopened.seats().get(0).getStateName());
-            assertEquals(38, reopened.seats().size());
+            assertEquals(46, reopened.seats().size());
         });
     }
 
@@ -101,7 +101,7 @@ class CafeSessionTest {
     @Test
     void stockCanBeAdjustedAndIsRestored() throws Exception {
         withTempSession((session, store) -> {
-            session.inventory().replace(Map.of(Drink.LATTE, 7));
+            session.inventory().restore(Map.of(Drink.LATTE, 7));
             session.save();
 
             assertEquals(7, session.stock().get(Drink.LATTE));

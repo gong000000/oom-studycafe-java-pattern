@@ -1,5 +1,6 @@
 package cse.oom.team14.booking;
 
+import cse.oom.team14.core.command.CommandGuard;
 import cse.oom.team14.pricing.TimeRange;
 import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.reservation.model.ReservationBook;
@@ -64,5 +65,34 @@ public final class ReservationPolicy {
         if (!clock.instant().isBefore(period.end())) {
             throw new IllegalStateException("종료된 예약은 복원할 수 없습니다.");
         }
+    }
+
+    CommandGuard forReserve(TimeRange period) {
+        return CommandGuard.of(() -> requireUnexpired(period), () -> { });
+    }
+
+    CommandGuard forCancel(Seat seat, Reservation reservation) {
+        return CommandGuard.of(() -> {
+            requireSame(seat, reservation);
+            requireBeforeStart(reservation);
+        }, () -> requireUnexpired(reservation.period()));
+    }
+
+    CommandGuard forCheckIn(Seat seat, Reservation reservation) {
+        return CommandGuard.of(() -> {
+            requireSame(seat, reservation);
+            requireWithin(reservation);
+        }, () -> requireUnexpired(reservation.period()));
+    }
+
+    CommandGuard forExtend(Seat seat, Reservation current) {
+        return CommandGuard.of(() -> requireExtendable(seat, current),
+                () -> requireUnexpired(current.period()));
+    }
+
+    CommandGuard forAdminCancel(Optional<Reservation> reservation) {
+        if (reservation == null) throw new IllegalArgumentException("reservation must not be null");
+        return reservation.map(current -> CommandGuard.of(() -> { }, () -> requireUnexpired(current.period())))
+                .orElse(CommandGuard.NONE);
     }
 }

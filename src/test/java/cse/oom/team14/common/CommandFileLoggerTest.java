@@ -28,13 +28,9 @@ class CommandFileLoggerTest {
             lines.add(line);
         }
         @Override public List<String> readCommandLog() { return lines; }
-        @Override public void saveSeats(List<Seat> seats) { }
         @Override public List<Seat> loadSeats() { return new ArrayList<>(); }
-        @Override public void saveMembers(List<Member> members) { }
         @Override public List<Member> loadMembers() { return new ArrayList<>(); }
-        @Override public void saveOrders(List<Order> orders) { }
         @Override public List<Order> loadOrders() { return new ArrayList<>(); }
-        @Override public void saveReservations(List<Reservation> reservations) { }
         @Override public List<Reservation> loadReservations() { return new ArrayList<>(); }
         @Override public java.util.Optional<OperationalSnapshot> loadOperationalSnapshot() { return java.util.Optional.empty(); }
         @Override public void saveOperationalSnapshot(OperationalSnapshot snapshot, long expectedRevision) { }

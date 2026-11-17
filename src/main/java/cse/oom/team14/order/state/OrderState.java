@@ -9,4 +9,6 @@ public interface OrderState extends Serializable {
     OrderState finishPreparing();
     OrderState pickUp();
     OrderState cancel();
+
+    boolean allows(OrderOperation operation);
 }

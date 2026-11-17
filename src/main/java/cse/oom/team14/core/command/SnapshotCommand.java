@@ -36,7 +36,7 @@ public abstract class SnapshotCommand<S> extends AbstractCommand {
     }
 
     @Override
-    public String getDescription() {
+    public final String getDescription() {
         return subject() + " — " + label;
     }
 }

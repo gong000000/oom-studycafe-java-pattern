@@ -1,15 +1,17 @@
 package cse.oom.team14.order.model;
 
+import cse.oom.team14.core.state.Restorable;
 import java.util.EnumMap;
 import java.util.Map;
 
-public final class Inventory {
+public final class Inventory implements Restorable<Map<Drink, Integer>> {
     private final EnumMap<Drink, Integer> stock = new EnumMap<>(Drink.class);
 
     public Inventory(Map<Drink, Integer> initial) {
-        replace(initial == null ? Map.of() : initial);
+        restore(initial == null ? Map.of() : initial);
     }
 
+    @Override
     public Map<Drink, Integer> snapshot() {
         return Map.copyOf(stock);
     }
@@ -33,7 +35,8 @@ public final class Inventory {
         stock.merge(drink, quantity, Math::addExact);
     }
 
-    public void replace(Map<Drink, Integer> next) {
+    @Override
+    public void restore(Map<Drink, Integer> next) {
         if (next == null) throw new IllegalArgumentException("stock must not be null");
         EnumMap<Drink, Integer> copy = new EnumMap<>(Drink.class);
         for (Map.Entry<Drink, Integer> entry : next.entrySet()) {

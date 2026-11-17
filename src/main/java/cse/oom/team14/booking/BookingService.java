@@ -1,6 +1,7 @@
 package cse.oom.team14.booking;
 
 import cse.oom.team14.booking.command.BookingCommands;
+import cse.oom.team14.core.command.CommandGuard;
 import cse.oom.team14.core.command.CommandExecutor;
 import cse.oom.team14.pricing.PriceQuoter;
 import cse.oom.team14.pricing.PricingQuote;
@@ -69,48 +70,38 @@ public final class BookingService {
     }
 
     private Reservation createReservation(String memberId, Seat seat, TimeRange period, TicketSelection selection) {
+        seat.validateReservationMinutes(ChronoUnit.MINUTES.between(period.start(), period.end()));
         PricingQuote quote = quote(seat, period, selection);
         Reservation reservation = new Reservation(memberId, seat.getSeatKey(), period, quote.charge());
-        policy.requireUnexpired(period);
-        commands.execute(BookingCommands.reserve(seat, book, reservation, () -> policy.requireUnexpired(period)));
+        CommandGuard guard = policy.forReserve(period);
+        commands.execute(BookingCommands.reserve(seat, book, reservation, guard));
         return reservation;
     }
 
-    public void cancel(Seat seat) {
-        commands.execute(BookingCommands.cancel(seat, book));
+    void cancel(Seat seat) {
+        commands.execute(BookingCommands.cancel(seat, book, CommandGuard.NONE));
     }
 
     public void cancel(String memberId, Seat seat) {
         Reservation reservation = policy.requireOwned(memberId, seat);
-        Runnable check = () -> {
-            policy.requireSame(seat, reservation);
-            policy.requireBeforeStart(reservation);
-        };
-        check.run();
-        commands.execute(BookingCommands.cancel(seat, book, check,
-                () -> policy.requireUnexpired(reservation.period())));
+        CommandGuard guard = policy.forCancel(seat, reservation);
+        commands.execute(BookingCommands.cancel(seat, book, guard));
     }
 
     public void cancelAsAdmin(Seat seat) {
         Optional<Reservation> reservation = find(seat);
-        Runnable undoCheck = reservation.isPresent()
-                ? () -> policy.requireUnexpired(reservation.get().period()) : () -> { };
-        commands.execute(BookingCommands.cancelAsAdmin(seat, book, reservation, undoCheck));
+        commands.execute(BookingCommands.cancelAsAdmin(seat, book, reservation,
+                policy.forAdminCancel(reservation)));
     }
 
-    public void checkIn(Seat seat) {
-        commands.execute(BookingCommands.checkIn(seat));
+    void checkIn(Seat seat) {
+        commands.execute(BookingCommands.checkIn(seat, CommandGuard.NONE));
     }
 
     public void checkIn(String memberId, Seat seat) {
         Reservation reservation = policy.requireOwned(memberId, seat);
-        Runnable check = () -> {
-            policy.requireSame(seat, reservation);
-            policy.requireWithin(reservation);
-        };
-        check.run();
-        commands.execute(BookingCommands.checkIn(seat, check,
-                () -> policy.requireUnexpired(reservation.period())));
+        CommandGuard guard = policy.forCheckIn(seat, reservation);
+        commands.execute(BookingCommands.checkIn(seat, guard));
     }
 
     public void goOut(String memberId, Seat seat) {
@@ -138,19 +129,18 @@ public final class BookingService {
 
     private void extend(Seat seat, Reservation current, int minutes) {
         if (minutes <= 0) throw new IllegalArgumentException("연장 시간은 1분 이상이어야 합니다.");
-        Runnable check = () -> policy.requireExtendable(seat, current);
-        check.run();
+        CommandGuard guard = policy.forExtend(seat, current);
         TimeRange extended = new TimeRange(current.period().start(),
                 current.period().end().plus(minutes, ChronoUnit.MINUTES));
+        seat.validateReservationMinutes(ChronoUnit.MINUTES.between(extended.start(), extended.end()));
         Reservation updated = new Reservation(current.memberId(), current.seatKey(), extended,
                 current.charge(), current.id());
-        commands.execute(BookingCommands.extend(book, current, updated, check,
-                () -> policy.requireUnexpired(current.period())));
+        commands.execute(BookingCommands.extend(book, current, updated, guard));
     }
 
-    public void goOut(Seat seat)    { commands.execute(BookingCommands.goOut(seat)); }
-    public void back(Seat seat)     { commands.execute(BookingCommands.back(seat)); }
-    public void checkOut(Seat seat) { commands.execute(BookingCommands.checkOut(seat, book)); }
+    void goOut(Seat seat)    { commands.execute(BookingCommands.goOut(seat)); }
+    void back(Seat seat)     { commands.execute(BookingCommands.back(seat)); }
+    void checkOut(Seat seat) { commands.execute(BookingCommands.checkOut(seat, book)); }
     public void clean(Seat seat)    { commands.execute(BookingCommands.clean(seat)); }
 
     public void resetSeats(List<Seat> seats) {

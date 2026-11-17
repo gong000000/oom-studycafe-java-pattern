@@ -3,7 +3,7 @@ package cse.oom.team14;
 import cse.oom.team14.booking.BookingService;
 import cse.oom.team14.booking.ReservationPolicy;
 import cse.oom.team14.common.CafeConfig;
-import cse.oom.team14.common.CafeOperations;
+import cse.oom.team14.common.NotificationCoordinator;
 import cse.oom.team14.common.DataStore;
 import cse.oom.team14.common.DataStoreRegistry;
 import cse.oom.team14.common.CommandFileLogger;
@@ -15,23 +15,19 @@ import cse.oom.team14.notification.NotificationService;
 import cse.oom.team14.notification.NotificationSubject;
 import cse.oom.team14.order.OrderService;
 import cse.oom.team14.order.StockService;
-import cse.oom.team14.pricing.HappyHourPricingPolicy;
 import cse.oom.team14.pricing.HourlyStrategy;
-import cse.oom.team14.pricing.NightPricingPolicy;
 import cse.oom.team14.pricing.PeriodPassStrategy;
 import cse.oom.team14.pricing.PriceList;
+import cse.oom.team14.pricing.PricingStrategies;
 import cse.oom.team14.pricing.PricingService;
 import cse.oom.team14.pricing.PricingStrategy;
-import cse.oom.team14.pricing.StandardPriceList;
-import cse.oom.team14.pricing.TimeDiscountDecorator;
-import cse.oom.team14.pricing.WeekendPricingPolicy;
 import cse.oom.team14.seat.model.SeatLayout;
+import cse.oom.team14.ui.CafeUiServices;
 import cse.oom.team14.ui.StudyCafeFrame;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.time.Clock;
-import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
@@ -57,8 +53,8 @@ public class StudyCafeApp {
     }
 
     private static void start() throws IOException {
-        CafeConfig config = CafeConfig.getInstance();
-        DataStore store = new DataStoreRegistry().open(config.dataDir());
+        CafeConfig config = CafeConfig.load(System::getProperty);
+        DataStore store = DataStoreRegistry.instance().open(config.dataDir());
         SeatLayout layout = config.seatLayout();
         int lowStockThreshold = config.lowStockThreshold();
         CafeSession cafe = CafeSession.open(store, layout, config.initialStock());
@@ -66,18 +62,13 @@ public class StudyCafeApp {
 
         ZoneId zone = config.zone();
         Clock clock = Clock.system(zone);
-        PriceList prices = StandardPriceList.standard();
-        PricingStrategy hourly = new TimeDiscountDecorator(
-                new TimeDiscountDecorator(
-                        new TimeDiscountDecorator(new HourlyStrategy(prices),
-                                new NightPricingPolicy(zone, LocalTime.of(22, 0), LocalTime.of(6, 0), 20)),
-                        new WeekendPricingPolicy(zone, 10)),
-                new HappyHourPricingPolicy(zone, LocalTime.of(14, 0), LocalTime.of(17, 0), 15));
+        PriceList prices = config.priceList();
+        PricingStrategy hourly = PricingStrategies.withStackedDiscounts(new HourlyStrategy(prices), config.discounts());
         PricingService pricing = new PricingService(List.of(hourly, new PeriodPassStrategy(prices)));
         NotificationSubject subject = new NotificationSubject();
-        CafeOperations operations = new CafeOperations(cafe, subject, clock,
-                new NotificationService(), new StockLedger(lowStockThreshold));
-        CommandManager commands = CommandManager.withCommit(operations::beginCommand);
+        NotificationCoordinator notifications = new NotificationCoordinator(cafe, subject, clock,
+                new NotificationService(zone), new StockLedger(lowStockThreshold));
+        CommandManager commands = CommandManager.withCommit(notifications::beginCommand);
         commands.addListener(new CommandFileLogger(store));
         ReservationPolicy reservationPolicy = new ReservationPolicy(cafe.reservations(), clock);
         BookingService booking = new BookingService(pricing, commands, cafe.reservations(), clock, reservationPolicy);
@@ -86,11 +77,13 @@ public class StudyCafeApp {
         MemberService memberService = new MemberService(cafe.members());
 
         SwingUtilities.invokeLater(() -> {
-            StudyCafeFrame frame = new StudyCafeFrame(cafe, booking, commands, orders, stock, operations, memberService, prices, subject);
+            StudyCafeFrame frame = new StudyCafeFrame(
+                    new CafeUiServices(cafe, booking, commands, orders, stock, memberService, prices, subject),
+                    config.cafeName(), config.setupName(), zone);
             frame.setSize(1080, 620);
             frame.setLocationRelativeTo(null);
             frame.setVisible(true);
-            scheduleNotifications(frame, operations);
+            scheduleNotifications(frame, notifications);
         });
     }
 
@@ -109,7 +102,7 @@ public class StudyCafeApp {
         }
     }
 
-    private static void scheduleNotifications(StudyCafeFrame frame, CafeOperations operations) {
+    private static void scheduleNotifications(StudyCafeFrame frame, NotificationCoordinator notifications) {
         var scheduler = Executors.newSingleThreadScheduledExecutor(task -> {
             Thread thread = new Thread(task, "studycafe-notifications");
             thread.setDaemon(true);
@@ -125,7 +118,7 @@ public class StudyCafeApp {
             if (!queued.compareAndSet(false, true)) return;
             SwingUtilities.invokeLater(() -> {
                 try {
-                    if (frame.isDisplayable()) operations.notifyDue();
+                    if (frame.isDisplayable()) notifications.notifyDue();
                     failed.set(false);
                 } catch (RuntimeException ex) {
                     if (failed.compareAndSet(false, true)) LOG.log(Level.WARNING, "시간 알림 처리 실패", ex);

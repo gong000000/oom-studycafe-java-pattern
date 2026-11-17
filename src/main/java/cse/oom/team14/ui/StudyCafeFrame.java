@@ -1,8 +1,6 @@
 package cse.oom.team14.ui;
 
 import cse.oom.team14.booking.BookingService;
-import cse.oom.team14.common.CafeConfig;
-import cse.oom.team14.common.CafeOperations;
 import cse.oom.team14.common.CafeSession;
 import cse.oom.team14.core.command.Command;
 import cse.oom.team14.core.command.CommandAction;
@@ -18,29 +16,23 @@ import cse.oom.team14.notification.Subscription;
 import cse.oom.team14.order.OrderService;
 import cse.oom.team14.order.StockService;
 import cse.oom.team14.order.model.Drink;
-import cse.oom.team14.pricing.PriceList;
 import cse.oom.team14.pricing.PricingQuote;
 import cse.oom.team14.pricing.PricingRejectedException;
 import cse.oom.team14.pricing.TicketSelection;
 import cse.oom.team14.pricing.TimeRange;
 import cse.oom.team14.seat.model.Seat;
 import java.awt.BorderLayout;
-import java.awt.GridLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.LocalTime;
-import java.util.Arrays;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
 import javax.swing.JFrame;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JPasswordField;
 import javax.swing.JTabbedPane;
-import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
 public class StudyCafeFrame extends JFrame {
@@ -51,7 +43,6 @@ public class StudyCafeFrame extends JFrame {
     private final CommandBus commandManager;
     private final OrderService orderService;
     private final StockService stockService;
-    private final CafeOperations operations;
     private final MemberService memberService;
     private final NotificationRegistry subject;
     private final SessionBar sessionBar;
@@ -67,19 +58,21 @@ public class StudyCafeFrame extends JFrame {
     private Member session;
     private Subscription unsubscribe;
     private CommandListener commandListener;
+    private final ZoneId zone;
 
-    public StudyCafeFrame(CafeSession cafe, BookingService bookingService, CommandBus commandManager,
-                          OrderService orderService, StockService stockService, CafeOperations operations,
-                          MemberService memberService, PriceList prices, NotificationRegistry subject) {
-        super(CafeConfig.getInstance().cafeName() + " 좌석 및 음료 예약 시스템");
-        this.cafe = Objects.requireNonNull(cafe);
-        this.bookingService = Objects.requireNonNull(bookingService);
-        this.commandManager = Objects.requireNonNull(commandManager);
-        this.orderService = Objects.requireNonNull(orderService);
-        this.stockService = Objects.requireNonNull(stockService);
-        this.operations = Objects.requireNonNull(operations);
-        this.memberService = Objects.requireNonNull(memberService);
-        this.subject = Objects.requireNonNull(subject);
+    public StudyCafeFrame(CafeUiServices services, String cafeName, String setupName, ZoneId zone) {
+        super((cafeName == null || cafeName.isBlank() ? "스터디카페" : cafeName.trim())
+                + (setupName == null || setupName.isBlank() ? "" : " [" + setupName + "]")
+                + " 좌석 및 음료 예약 시스템");
+        if (zone == null) throw new IllegalArgumentException("zone must not be null");
+        this.zone = zone;
+        this.cafe = Objects.requireNonNull(services).cafe();
+        this.bookingService = services.booking();
+        this.commandManager = services.commands();
+        this.orderService = services.orders();
+        this.stockService = services.stock();
+        this.memberService = services.members();
+        this.subject = services.notifications();
         this.orderPanel = new OrderPanel(orderService, this::guarded);
         this.sessionBar = new SessionBar(new SessionBar.Actions() {
             @Override public void login() { guarded(StudyCafeFrame.this::login); }
@@ -87,7 +80,7 @@ public class StudyCafeFrame extends JFrame {
             @Override public void logout() { changeSession(null); }
         });
         this.seatBoard = new SeatBoardPanel(cafe.seats(), this::selectSeat);
-        this.seatActions = new SeatActionPanel(Objects.requireNonNull(prices), new SeatActionPanel.Actions() {
+        this.seatActions = new SeatActionPanel(Objects.requireNonNull(services.prices()), zone, new SeatActionPanel.Actions() {
             @Override public void reserve() { doReserve(); }
             @Override public void cancel() { doCancel(); }
             @Override public void extend() { doExtend(); }
@@ -101,7 +94,7 @@ public class StudyCafeFrame extends JFrame {
             @Override public void save() { requireManager(); saveData("수동"); }
             @Override public void resetSeats() { requireManager(); bookingService.resetSeats(cafe.seats()); }
         }, this::guarded, this::refreshQuote);
-        this.notificationPanel = new NotificationPanel(() -> guarded(this::clearNotifications));
+        this.notificationPanel = new NotificationPanel(zone, () -> guarded(this::clearNotifications));
         this.stockPanel = new StockPanel((drink, quantity) ->
                 guarded(() -> adjustStock(drink, quantity)));
         this.activityLog = new ActivityLogPanel();
@@ -165,7 +158,7 @@ public class StudyCafeFrame extends JFrame {
         activityLog.clear();
         activityLog.setLogVisible(manager);
         selectedSeat = null;
-        seatActions.setSelected("좌석을 클릭하세요", " ");
+        seatActions.setSelected("좌석을 클릭하세요", " ", null);
         if (manager) {
             if (tabs.indexOfComponent(stockPanel) < 0) tabs.addTab("재고 현황", stockPanel);
         } else {
@@ -188,62 +181,20 @@ public class StudyCafeFrame extends JFrame {
     }
 
     private void login() {
-        JTextField id = new JTextField(12);
-        JPasswordField password = new JPasswordField(12);
-        JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
-        addField(form, "회원 또는 관리자 ID", id);
-        addField(form, "비밀번호", password);
-        int result = showForm(form, "로그인");
-        char[] secret = password.getPassword();
-        password.setText("");
-        try {
-            if (result != JOptionPane.OK_OPTION) return;
-            Member member = memberService.authenticate(id.getText().trim(), secret);
-            changeSession(member);
-        } finally {
-            Arrays.fill(secret, '\0');
-        }
+        Member member = MemberDialogs.login(this, memberService);
+        if (member != null) changeSession(member);
     }
 
     private void registerMember() {
-        JTextField id = new JTextField(12);
-        JTextField name = new JTextField(12);
-        JTextField phone = new JTextField(12);
-        JPasswordField password = new JPasswordField(12);
-        JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
-        addField(form, "회원 ID", id);
-        addField(form, "이름", name);
-        addField(form, "전화번호", phone);
-        addField(form, "비밀번호 (8자 이상)", password);
-        int result = showForm(form, "회원 등록");
-        char[] secret = password.getPassword();
-        password.setText("");
+        Member member = MemberDialogs.register(this, memberService);
+        if (member == null) return;
         try {
-            if (result != JOptionPane.OK_OPTION) return;
-            Member member = memberService.register(id.getText().trim(), name.getText().trim(),
-                    phone.getText().trim(), secret);
-            try {
-                saveData("회원 등록");
-            } catch (IllegalStateException ex) {
-                memberService.rollbackRegistration(member);
-                throw ex;
-            }
-        } finally {
-            Arrays.fill(secret, '\0');
+            saveData("회원 등록");
+        } catch (IllegalStateException ex) {
+            memberService.rollbackRegistration(member);
+            throw ex;
         }
         JOptionPane.showMessageDialog(this, "회원으로 등록되었습니다. 로그인하세요.");
-    }
-
-    private static void addField(JPanel form, String label, JTextField field) {
-        JLabel caption = new JLabel(label);
-        caption.setLabelFor(field);
-        form.add(caption);
-        form.add(field);
-    }
-
-    private int showForm(JPanel form, String title) {
-        return JOptionPane.showConfirmDialog(this, form, title,
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
     }
 
     private Member requireLogin() {
@@ -307,9 +258,9 @@ public class StudyCafeFrame extends JFrame {
 
     private void clearNotifications() {
         try {
-            operations.clearNotifications(requireLogin());
+            cafe.clearNotifications(requireLogin());
             refreshNotifications(null);
-            seatActions.setSaveText("알림 정리 완료 (" + LocalTime.now(BookingBar.STORE_ZONE) + ")");
+            seatActions.setSaveText("알림 정리 완료 (" + LocalTime.now(zone) + ")");
         } catch (IOException ex) {
             throw new CommitHook.SaveFailure("알림 정리에 실패했습니다: " + ex.getMessage(), ex);
         }
@@ -319,13 +270,13 @@ public class StudyCafeFrame extends JFrame {
         stockService.adjust(drink, quantity);
         stockPanel.refresh(stockService.stock(), orderService.lowStockThreshold());
         stockPanel.setStatus("재고 변경 완료");
-        seatActions.setSaveText("재고 변경 완료 (" + LocalTime.now(BookingBar.STORE_ZONE) + ")");
+        seatActions.setSaveText("재고 변경 완료 (" + LocalTime.now(zone) + ")");
     }
 
     private void saveData(String reason) {
         try {
-            operations.save();
-            seatActions.setSaveText("저장 완료 (" + reason + ", " + LocalTime.now(BookingBar.STORE_ZONE) + ")");
+            cafe.save();
+            seatActions.setSaveText("저장 완료 (" + reason + ", " + LocalTime.now(zone) + ")");
         } catch (IOException ex) {
             seatActions.setSaveText("저장 실패");
             throw new CommitHook.SaveFailure("저장 실패: " + ex.getMessage(), ex);
@@ -348,13 +299,13 @@ public class StudyCafeFrame extends JFrame {
 
     private void report(String message) {
         activityLog.append(message);
-        seatActions.setSaveText("저장 완료 (" + LocalTime.now(BookingBar.STORE_ZONE) + ")");
+        seatActions.setSaveText("저장 완료 (" + LocalTime.now(zone) + ")");
         refreshAll();
     }
 
     private void refreshSeatDetails() {
         if (selectedSeat == null) {
-            seatActions.setSelected("좌석을 클릭하세요", " ");
+            seatActions.setSelected("좌석을 클릭하세요", " ", null);
             return;
         }
         String surcharge = selectedSeat.getSurchargeWon() > 0
@@ -371,7 +322,7 @@ public class StudyCafeFrame extends JFrame {
                             + " / " + r.memberId())
                     .orElse(" ");
         }
-        seatActions.setSelected(text, reservationText);
+        seatActions.setSelected(text, reservationText, selectedSeat);
     }
 
     private void refreshQuote() {
@@ -443,7 +394,7 @@ public class StudyCafeFrame extends JFrame {
         }
     }
 
-    private static String formatTime(Instant instant) {
-        return BookingBar.STORE_TIME.format(instant.atZone(BookingBar.STORE_ZONE));
+    private String formatTime(Instant instant) {
+        return BookingBar.STORE_TIME.format(instant.atZone(zone));
     }
 }

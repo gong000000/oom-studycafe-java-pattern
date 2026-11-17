@@ -58,7 +58,7 @@ class FileDataStoreTest {
     }
 
     @Test
-    void savesAndLoadsSeatsMembersAndOrders() throws Exception {
+    void loadsLegacySeatsMembersAndOrders() throws Exception {
         withTempStore(store -> {
             Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
             seat.reserve();
@@ -66,9 +66,9 @@ class FileDataStoreTest {
             Order order = new Order(1, "m1", "홍길동", Drink.LATTE);
             order.startPreparing();
 
-            store.saveSeats(List.of(seat));
-            store.saveMembers(List.of(member));
-            store.saveOrders(List.of(order));
+            LegacyDataFiles.write(store.dataDir(), "seats.dat", List.of(seat));
+            LegacyDataFiles.write(store.dataDir(), "members.dat", List.of(member));
+            LegacyDataFiles.write(store.dataDir(), "orders.dat", List.of(order));
 
             Seat loadedSeat = store.loadSeats().get(0);
             assertSame(ReservedState.INSTANCE, loadedSeat.getState());
@@ -115,14 +115,14 @@ class FileDataStoreTest {
     }
 
     @Test
-    void testReservationsRoundTrip() throws Exception {
+    void loadsLegacyReservations() throws Exception {
         withTempStore(store -> {
             assertTrue(store.loadReservations().isEmpty());
             Instant start = Instant.parse("2026-11-10T01:00:00Z");
             Reservation saved = new Reservation("m1", "1F/A/1",
                     new TimeRange(start, start.plusSeconds(7200)), new Charge("HOURLY", "시간제", 3_000));
 
-            store.saveReservations(List.of(saved));
+            LegacyDataFiles.write(store.dataDir(), "reservations.dat", List.of(saved));
 
             assertEquals(List.of(saved), store.loadReservations());
         });

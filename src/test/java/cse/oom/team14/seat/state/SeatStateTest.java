@@ -102,8 +102,26 @@ class SeatStateTest {
     }
 
     @Test
-    void onlyOccupiedStateAllowsExtension() {
-        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+    void everyStateAllowsExactlyItsOwnOperations() {
+        record Expected(SeatState state, java.util.Set<SeatOperation> operations) { }
+        java.util.List<Expected> cases = java.util.List.of(
+                new Expected(EmptyState.INSTANCE, java.util.Set.of(SeatOperation.RESERVE, SeatOperation.RESET)),
+                new Expected(ReservedState.INSTANCE, java.util.Set.of(SeatOperation.CANCEL, SeatOperation.CHECK_IN,
+                        SeatOperation.RESET)),
+                new Expected(OccupiedState.INSTANCE,
+                        java.util.Set.of(SeatOperation.CHECK_OUT, SeatOperation.GO_OUT, SeatOperation.RESET)),
+                new Expected(AwayState.INSTANCE, java.util.Set.of(SeatOperation.BACK, SeatOperation.RESET)),
+                new Expected(CleaningState.INSTANCE, java.util.Set.of(SeatOperation.CLEAN, SeatOperation.RESET)));
+        for (Expected expected : cases) {
+            for (SeatOperation operation : SeatOperation.values()) {
+                assertEquals(expected.operations().contains(operation), expected.state().allows(operation),
+                        expected.state().status() + " " + operation);
+            }
+        }
+    }
+
+    @Test
+    void onlyOccupiedStateAllowsExtension() {        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
         assertFalse(seat.allowsExtension());
         seat.reserve();
         assertFalse(seat.allowsExtension());
@@ -111,6 +129,35 @@ class SeatStateTest {
         assertTrue(seat.allowsExtension());
         seat.goOut();
         assertFalse(seat.allowsExtension());
+    }
+
+    @Test
+    void seatCapabilitiesMatchTheAllowedTransitions() {
+        Seat empty = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        assertTrue(empty.can(SeatOperation.RESERVE));
+        assertFalse(empty.can(SeatOperation.CHECK_IN));
+
+        empty.reserve();
+        assertTrue(empty.can(SeatOperation.CANCEL));
+        assertTrue(empty.can(SeatOperation.CHECK_IN));
+        assertFalse(empty.can(SeatOperation.RESERVE));
+
+        empty.checkIn();
+        assertTrue(empty.can(SeatOperation.CHECK_OUT));
+        assertTrue(empty.can(SeatOperation.GO_OUT));
+        assertTrue(empty.allowsExtension());
+        assertFalse(empty.can(SeatOperation.BACK));
+
+        empty.goOut();
+        assertTrue(empty.can(SeatOperation.BACK));
+        assertFalse(empty.can(SeatOperation.CHECK_OUT));
+
+        empty.back();
+        empty.checkOut();
+        assertTrue(empty.can(SeatOperation.CLEAN));
+        assertFalse(empty.can(SeatOperation.GO_OUT));
+
+        assertThrows(IllegalArgumentException.class, () -> empty.can(null));
     }
 
     @Test

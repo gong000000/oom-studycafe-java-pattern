@@ -12,7 +12,7 @@ public abstract class SeatCommand extends SnapshotCommand<Seat.BookingSnapshot> 
         this.seat = seat;
     }
 
-    @Override protected Seat.BookingSnapshot currentState() { return seat.bookingSnapshot(); }
-    @Override protected void restoreState(Seat.BookingSnapshot snapshot) { seat.restoreBookingSnapshot(snapshot); }
+    @Override protected Seat.BookingSnapshot currentState() { return seat.snapshot(); }
+    @Override protected void restoreState(Seat.BookingSnapshot snapshot) { seat.restore(snapshot); }
     @Override protected String subject() { return seat.getDisplayName(); }
 }

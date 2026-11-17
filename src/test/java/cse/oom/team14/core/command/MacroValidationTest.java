@@ -18,7 +18,7 @@ class MacroValidationTest {
         @Override public void execute() { trace.add("execute " + name); }
         @Override public void undo() { trace.add("undo " + name); }
         @Override public void validateUndo() { trace.add("validateUndo " + name); }
-        @Override public void validateRedo() { trace.add("validateRedo " + name); }
+        @Override public void validateExecute() { trace.add("validateExecute " + name); }
         @Override public String getDescription() { return name; }
     }
 
@@ -29,11 +29,11 @@ class MacroValidationTest {
                 new ValidatingCommand("a", trace),
                 new ValidatingCommand("b", trace)));
 
-        macro.validateRedo();
+        macro.validateExecute();
         macro.validateUndo();
 
         assertEquals(List.of(
-                "validateRedo a", "validateRedo b",
+                "validateExecute a", "validateExecute b",
                 "validateUndo b", "validateUndo a"), trace);
     }
 }

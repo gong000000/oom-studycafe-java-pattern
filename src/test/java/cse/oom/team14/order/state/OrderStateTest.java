@@ -93,10 +93,10 @@ class OrderStateTest {
     @Test
     void onlyCanceledOrdersReleaseTheirStock() {
         Order o = newOrder();
-        assertTrue(o.getState().holdsStock());
+        assertTrue(o.holdsStock());
         assertTrue(o.isReceived());
         o.cancel();
-        assertFalse(o.getState().holdsStock());
+        assertFalse(o.holdsStock());
         assertFalse(o.isReceived());
     }
 

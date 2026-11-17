@@ -1,6 +1,6 @@
 package cse.oom.team14.order;
 
-import cse.oom.team14.common.command.CommandBus;
+import cse.oom.team14.core.command.CommandExecutor;
 import cse.oom.team14.order.command.AdjustStockCommand;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Inventory;
@@ -8,11 +8,11 @@ import java.util.Map;
 
 public final class StockService {
     private final Inventory inventory;
-    private final CommandBus commands;
+    private final CommandExecutor commands;
 
-    public StockService(Inventory inventory, CommandBus commands) {
+    public StockService(Inventory inventory, CommandExecutor commands) {
         if (inventory == null) throw new IllegalArgumentException("재고가 필요합니다.");
-        if (commands == null) throw new IllegalArgumentException("명령 관리자가 필요합니다.");
+        if (commands == null) throw new IllegalArgumentException("명령 실행기가 필요합니다.");
         this.inventory = inventory;
         this.commands = commands;
     }

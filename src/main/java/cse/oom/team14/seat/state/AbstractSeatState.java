@@ -1,12 +1,12 @@
 package cse.oom.team14.seat.state;
 
-import cse.oom.team14.common.state.IllegalTransition;
+import cse.oom.team14.core.state.IllegalTransition;
 
 public abstract class AbstractSeatState implements SeatState {
     private static final long serialVersionUID = 1L;
 
     protected final SeatState illegal(String action) {
-        throw IllegalTransition.of(getName(), action);
+        throw IllegalTransition.of(status().label(), action);
     }
 
     @Override public SeatState reserve()  { return illegal("예약"); }
@@ -16,6 +16,4 @@ public abstract class AbstractSeatState implements SeatState {
     @Override public SeatState goOut()    { return illegal("외출"); }
     @Override public SeatState back()     { return illegal("복귀"); }
     @Override public SeatState clean()    { return illegal("청소 완료 처리"); }
-
-    @Override public SeatState reset()    { return EmptyState.INSTANCE; }
 }

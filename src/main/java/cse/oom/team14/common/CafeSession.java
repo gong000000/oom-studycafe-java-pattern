@@ -3,6 +3,7 @@ package cse.oom.team14.common;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.member.model.MemberRegistry;
 import cse.oom.team14.notification.Notification;
+import cse.oom.team14.notification.NotificationInbox;
 import cse.oom.team14.notification.Recipient;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Inventory;
@@ -14,11 +15,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 public final class CafeSession {
     private final DataStore store;
@@ -27,8 +25,7 @@ public final class CafeSession {
     private MemberRegistry members;
     private OrderBook orders;
     private long revision;
-    private List<Notification> notifications = List.of();
-    private Set<String> clearedNotificationIds = Set.of();
+    private NotificationInbox inbox = new NotificationInbox();
     private Inventory inventory = new Inventory(Map.of());
 
     private CafeSession(DataStore store) {
@@ -57,8 +54,7 @@ public final class CafeSession {
                 members = new MemberRegistry(snapshot.members());
                 orders = new OrderBook(snapshot.orders());
                 reservations.putAll(snapshot.reservations());
-                notifications = snapshot.notifications();
-                clearedNotificationIds = snapshot.clearedNotificationIds();
+                inbox = new NotificationInbox(snapshot.notifications(), snapshot.clearedNotificationIds());
                 Map<Drink, Integer> restoredStock = new EnumMap<>(Drink.class);
                 restoredStock.putAll(initialStock);
                 restoredStock.putAll(snapshot.stock());
@@ -82,38 +78,21 @@ public final class CafeSession {
         commit(List.of());
     }
 
-    public void activateLegacyMember(Member administrator, String memberId, char[] password) throws IOException {
-        commit(List.of(), members.withActivatedLegacyMember(administrator, memberId, password));
-    }
-
     List<Notification> commit(List<Notification> candidates) throws IOException {
-        return commit(candidates, members);
+        NotificationInbox.AddResult result = inbox.addAll(candidates);
+        saveSnapshot(result.inbox().notifications(), result.inbox().clearedIds());
+        inbox = result.inbox();
+        return result.added();
     }
 
-    private List<Notification> commit(List<Notification> candidates, MemberRegistry nextMembers) throws IOException {
-        Map<String, Notification> inbox = new LinkedHashMap<>();
-        notifications.forEach(notification -> inbox.put(notification.id(), notification));
-        List<Notification> added = new ArrayList<>();
-        for (Notification candidate : candidates) {
-            if (!clearedNotificationIds.contains(candidate.id())
-                    && inbox.putIfAbsent(candidate.id(), candidate) == null) {
-                added.add(candidate);
-            }
-        }
-        saveSnapshot(nextMembers, new ArrayList<>(inbox.values()), clearedNotificationIds);
-        return List.copyOf(added);
-    }
-
-    private void saveSnapshot(MemberRegistry nextMembers, List<Notification> nextInbox,
-            Set<String> nextClearedIds) throws IOException {
+    private void saveSnapshot(List<Notification> nextInbox, java.util.Set<String> nextClearedIds)
+            throws IOException {
         Map<Drink, Integer> savedStock = inventory.snapshot();
-        OperationalSnapshot snapshot = new OperationalSnapshot(revision + 1, seats, nextMembers.getMembers(),
+        OperationalSnapshot snapshot = new OperationalSnapshot(revision + 1, seats, members.getMembers(),
                 orders.getOrders(), reservations.all(), nextInbox, savedStock, nextClearedIds);
         store.saveOperationalSnapshot(snapshot, revision);
-        members = nextMembers;
         revision = snapshot.revision();
-        notifications = snapshot.notifications();
-        clearedNotificationIds = snapshot.clearedNotificationIds();
+        inbox = new NotificationInbox(snapshot.notifications(), snapshot.clearedNotificationIds());
         inventory.replace(savedStock);
     }
 
@@ -129,34 +108,30 @@ public final class CafeSession {
     public Inventory inventory() { return inventory; }
 
     public boolean hasNotification(String id) {
-        return clearedNotificationIds.contains(id)
-                || notifications.stream().anyMatch(notification -> notification.id().equals(id));
+        return inbox.has(id);
     }
 
     public List<Notification> notificationsForMember(String memberId) {
         if (memberId == null || memberId.isBlank()) throw new IllegalArgumentException("회원 ID가 필요합니다.");
-        Recipient.Member recipient = new Recipient.Member(memberId);
-        return notifications.stream().filter(notification -> recipient.equals(notification.recipient())).toList();
+        return inbox.forMember(memberId);
     }
 
     public List<Notification> adminNotifications() {
-        return notifications.stream().filter(Notification::isForAdmin).toList();
+        return inbox.forAdmin();
     }
 
     public void clearNotifications(Member member) throws IOException {
         if (member == null) throw new IllegalArgumentException("member must not be null");
         Recipient recipient = member.isAdmin() ? Recipient.admin() : Recipient.member(member.getMemberId());
-        List<Notification> nextInbox = new ArrayList<>();
-        Set<String> nextClearedIds = new HashSet<>(clearedNotificationIds);
-        for (Notification notification : notifications) {
-            if (recipient.equals(notification.recipient())) {
-                nextClearedIds.add(notification.id());
-            } else {
-                nextInbox.add(notification);
-            }
-        }
-        if (nextInbox.size() != notifications.size()) {
-            saveSnapshot(members, nextInbox, nextClearedIds);
+        NotificationInbox previous = inbox;
+        NotificationInbox next = inbox.clearedFor(recipient);
+        if (next.notifications().size() == previous.notifications().size()) return;
+        inbox = next;
+        try {
+            commit(List.of());
+        } catch (IOException | RuntimeException failure) {
+            inbox = previous;
+            throw failure;
         }
     }
 }

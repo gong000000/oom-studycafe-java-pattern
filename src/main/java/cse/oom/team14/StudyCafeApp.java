@@ -2,24 +2,29 @@ package cse.oom.team14;
 
 import cse.oom.team14.booking.BookingService;
 import cse.oom.team14.booking.ReservationPolicy;
+import cse.oom.team14.common.CafeConfig;
 import cse.oom.team14.common.CafeOperations;
-import cse.oom.team14.common.command.CommandFileLogger;
-import cse.oom.team14.common.command.CommandManager;
-import cse.oom.team14.common.CafeSession;
 import cse.oom.team14.common.DataStore;
-import cse.oom.team14.common.DataManager;
+import cse.oom.team14.common.DataStoreRegistry;
+import cse.oom.team14.common.CommandFileLogger;
+import cse.oom.team14.core.command.CommandManager;
+import cse.oom.team14.common.CafeSession;
+import cse.oom.team14.common.StockLedger;
 import cse.oom.team14.member.model.MemberService;
+import cse.oom.team14.notification.NotificationService;
 import cse.oom.team14.notification.NotificationSubject;
 import cse.oom.team14.order.OrderService;
 import cse.oom.team14.order.StockService;
-import cse.oom.team14.order.model.Drink;
+import cse.oom.team14.pricing.HappyHourPricingPolicy;
 import cse.oom.team14.pricing.HourlyStrategy;
-import cse.oom.team14.pricing.NightDiscountDecorator;
 import cse.oom.team14.pricing.NightPricingPolicy;
 import cse.oom.team14.pricing.PeriodPassStrategy;
 import cse.oom.team14.pricing.PriceList;
 import cse.oom.team14.pricing.PricingService;
+import cse.oom.team14.pricing.PricingStrategy;
 import cse.oom.team14.pricing.StandardPriceList;
+import cse.oom.team14.pricing.TimeDiscountDecorator;
+import cse.oom.team14.pricing.WeekendPricingPolicy;
 import cse.oom.team14.seat.model.SeatLayout;
 import cse.oom.team14.ui.StudyCafeFrame;
 import java.awt.event.WindowAdapter;
@@ -29,9 +34,7 @@ import java.time.Clock;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Arrays;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -54,28 +57,33 @@ public class StudyCafeApp {
     }
 
     private static void start() throws IOException {
-        DataStore store = DataManager.getInstance().openStore();
-        SeatLayout layout = SeatLayout.standard();
-        int lowStockThreshold = stockSetting("studycafe.stock.threshold", 2);
-        CafeSession cafe = CafeSession.open(store, layout, initialStock());
+        CafeConfig config = CafeConfig.getInstance();
+        DataStore store = new DataStoreRegistry().open(config.dataDir());
+        SeatLayout layout = config.seatLayout();
+        int lowStockThreshold = config.lowStockThreshold();
+        CafeSession cafe = CafeSession.open(store, layout, config.initialStock());
         provisionAdministrator(cafe);
 
-        ZoneId zone = ZoneId.of("Asia/Seoul");
+        ZoneId zone = config.zone();
         Clock clock = Clock.system(zone);
         PriceList prices = StandardPriceList.standard();
-        PricingService pricing = new PricingService(List.of(
-                new NightDiscountDecorator(new HourlyStrategy(prices),
-                        new NightPricingPolicy(zone, LocalTime.of(22, 0), LocalTime.of(6, 0), 20)),
-                new PeriodPassStrategy(prices)));
+        PricingStrategy hourly = new TimeDiscountDecorator(
+                new TimeDiscountDecorator(
+                        new TimeDiscountDecorator(new HourlyStrategy(prices),
+                                new NightPricingPolicy(zone, LocalTime.of(22, 0), LocalTime.of(6, 0), 20)),
+                        new WeekendPricingPolicy(zone, 10)),
+                new HappyHourPricingPolicy(zone, LocalTime.of(14, 0), LocalTime.of(17, 0), 15));
+        PricingService pricing = new PricingService(List.of(hourly, new PeriodPassStrategy(prices)));
         NotificationSubject subject = new NotificationSubject();
-        CafeOperations operations = new CafeOperations(cafe, subject, clock, lowStockThreshold);
-        CommandManager commands = new CommandManager(operations::beginCommand);
+        CafeOperations operations = new CafeOperations(cafe, subject, clock,
+                new NotificationService(), new StockLedger(lowStockThreshold));
+        CommandManager commands = CommandManager.withCommit(operations::beginCommand);
         commands.addListener(new CommandFileLogger(store));
         ReservationPolicy reservationPolicy = new ReservationPolicy(cafe.reservations(), clock);
         BookingService booking = new BookingService(pricing, commands, cafe.reservations(), clock, reservationPolicy);
         OrderService orders = new OrderService(cafe.orders(), commands, cafe.inventory(), lowStockThreshold);
         StockService stock = new StockService(cafe.inventory(), commands);
-        MemberService memberService = new MemberService(cafe::members);
+        MemberService memberService = new MemberService(cafe.members());
 
         SwingUtilities.invokeLater(() -> {
             StudyCafeFrame frame = new StudyCafeFrame(cafe, booking, commands, orders, stock, operations, memberService, prices, subject);
@@ -99,27 +107,6 @@ public class StudyCafeApp {
         } finally {
             Arrays.fill(password, '\0');
         }
-    }
-
-    private static Map<Drink, Integer> initialStock() {
-        int common = stockSetting("studycafe.stock.initial", -1);
-        Map<Drink, Integer> initial = new EnumMap<>(Drink.class);
-        for (Drink drink : Drink.values()) {
-            int quantity = stockSetting("studycafe.stock." + drink.name(), common);
-            if (quantity >= 0) initial.put(drink, quantity);
-        }
-        return initial;
-    }
-
-    private static int stockSetting(String key, int fallback) {
-        String value = System.getProperty(key);
-        if (value == null) return fallback;
-        try {
-            int count = Integer.parseInt(value);
-            if (count >= 0) return count;
-        } catch (NumberFormatException ignored) {
-        }
-        throw new IllegalArgumentException(key + " 설정은 0 이상의 정수여야 합니다.");
     }
 
     private static void scheduleNotifications(StudyCafeFrame frame, CafeOperations operations) {

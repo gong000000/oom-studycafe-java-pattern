@@ -2,8 +2,7 @@ package cse.oom.team14.common;
 
 import cse.oom.team14.seat.model.OpenSeatFactory;
 
-import cse.oom.team14.common.command.CommandFileLogger;
-import cse.oom.team14.common.command.CommandManager;
+import cse.oom.team14.core.command.CommandManager;
 import cse.oom.team14.booking.command.SeatCommands;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.order.model.Drink;

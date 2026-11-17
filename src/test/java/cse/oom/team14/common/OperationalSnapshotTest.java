@@ -4,6 +4,7 @@ import cse.oom.team14.seat.model.OpenSeatFactory;
 
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.notification.Notification;
+import cse.oom.team14.notification.Recipient;
 import cse.oom.team14.notification.NotificationType;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
@@ -138,7 +139,7 @@ class OperationalSnapshotTest {
         Reservation reservation = new Reservation("m1", seat.getSeatKey(),
                 new TimeRange(START, START.plusSeconds(7_200)), new Charge("HOURLY", "시간제", 3_000));
         Notification notification = new Notification("confirmation-" + revision, NotificationType.RESERVATION_CONFIRMED,
-                "m1", START, "예약이 완료되었습니다.");
+                Recipient.member("m1"), START, "예약이 완료되었습니다.");
         return new OperationalSnapshot(revision, List.of(seat), List.of(member),
                 List.of(new Order(1, "m1", member.getName(), Drink.LATTE)), List.of(reservation),
                 List.of(notification), Map.of(Drink.LATTE, 3), Set.of("cleared-" + revision));

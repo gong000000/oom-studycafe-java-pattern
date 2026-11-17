@@ -8,16 +8,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SeatLayoutTest {
     @Test
-    void standardLayoutBuildsTwelveSeatsWithDocumentedTypes() {
+    void standardLayoutBuildsAllFloorsWithDocumentedTypes() {
         List<Seat> seats = SeatLayout.standard().build();
 
-        assertEquals(12, seats.size());
+        assertEquals(38, seats.size());
         assertEquals("오픈석", seats.get(0).getTypeName());
         assertEquals("포커스룸", seats.get(4).getTypeName());
         assertEquals("포커스룸", seats.get(5).getTypeName());
         assertEquals("스터디룸", seats.get(6).getTypeName());
         assertEquals("스터디룸", seats.get(7).getTypeName());
         assertEquals("오픈석", seats.get(11).getTypeName());
+        assertEquals("회의실", seats.get(24).getTypeName());
+        assertEquals("포커스룸", seats.get(26).getTypeName());
+        assertEquals("오픈석", seats.get(30).getTypeName());
     }
 
     @Test

@@ -1,6 +1,6 @@
 package cse.oom.team14.order.command;
 
-import cse.oom.team14.common.command.SnapshotCommand;
+import cse.oom.team14.core.command.SnapshotCommand;
 import cse.oom.team14.order.model.Order;
 
 public abstract class OrderCommand extends SnapshotCommand<Order.Snapshot> {

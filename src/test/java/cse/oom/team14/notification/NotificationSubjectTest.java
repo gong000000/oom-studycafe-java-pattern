@@ -20,9 +20,9 @@ class NotificationSubjectTest {
         subject.subscribeAdmin(admin::add);
 
         Notification reservation = new Notification("one", NotificationType.RESERVATION_CONFIRMED,
-                "A", Instant.EPOCH, "예약 완료");
+                Recipient.member("A"), Instant.EPOCH, "예약 완료");
         Notification stock = new Notification("two", NotificationType.LOW_STOCK,
-                null, Instant.EPOCH, "재고 부족");
+                Recipient.Admin.INSTANCE, Instant.EPOCH, "재고 부족");
         subject.publish(reservation);
         subject.publish(stock);
         unregisterFirst.close();
@@ -41,7 +41,7 @@ class NotificationSubjectTest {
         subject.subscribe(Recipient.member("A"), received::add);
 
         Notification notification = new Notification("one", NotificationType.RESERVATION_CONFIRMED,
-                "A", Instant.EPOCH, "예약 완료");
+                Recipient.member("A"), Instant.EPOCH, "예약 완료");
         subject.publish(notification);
         first.close();
         subject.publish(notification);
@@ -52,9 +52,9 @@ class NotificationSubjectTest {
     @Test
     void notificationAndSubscriptionUseTheSameRecipientValue() {
         Notification member = new Notification("one", NotificationType.RESERVATION_CONFIRMED,
-                "A", Instant.EPOCH, "예약 완료");
+                Recipient.member("A"), Instant.EPOCH, "예약 완료");
         Notification admin = new Notification("two", NotificationType.LOW_STOCK,
-                null, Instant.EPOCH, "재고 부족");
+                Recipient.Admin.INSTANCE, Instant.EPOCH, "재고 부족");
 
         assertEquals(new Recipient.Member("A"), member.recipient());
         assertEquals(Recipient.Admin.INSTANCE, admin.recipient());

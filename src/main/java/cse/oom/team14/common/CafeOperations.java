@@ -1,10 +1,11 @@
 package cse.oom.team14.common;
 
-import cse.oom.team14.common.command.CommandAction;
-import cse.oom.team14.common.command.CommitHook;
+import cse.oom.team14.core.command.CommandAction;
+import cse.oom.team14.core.command.CommitHook;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.notification.Notification;
 import cse.oom.team14.notification.NotificationPublisher;
+import cse.oom.team14.notification.NotificationService;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.seat.model.Seat;
@@ -24,13 +25,20 @@ public final class CafeOperations {
     private final NotificationPublisher subject;
     private final Clock clock;
     private final StockLedger stockLedger;
-    private final NotificationService notifications = new NotificationService();
+    private final NotificationService notifications;
 
-    public CafeOperations(CafeSession cafe, NotificationPublisher subject, Clock clock, int threshold) {
+    public CafeOperations(CafeSession cafe, NotificationPublisher subject, Clock clock,
+                          NotificationService notifications, StockLedger stockLedger) {
+        if (cafe == null) throw new IllegalArgumentException("세션이 필요합니다.");
+        if (subject == null) throw new IllegalArgumentException("알림 발행자가 필요합니다.");
+        if (clock == null) throw new IllegalArgumentException("시계가 필요합니다.");
+        if (notifications == null) throw new IllegalArgumentException("알림 서비스가 필요합니다.");
+        if (stockLedger == null) throw new IllegalArgumentException("재고 원장이 필요합니다.");
         this.cafe = cafe;
         this.subject = subject;
         this.clock = clock;
-        this.stockLedger = new StockLedger(threshold);
+        this.notifications = notifications;
+        this.stockLedger = stockLedger;
     }
 
     public CommitHook.Pending beginCommand() {

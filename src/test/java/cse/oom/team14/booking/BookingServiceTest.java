@@ -2,23 +2,21 @@ package cse.oom.team14.booking;
 
 import cse.oom.team14.seat.model.OpenSeatFactory;
 
-import cse.oom.team14.common.command.CommandAction;
-import cse.oom.team14.common.command.CommandManager;
-import cse.oom.team14.common.command.CommitHook;
+import cse.oom.team14.core.command.CommandAction;
+import cse.oom.team14.core.command.CommandManager;
+import cse.oom.team14.core.command.CommitHook;
 import cse.oom.team14.pricing.HourlyStrategy;
-import cse.oom.team14.pricing.NightDiscountDecorator;
 import cse.oom.team14.pricing.NightPricingPolicy;
 import cse.oom.team14.pricing.PeriodPassStrategy;
 import cse.oom.team14.pricing.PriceList;
 import cse.oom.team14.pricing.PricingService;
 import cse.oom.team14.pricing.StandardPriceList;
 import cse.oom.team14.pricing.TicketSelection;
+import cse.oom.team14.pricing.TimeDiscountDecorator;
 import cse.oom.team14.pricing.TimeRange;
 import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.reservation.model.ReservationBook;
 import cse.oom.team14.seat.model.Seat;
-import cse.oom.team14.seat.state.AwayState;
-import cse.oom.team14.seat.state.CleaningState;
 import cse.oom.team14.seat.state.OccupiedState;
 import java.io.IOException;
 import java.time.Clock;
@@ -49,7 +47,7 @@ class BookingServiceTest {
     private final AtomicReference<Instant> now = new AtomicReference<>(CLOCK.instant());
     private final InstantSource time = now::get;
     private final BookingService service = new BookingService(new PricingService(List.of(
-            new NightDiscountDecorator(new HourlyStrategy(PRICES),
+            new TimeDiscountDecorator(new HourlyStrategy(PRICES),
                     new NightPricingPolicy(ZoneId.of("Asia/Seoul"), LocalTime.of(22, 0), LocalTime.of(6, 0), 20)),
             new PeriodPassStrategy(PRICES))), commandManager, book, time.withZone(CLOCK.getZone()));
 
@@ -272,8 +270,8 @@ class BookingServiceTest {
     void aReservationReportsMemberFeeAndPolicyInTheCommandDescription() {
         Seat seat = OpenSeatFactory.INSTANCE.createSeat(15, 1, 1);
         List<String> lines = new java.util.ArrayList<>();
-        commandManager.addListener(new cse.oom.team14.common.command.CommandListener() {
-            @Override public void onExecuted(cse.oom.team14.common.command.Command c) { lines.add(c.getDescription()); }
+        commandManager.addListener(new cse.oom.team14.core.command.CommandListener() {
+            @Override public void onExecuted(cse.oom.team14.core.command.Command c) { lines.add(c.getDescription()); }
         });
 
         reserve(seat);
@@ -332,67 +330,6 @@ class BookingServiceTest {
         later.cancelAsAdmin(seat);
         assertTrue(seat.isEmpty());
         assertTrue(later.find(seat).isEmpty());
-    }
-
-    @Test
-    void recoveringAnOccupiedLegacySeatLeavesOtherReservationsIntact() {
-        Seat legacy = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
-        legacy.reserve();
-        legacy.checkIn();
-        Seat other = OpenSeatFactory.INSTANCE.createSeat(2, 1, 1);
-        Reservation otherReservation = reserve(other);
-
-        service.recoverLegacySeat(legacy);
-
-        assertSame(CleaningState.INSTANCE, legacy.getState());
-        assertSame(otherReservation, service.find(other).orElseThrow());
-        service.clean(legacy);
-        assertTrue(legacy.isEmpty());
-    }
-
-    @Test
-    void recoveringAnAwayLegacySeatCanBeUndoneAndRedone() {
-        Seat legacy = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
-        legacy.reserve();
-        legacy.checkIn();
-        legacy.goOut();
-
-        service.recoverLegacySeat(legacy);
-        assertSame(CleaningState.INSTANCE, legacy.getState());
-        commandManager.undo();
-        assertSame(AwayState.INSTANCE, legacy.getState());
-        commandManager.redo();
-        assertSame(CleaningState.INSTANCE, legacy.getState());
-        assertTrue(service.find(legacy).isEmpty());
-    }
-
-    @Test
-    void failedRecoverySaveRestoresTheLegacyAwayState() {
-        Seat legacy = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
-        legacy.reserve();
-        legacy.checkIn();
-        legacy.goOut();
-        CommandManager failingManager = new CommandManager(() -> action -> {
-            throw new CommitHook.SaveFailure("저장 실패", new IOException("저장 실패"));
-        });
-        BookingService failingService = new BookingService(service2(), failingManager, book, CLOCK);
-
-        assertThrows(CommitHook.SaveFailure.class, () -> failingService.recoverLegacySeat(legacy));
-        assertSame(AwayState.INSTANCE, legacy.getState());
-        assertTrue(failingService.find(legacy).isEmpty());
-        assertFalse(failingManager.canUndo());
-    }
-
-    @Test
-    void recoveryRejectsEmptySeatsAndSeatsWithActiveReservations() {
-        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
-        assertThrows(IllegalStateException.class, () -> service.recoverLegacySeat(seat));
-        Reservation reservation = reserve(seat);
-        service.checkIn("m1", seat);
-
-        assertThrows(IllegalStateException.class, () -> service.recoverLegacySeat(seat));
-        assertSame(OccupiedState.INSTANCE, seat.getState());
-        assertSame(reservation, service.find(seat).orElseThrow());
     }
 
     @Test
@@ -549,7 +486,7 @@ class BookingServiceTest {
     @Test
     void failedUndoSaveRestoresExtensionEvenIfTheOriginalWindowClosesDuringSave() {
         TimeRange period = service.periodOf(2);
-        CommandManager failingManager = new CommandManager(() -> action -> {
+        CommandManager failingManager = CommandManager.withCommit(() -> action -> {
             if (action == CommandAction.UNDO) {
                 now.set(period.end());
                 throw new CommitHook.SaveFailure("저장 실패", new IOException("저장 실패"));

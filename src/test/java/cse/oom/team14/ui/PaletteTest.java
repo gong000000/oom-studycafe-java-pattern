@@ -63,27 +63,27 @@ class PaletteTest {
     }
 
     @Test
-    void everyConcreteStateReportsADistinctStatusAndItsLabelIsTheName() {
+    void everyConcreteStateReportsADistinctStatusWithALabel() {
         Set<SeatStatus> seen = new HashSet<>();
         for (SeatState s : seatStates) {
             assertTrue(seen.add(s.status()));
-            assertEquals(s.status().label(), s.getName());
+            assertFalse(s.status().label().isBlank());
             assertEquals(SeatPalette.of(s.status()), SeatPalette.of(s));
         }
         Set<OrderStatus> seenOrder = new HashSet<>();
         for (OrderState s : orderStates) {
             assertTrue(seenOrder.add(s.status()));
-            assertEquals(s.status().label(), s.getName());
+            assertFalse(s.status().label().isBlank());
             assertEquals(OrderPalette.of(s.status()), OrderPalette.of(s));
         }
     }
 
     @Test
     void statusLabelsKeepTheOriginalDisplayNames() {
-        assertEquals("빈좌석", EmptyState.INSTANCE.getName());
-        assertEquals("퇴실정리중", CleaningState.INSTANCE.getName());
-        assertEquals("제조완료", ReadyState.INSTANCE.getName());
-        assertEquals("취소됨", CanceledState.INSTANCE.getName());
+        assertEquals("빈좌석", SeatStatus.EMPTY.label());
+        assertEquals("퇴실정리중", SeatStatus.CLEANING.label());
+        assertEquals("제조완료", OrderStatus.READY.label());
+        assertEquals("취소됨", OrderStatus.CANCELED.label());
     }
 
     @Test

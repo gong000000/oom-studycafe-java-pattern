@@ -79,21 +79,21 @@ public final class CafeSession {
     }
 
     List<Notification> commit(List<Notification> candidates) throws IOException {
-        NotificationInbox.AddResult result = inbox.addAll(candidates);
-        saveSnapshot(result.inbox().notifications(), result.inbox().clearedIds());
-        inbox = result.inbox();
-        return result.added();
+        return commit(inbox, candidates);
     }
 
-    private void saveSnapshot(List<Notification> nextInbox, java.util.Set<String> nextClearedIds)
+    private List<Notification> commit(NotificationInbox currentInbox, List<Notification> candidates)
             throws IOException {
+        NotificationInbox.AddResult result = currentInbox.addAll(candidates);
+        NotificationInbox nextInbox = result.inbox();
         Map<Drink, Integer> savedStock = inventory.snapshot();
         OperationalSnapshot snapshot = new OperationalSnapshot(revision + 1, seats, members.getMembers(),
-                orders.getOrders(), reservations.all(), nextInbox, savedStock, nextClearedIds);
+                orders.getOrders(), reservations.all(), nextInbox.notifications(), savedStock, nextInbox.clearedIds());
         store.saveOperationalSnapshot(snapshot, revision);
         revision = snapshot.revision();
-        inbox = new NotificationInbox(snapshot.notifications(), snapshot.clearedNotificationIds());
+        inbox = nextInbox;
         inventory.restore(savedStock);
+        return result.added();
     }
 
     public List<String> commandLog() throws IOException {
@@ -123,15 +123,9 @@ public final class CafeSession {
     public void clearNotifications(Member member) throws IOException {
         if (member == null) throw new IllegalArgumentException("member must not be null");
         Recipient recipient = member.isAdmin() ? Recipient.admin() : Recipient.member(member.getMemberId());
-        NotificationInbox previous = inbox;
-        NotificationInbox next = inbox.clearedFor(recipient);
-        if (next.notifications().size() == previous.notifications().size()) return;
-        inbox = next;
-        try {
-            commit(List.of());
-        } catch (IOException | RuntimeException failure) {
-            inbox = previous;
-            throw failure;
+        NotificationInbox clearedInbox = inbox.clearedFor(recipient);
+        if (clearedInbox.notifications().size() != inbox.notifications().size()) {
+            commit(clearedInbox, List.of());
         }
     }
 }

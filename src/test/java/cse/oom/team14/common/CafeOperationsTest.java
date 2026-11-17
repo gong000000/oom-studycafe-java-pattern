@@ -158,6 +158,36 @@ class CafeOperationsTest {
     }
 
     @Test
+    void timerDoesNotRedeliverClearedAlertsAfterPollingOrRestart() throws IOException {
+        FileDataStore store = new FileDataStore(data);
+        CafeSession cafe = open(store);
+        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
+        BookingService booking = booking(cafe, new CommandManager(operations::beginCommand));
+        Seat seat = cafe.seats().getFirst();
+        Member member = new Member("a", "회원 A", "010");
+        List<Notification> delivered = new ArrayList<>();
+        subject.subscribeMember("a", delivered::add);
+        booking.reserve("a", seat, PERIOD, TICKET);
+
+        clock.now = START;
+        operations.notifyDue();
+        operations.clearNotifications(member);
+        operations.notifyDue();
+        assertTrue(cafe.notificationsForMember("a").isEmpty());
+
+        booking.checkIn("a", seat);
+        clock.now = PERIOD.end().minusSeconds(600);
+        operations.notifyDue();
+        operations.clearNotifications(member);
+        CafeSession reopened = open(store);
+        new CafeOperations(reopened, subject, clock, 2).notifyDue();
+
+        assertTrue(reopened.notificationsForMember("a").isEmpty());
+        assertEquals(List.of(NotificationType.RESERVATION_CONFIRMED, NotificationType.CHECK_IN_AVAILABLE,
+                NotificationType.CHECK_OUT_REMINDER), types(delivered));
+    }
+
+    @Test
     void recoveryOfAnOrphanedLegacySeatIsSaved() throws IOException {
         FileDataStore store = new FileDataStore(data);
         List<Seat> legacySeats = SeatLayout.standard().build();
@@ -247,6 +277,28 @@ class CafeOperationsTest {
 
         commands.undo();
         assertEquals(4, open(store).stock().get(Drink.LATTE));
+    }
+
+    @Test
+    void newOrdersAfterRestockSendSeparateAlertsAtTheSameQuantity() {
+        FileDataStore store = new FileDataStore(data);
+        CafeSession cafe = open(store);
+        CafeOperations operations = new CafeOperations(cafe, subject, clock, 2);
+        CommandManager commands = new CommandManager(operations::beginCommand);
+        OrderService orders = new OrderService(cafe.orders(), commands, cafe.inventory(), 2);
+        StockService stock = new StockService(cafe.inventory(), commands);
+        Member member = new Member("a", "회원 A", "010");
+        List<Notification> admin = new ArrayList<>();
+        subject.subscribeAdmin(admin::add);
+
+        orders.place(member, Drink.LATTE, 2);
+        stock.adjust(Drink.LATTE, 3);
+        orders.place(member, Drink.LATTE, 1);
+
+        assertEquals(2, cafe.stock().get(Drink.LATTE));
+        assertEquals(List.of(NotificationType.LOW_STOCK, NotificationType.LOW_STOCK), types(admin));
+        assertNotEquals(admin.getFirst().id(), admin.getLast().id());
+        assertEquals(admin, open(store).adminNotifications());
     }
 
     @Test

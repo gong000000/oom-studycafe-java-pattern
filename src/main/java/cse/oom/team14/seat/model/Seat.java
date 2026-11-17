@@ -132,7 +132,7 @@ public class Seat implements Serializable {
         return (char) ('A' + zone - 1);
     }
 
-    // 구버전 DAT의 Seat 객체를 현재의 OpenSeat로 복원한다.
+    // PR #11까지의 main에서 기본 Seat로 저장한 좌석을 OpenSeat로 복원한다.
     @Serial
     private Object readResolve() {
         Seat openSeat = OpenSeatFactory.INSTANCE.createSeat(seatNumber, floor, zone);

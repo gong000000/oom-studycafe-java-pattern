@@ -16,6 +16,8 @@ import cse.oom.team14.pricing.PricingService;
 import cse.oom.team14.pricing.PricingStrategy;
 import cse.oom.team14.pricing.TicketSelection;
 import cse.oom.team14.pricing.TimeDiscountDecorator;
+import cse.oom.team14.seat.model.Building;
+import cse.oom.team14.seat.model.Floor;
 import cse.oom.team14.seat.model.FocusRoomSeat;
 import cse.oom.team14.seat.model.FocusRoomSeatFactory;
 import cse.oom.team14.seat.model.LoungeSeat;
@@ -27,9 +29,12 @@ import cse.oom.team14.seat.model.OpenSeatFactory;
 import cse.oom.team14.seat.model.PhoneBoothSeat;
 import cse.oom.team14.seat.model.PhoneBoothSeatFactory;
 import cse.oom.team14.seat.model.Seat;
+import cse.oom.team14.seat.model.SeatComponent;
 import cse.oom.team14.seat.model.SeatFactory;
+import cse.oom.team14.seat.model.SeatGroup;
 import cse.oom.team14.seat.model.StudyRoomSeat;
 import cse.oom.team14.seat.model.StudyRoomSeatFactory;
+import cse.oom.team14.seat.model.Zone;
 import cse.oom.team14.seat.state.EmptyState;
 import cse.oom.team14.seat.state.ReservedState;
 import cse.oom.team14.seat.state.SeatOperation;
@@ -95,5 +100,20 @@ class PatternContractTest {
         assertInstanceOf(MeetingRoomSeat.class, MeetingRoomSeatFactory.INSTANCE.createSeat(1, 1, 1));
         assertInstanceOf(LoungeSeat.class, LoungeSeatFactory.INSTANCE.createSeat(1, 1, 1));
         assertInstanceOf(PhoneBoothSeat.class, PhoneBoothSeatFactory.INSTANCE.createSeat(1, 1, 1));
+    }
+
+    @Test
+    void compositePatternSharesOneComponentContractBetweenLeafAndGroups() throws Exception {
+        assertTrue(SeatComponent.class.isInterface());
+        assertTrue(SeatComponent.class.isAssignableFrom(Seat.class));
+        assertTrue(SeatComponent.class.isAssignableFrom(SeatGroup.class));
+        assertTrue(Modifier.isAbstract(SeatGroup.class.getModifiers()));
+        assertFalse(SeatGroup.class.isAssignableFrom(Seat.class));
+        assertTrue(SeatGroup.class.isAssignableFrom(Zone.class));
+        assertTrue(SeatGroup.class.isAssignableFrom(Floor.class));
+        assertTrue(SeatGroup.class.isAssignableFrom(Building.class));
+        assertFalse(Modifier.isPublic(SeatGroup.class.getDeclaredConstructors()[0].getModifiers()));
+        assertTrue(Modifier.isFinal(SeatGroup.class.getDeclaredMethod("statusCounts").getModifiers()));
+        assertTrue(Modifier.isFinal(SeatGroup.class.getDeclaredMethod("getSurchargeWon").getModifiers()));
     }
 }

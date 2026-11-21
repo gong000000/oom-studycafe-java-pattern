@@ -7,10 +7,12 @@ import cse.oom.team14.seat.state.SeatOperation;
 import cse.oom.team14.seat.state.SeatState;
 import cse.oom.team14.seat.state.SeatStatus;
 import java.io.Serializable;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-public abstract class Seat implements Serializable, Restorable<Seat.BookingSnapshot> {
+public abstract class Seat implements Serializable, Restorable<Seat.BookingSnapshot>, SeatComponent {
     private static final long serialVersionUID = 1L;
     private final int seatNumber;
     private final int floor;
@@ -87,9 +89,14 @@ public abstract class Seat implements Serializable, Restorable<Seat.BookingSnaps
     public int getZone() { return zone; }
     public char getZoneName() { return zoneName(); }
 
+    @Override public String getName() { return getDisplayName(); }
+    @Override public int seatCount() { return 1; }
+    @Override public Map<SeatStatus, Integer> statusCounts() { return StatusCounts.of(getStatus()); }
+    @Override public List<Seat> seats() { return List.of(this); }
+
     public abstract String getTypeName();
-    public abstract int getCapacity();
-    public abstract long getSurchargeWon();
+    @Override public abstract int getCapacity();
+    @Override public abstract long getSurchargeWon();
 
     public int minReservationHours() { return 1; }
     public int maxReservationHours() { return 12; }
@@ -115,6 +122,10 @@ public abstract class Seat implements Serializable, Restorable<Seat.BookingSnaps
     }
 
     private char zoneName() {
+        return zoneLetter(zone);
+    }
+
+    static char zoneLetter(int zone) {
         return (char) ('A' + zone - 1);
     }
 

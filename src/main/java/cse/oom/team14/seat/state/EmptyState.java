@@ -6,8 +6,7 @@ import java.util.function.Supplier;
 public final class EmptyState extends AbstractSeatState {
     private static final long serialVersionUID = 1L;
     private static final Map<SeatOperation, Supplier<SeatState>> TRANSITIONS = Map.of(
-            SeatOperation.RESERVE, () -> ReservedState.INSTANCE,
-            SeatOperation.RESET, () -> EmptyState.INSTANCE);
+            SeatOperation.RESERVE, () -> ReservedState.INSTANCE);
 
     public static final EmptyState INSTANCE = new EmptyState();
 

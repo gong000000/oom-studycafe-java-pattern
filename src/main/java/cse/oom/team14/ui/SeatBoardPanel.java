@@ -1,16 +1,17 @@
 package cse.oom.team14.ui;
 
+import cse.oom.team14.seat.model.Building;
+import cse.oom.team14.seat.model.Floor;
 import cse.oom.team14.seat.model.Seat;
+import cse.oom.team14.seat.model.SeatComponent;
+import cse.oom.team14.seat.model.Zone;
 import cse.oom.team14.seat.state.SeatStatus;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
-import java.util.TreeSet;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
@@ -48,6 +49,7 @@ final class SeatBoardPanel extends JPanel {
     }
 
     private final List<Seat> seats;
+    private final Building building;
     private final Consumer<Seat> onSelect;
     private final JComboBox<Filter> filter = new JComboBox<>(Filter.values());
     private final JComboBox<Integer> floorFilter = new JComboBox<>();
@@ -62,12 +64,13 @@ final class SeatBoardPanel extends JPanel {
         if (seats == null) throw new IllegalArgumentException("seats must not be null");
         if (onSelect == null) throw new IllegalArgumentException("onSelect must not be null");
         this.seats = seats;
+        this.building = Building.from(seats);
         this.onSelect = onSelect;
 
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
         tools.add(new JLabel("층"));
         floorFilter.addItem(null);
-        new TreeSet<>(seats.stream().map(Seat::getFloor).toList()).forEach(floorFilter::addItem);
+        building.getFloors().forEach(floor -> floorFilter.addItem(floor.getNumber()));
         floorFilter.setRenderer(new DefaultListCellRenderer() {
             @Override
             public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> list, Object value,
@@ -109,38 +112,22 @@ final class SeatBoardPanel extends JPanel {
         board.removeAll();
         buttons.clear();
         int shown = 0;
-        for (Map.Entry<String, List<Seat>> zone : zonesByName().entrySet()) {
-            List<Seat> visible = new ArrayList<>();
-            for (Seat seat : zone.getValue()) {
-                if (matches(seat)) visible.add(seat);
+        for (Floor floor : building.getFloors()) {
+            for (Zone zone : floor.getZones()) {
+                List<Seat> visible = zone.seats().stream().filter(this::matches).toList();
+                if (visible.isEmpty()) continue;
+                board.add(zonePanel(zone.getName() + "  (" + emptyRatio(zone) + ")", visible));
+                shown += visible.size();
             }
-            if (visible.isEmpty()) continue;
-            board.add(zonePanel(zone.getKey(), visible));
-            shown += visible.size();
         }
         if (shown == 0) board.add(new JLabel("조건에 맞는 좌석이 없습니다."));
-        count.setText("표시 " + shown + " / 전체 " + seats.size());
+        count.setText("표시 " + shown + " / 전체 " + seats.size() + "  ·  " + emptyRatio(building));
         board.revalidate();
         board.repaint();
     }
 
-    private Map<String, List<Seat>> zonesByName() {
-        Map<Integer, Map<Integer, List<Seat>>> byFloor = new TreeMap<>();
-        for (Seat seat : seats) {
-            byFloor.computeIfAbsent(seat.getFloor(), key -> new TreeMap<>())
-                    .computeIfAbsent(seat.getZone(), key -> new ArrayList<>())
-                    .add(seat);
-        }
-        Map<String, List<Seat>> zones = new LinkedHashMap<>();
-        for (Map.Entry<Integer, Map<Integer, List<Seat>>> floor : byFloor.entrySet()) {
-            for (Map.Entry<Integer, List<Seat>> zone : floor.getValue().entrySet()) {
-                List<Seat> ordered = new ArrayList<>(zone.getValue());
-                ordered.sort((left, right) -> Integer.compare(left.getSeatNumber(), right.getSeatNumber()));
-                String name = floor.getKey() + "F " + ordered.get(0).getZoneName() + "구역";
-                zones.put(name, List.copyOf(ordered));
-            }
-        }
-        return zones;
+    private static String emptyRatio(SeatComponent component) {
+        return "빈좌석 " + component.statusCounts().get(SeatStatus.EMPTY) + "/" + component.seatCount();
     }
 
     private JPanel zonePanel(String title, List<Seat> visible) {

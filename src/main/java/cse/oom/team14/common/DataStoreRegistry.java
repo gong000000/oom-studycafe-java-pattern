@@ -22,7 +22,14 @@ public final class DataStoreRegistry {
         return stores.computeIfAbsent(normalized, path -> new FileDataStore(path, lockFor(path)));
     }
 
-    Object lockFor(Path directory) {
+    void evict(Path directory) {
+        if (directory == null) throw new IllegalArgumentException("data directory must not be null");
+        Path normalized = directory.toAbsolutePath().normalize();
+        stores.remove(normalized);
+        locks.remove(normalized);
+    }
+
+    private Object lockFor(Path directory) {
         return locks.computeIfAbsent(directory.toAbsolutePath().normalize(), key -> new Object());
     }
 }

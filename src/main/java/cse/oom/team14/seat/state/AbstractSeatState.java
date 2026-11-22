@@ -9,19 +9,36 @@ public abstract class AbstractSeatState implements SeatState {
 
     protected abstract Map<SeatOperation, Supplier<SeatState>> transitions();
 
-    @Override public SeatState reserve()  { return next(SeatOperation.RESERVE); }
-    @Override public SeatState cancel()   { return next(SeatOperation.CANCEL); }
-    @Override public SeatState checkIn()  { return next(SeatOperation.CHECK_IN); }
-    @Override public SeatState checkOut() { return next(SeatOperation.CHECK_OUT); }
-    @Override public SeatState goOut()    { return next(SeatOperation.GO_OUT); }
-    @Override public SeatState back()     { return next(SeatOperation.BACK); }
-    @Override public SeatState clean()    { return next(SeatOperation.CLEAN); }
-    @Override public SeatState reset()    { return next(SeatOperation.RESET); }
+    @Override
+    public SeatState reserve(SeatTransitionContext context) {
+        SeatState next = next(SeatOperation.RESERVE);
+        context.clearReadyAfterCleanKey();
+        return next;
+    }
+
+    @Override public SeatState cancel(SeatTransitionContext context)   { return next(SeatOperation.CANCEL); }
+    @Override public SeatState checkIn(SeatTransitionContext context)  { return next(SeatOperation.CHECK_IN); }
+    @Override public SeatState checkOut(SeatTransitionContext context) { return next(SeatOperation.CHECK_OUT); }
+    @Override public SeatState goOut(SeatTransitionContext context)    { return next(SeatOperation.GO_OUT); }
+    @Override public SeatState back(SeatTransitionContext context)     { return next(SeatOperation.BACK); }
+
+    @Override
+    public SeatState clean(SeatTransitionContext context, String readyKey) {
+        SeatState next = next(SeatOperation.CLEAN);
+        context.markReadyAfterCleanKey(readyKey);
+        return next;
+    }
+
+    @Override
+    public SeatState reset(SeatTransitionContext context) {
+        context.clearReadyAfterCleanKey();
+        return SeatStates.empty();
+    }
 
     @Override
     public boolean allows(SeatOperation operation) {
         if (operation == null) throw new IllegalArgumentException("operation must not be null");
-        return transitions().containsKey(operation);
+        return operation == SeatOperation.RESET || transitions().containsKey(operation);
     }
 
     private SeatState next(SeatOperation operation) {

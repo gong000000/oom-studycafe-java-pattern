@@ -60,29 +60,29 @@ class SeatFactoryTest {
 
     @Test
     void eachConcreteFactoryCreatesItsOwnProduct() {
-        assertEquals(OpenSeat.class, OpenSeatFactory.INSTANCE.createSeat(1, 1, 1).getClass());
-        assertInstanceOf(FocusRoomSeat.class, FocusRoomSeatFactory.INSTANCE.createSeat(1, 1, 1));
-        assertInstanceOf(StudyRoomSeat.class, StudyRoomSeatFactory.INSTANCE.createSeat(1, 1, 1));
-        assertInstanceOf(MeetingRoomSeat.class, MeetingRoomSeatFactory.INSTANCE.createSeat(1, 1, 1));
-        assertInstanceOf(LoungeSeat.class, LoungeSeatFactory.INSTANCE.createSeat(1, 1, 1));
-        assertInstanceOf(PhoneBoothSeat.class, PhoneBoothSeatFactory.INSTANCE.createSeat(1, 1, 1));
+        assertEquals(OpenSeat.class, new OpenSeatFactory().createSeat(1, 1, 1).getClass());
+        assertInstanceOf(FocusRoomSeat.class, new FocusRoomSeatFactory().createSeat(1, 1, 1));
+        assertInstanceOf(StudyRoomSeat.class, new StudyRoomSeatFactory().createSeat(1, 1, 1));
+        assertInstanceOf(MeetingRoomSeat.class, new MeetingRoomSeatFactory().createSeat(1, 1, 1));
+        assertInstanceOf(LoungeSeat.class, new LoungeSeatFactory().createSeat(1, 1, 1));
+        assertInstanceOf(PhoneBoothSeat.class, new PhoneBoothSeatFactory().createSeat(1, 1, 1));
     }
 
     @Test
     void seatTypeNamesFollowThePlan() {
-        assertEquals("오픈석", OpenSeatFactory.INSTANCE.createSeat(1, 1, 1).getTypeName());
-        assertEquals("포커스룸", FocusRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getTypeName());
-        assertEquals("스터디룸", StudyRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getTypeName());
-        assertEquals("회의실", MeetingRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getTypeName());
-        assertEquals("라운지석", LoungeSeatFactory.INSTANCE.createSeat(1, 1, 1).getTypeName());
-        assertEquals("전화부스", PhoneBoothSeatFactory.INSTANCE.createSeat(1, 1, 1).getTypeName());
-        assertEquals(1, OpenSeatFactory.INSTANCE.createSeat(1, 1, 1).getCapacity());
-        assertEquals(1, FocusRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getCapacity());
-        assertEquals(4, StudyRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getCapacity());
-        assertEquals(6, MeetingRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getCapacity());
-        assertEquals(2, LoungeSeatFactory.INSTANCE.createSeat(1, 1, 1).getCapacity());
-        assertEquals(3_000, MeetingRoomSeatFactory.INSTANCE.createSeat(1, 1, 1).getSurchargeWon());
-        assertEquals(500, PhoneBoothSeatFactory.INSTANCE.createSeat(1, 1, 1).getSurchargeWon());
+        assertEquals("오픈석", new OpenSeatFactory().createSeat(1, 1, 1).getTypeName());
+        assertEquals("포커스룸", new FocusRoomSeatFactory().createSeat(1, 1, 1).getTypeName());
+        assertEquals("스터디룸", new StudyRoomSeatFactory().createSeat(1, 1, 1).getTypeName());
+        assertEquals("회의실", new MeetingRoomSeatFactory().createSeat(1, 1, 1).getTypeName());
+        assertEquals("라운지석", new LoungeSeatFactory().createSeat(1, 1, 1).getTypeName());
+        assertEquals("전화부스", new PhoneBoothSeatFactory().createSeat(1, 1, 1).getTypeName());
+        assertEquals(1, new OpenSeatFactory().createSeat(1, 1, 1).getCapacity());
+        assertEquals(1, new FocusRoomSeatFactory().createSeat(1, 1, 1).getCapacity());
+        assertEquals(4, new StudyRoomSeatFactory().createSeat(1, 1, 1).getCapacity());
+        assertEquals(6, new MeetingRoomSeatFactory().createSeat(1, 1, 1).getCapacity());
+        assertEquals(2, new LoungeSeatFactory().createSeat(1, 1, 1).getCapacity());
+        assertEquals(3_000, new MeetingRoomSeatFactory().createSeat(1, 1, 1).getSurchargeWon());
+        assertEquals(500, new PhoneBoothSeatFactory().createSeat(1, 1, 1).getSurchargeWon());
     }
 
     @Test
@@ -119,8 +119,8 @@ class SeatFactoryTest {
     @Test
     void layoutRejectsOverlappingSlots() {
         SeatLayout layout = new SeatLayout(List.of(
-                new SeatLayout.Slot(1, 1, 1, 6, OpenSeatFactory.INSTANCE),
-                new SeatLayout.Slot(1, 1, 5, 6, FocusRoomSeatFactory.INSTANCE)));
+                new SeatLayout.Slot(1, 1, 1, 6, new OpenSeatFactory()),
+                new SeatLayout.Slot(1, 1, 5, 6, new FocusRoomSeatFactory())));
 
         assertThrows(IllegalStateException.class, layout::build);
     }
@@ -130,21 +130,21 @@ class SeatFactoryTest {
         assertThrows(IllegalArgumentException.class, () -> new SeatLayout(null));
         assertThrows(IllegalArgumentException.class, () -> new SeatLayout(List.of()));
         assertThrows(IllegalArgumentException.class,
-                () -> new SeatLayout.Slot(1, 1, 6, 5, OpenSeatFactory.INSTANCE));
+                () -> new SeatLayout.Slot(1, 1, 6, 5, new OpenSeatFactory()));
         assertThrows(IllegalArgumentException.class,
                 () -> new SeatLayout.Slot(1, 1, 1, 2, null));
     }
 
     @Test
     void createSeatsBuildsAConsecutiveRange() {
-        List<Seat> seats = StudyRoomSeatFactory.INSTANCE.createSeats(3, 5, 2, 1);
+        List<Seat> seats = new StudyRoomSeatFactory().createSeats(3, 5, 2, 1);
 
         assertEquals(3, seats.size());
         assertEquals(3, seats.get(0).getSeatNumber());
         assertEquals(5, seats.get(2).getSeatNumber());
         assertEquals(2, seats.get(0).getFloor());
         assertTrue(seats.stream().allMatch(s -> s instanceof StudyRoomSeat));
-        assertThrows(IllegalArgumentException.class, () -> OpenSeatFactory.INSTANCE.createSeats(5, 3, 1, 1));
+        assertThrows(IllegalArgumentException.class, () -> new OpenSeatFactory().createSeats(5, 3, 1, 1));
     }
 
     @Test
@@ -169,10 +169,10 @@ class SeatFactoryTest {
 
     @Test
     void seatKindSurvivesSerialization() throws Exception {
-        Seat focus = FocusRoomSeatFactory.INSTANCE.createSeat(5, 1, 1);
+        Seat focus = new FocusRoomSeatFactory().createSeat(5, 1, 1);
         focus.reserve();
-        Seat study = StudyRoomSeatFactory.INSTANCE.createSeat(7, 1, 2);
-        Seat open = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        Seat study = new StudyRoomSeatFactory().createSeat(7, 1, 2);
+        Seat open = new OpenSeatFactory().createSeat(1, 1, 1);
 
         Seat restoredFocus = roundTrip(focus);
 

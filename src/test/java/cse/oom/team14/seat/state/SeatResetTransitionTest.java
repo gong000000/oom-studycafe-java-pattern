@@ -22,7 +22,7 @@ class SeatResetTransitionTest {
     }
 
     private static Seat seat() {
-        return OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        return new OpenSeatFactory().createSeat(1, 1, 1);
     }
 
     private static Seat seat(SeatAction... actions) {

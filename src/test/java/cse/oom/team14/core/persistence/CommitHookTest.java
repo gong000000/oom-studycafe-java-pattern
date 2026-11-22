@@ -1,4 +1,4 @@
-package cse.oom.team14.core.command;
+package cse.oom.team14.core.persistence;
 
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -13,7 +13,7 @@ class CommitHookTest {
         boolean[] rolledBack = {false};
 
         assertThrows(IllegalStateException.class,
-                () -> guard.save(guard.begin(), CommandAction.EXECUTE, () -> rolledBack[0] = true));
+                () -> guard.save(guard.begin(), CommitPhase.EXECUTE, () -> rolledBack[0] = true));
 
         assertTrue(rolledBack[0]);
     }
@@ -25,7 +25,7 @@ class CommitHookTest {
         });
 
         assertThrows(IllegalStateException.class,
-                () -> guard.save(guard.begin(), CommandAction.EXECUTE, () -> {
+                () -> guard.save(guard.begin(), CommitPhase.EXECUTE, () -> {
                     throw new IllegalStateException("rollback failed");
                 }));
         assertThrows(IllegalStateException.class, guard::begin);

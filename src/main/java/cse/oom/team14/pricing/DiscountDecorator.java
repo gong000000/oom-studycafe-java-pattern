@@ -1,9 +1,9 @@
 package cse.oom.team14.pricing;
 
-public final class TimeDiscountDecorator extends PricingDecorator {
+public final class DiscountDecorator extends PricingDecorator {
     private final DiscountPolicy policy;
 
-    public TimeDiscountDecorator(PricingStrategy base, DiscountPolicy policy) {
+    public DiscountDecorator(PricingStrategy base, DiscountPolicy policy) {
         super(base);
         if (policy == null) throw new IllegalArgumentException("할인 정책이 필요합니다.");
         this.policy = policy;

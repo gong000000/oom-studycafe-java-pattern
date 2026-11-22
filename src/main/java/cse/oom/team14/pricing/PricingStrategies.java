@@ -13,7 +13,7 @@ public final class PricingStrategies {
         }
         PricingStrategy result = base;
         for (DiscountPolicy policy : List.copyOf(policies)) {
-            result = new TimeDiscountDecorator(result, policy);
+            result = new DiscountDecorator(result, policy);
         }
         return result;
     }

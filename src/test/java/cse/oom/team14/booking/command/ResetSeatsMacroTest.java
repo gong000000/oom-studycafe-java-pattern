@@ -17,9 +17,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ResetSeatsMacroTest {
     private List<Seat> busySeats() {
-        Seat a = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
-        Seat b = OpenSeatFactory.INSTANCE.createSeat(2, 1, 1);
-        Seat c = OpenSeatFactory.INSTANCE.createSeat(3, 1, 1);
+        Seat a = new OpenSeatFactory().createSeat(1, 1, 1);
+        Seat b = new OpenSeatFactory().createSeat(2, 1, 1);
+        Seat c = new OpenSeatFactory().createSeat(3, 1, 1);
         a.reserve();
         b.reserve(); b.checkIn();
         c.reserve(); c.checkIn(); c.goOut();
@@ -79,7 +79,7 @@ class ResetSeatsMacroTest {
     void laterChangesToTheOriginalListDoNotAffectTheCommand() {
         List<Seat> seats = busySeats();
         Command reset = SeatCommands.resetAll(seats);
-        seats.add(OpenSeatFactory.INSTANCE.createSeat(9, 1, 1));
+        seats.add(new OpenSeatFactory().createSeat(9, 1, 1));
         reset.execute();
         assertSame(EmptyState.INSTANCE, seats.get(2).getState());
         assertEquals(4, seats.size());

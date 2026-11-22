@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SeatNoticeTest {
     @Test
     void reservedSeatsAskForCheckIn() {
-        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
         seat.reserve();
 
         assertEquals(SeatNotice.CHECK_IN_AVAILABLE, seat.dueNotice().orElseThrow());
@@ -17,11 +17,11 @@ class SeatNoticeTest {
 
     @Test
     void occupiedAndAwaySeatsAskForCheckoutReminder() {
-        Seat occupied = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        Seat occupied = new OpenSeatFactory().createSeat(1, 1, 1);
         occupied.reserve();
         occupied.checkIn();
 
-        Seat away = OpenSeatFactory.INSTANCE.createSeat(2, 1, 1);
+        Seat away = new OpenSeatFactory().createSeat(2, 1, 1);
         away.reserve();
         away.checkIn();
         away.goOut();
@@ -32,9 +32,9 @@ class SeatNoticeTest {
 
     @Test
     void emptyAndCleaningSeatsAskForNothing() {
-        Seat empty = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        Seat empty = new OpenSeatFactory().createSeat(1, 1, 1);
 
-        Seat cleaning = OpenSeatFactory.INSTANCE.createSeat(2, 1, 1);
+        Seat cleaning = new OpenSeatFactory().createSeat(2, 1, 1);
         cleaning.reserve();
         cleaning.checkIn();
         cleaning.checkOut();

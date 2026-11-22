@@ -1,7 +1,8 @@
 package cse.oom.team14.common;
 
 import cse.oom.team14.booking.BookingService;
-import cse.oom.team14.core.command.CommitHook;
+import cse.oom.team14.booking.ReservationPolicy;
+import cse.oom.team14.core.persistence.CommitHook;
 import cse.oom.team14.core.command.CommandManager;
 import cse.oom.team14.order.StockService;
 import cse.oom.team14.member.model.Member;
@@ -10,6 +11,7 @@ import cse.oom.team14.notification.NotificationService;
 import cse.oom.team14.notification.NotificationSubject;
 import cse.oom.team14.notification.NotificationType;
 import cse.oom.team14.order.OrderService;
+import cse.oom.team14.notification.StockLedger;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
 import cse.oom.team14.pricing.PricingQuote;
@@ -47,7 +49,7 @@ class NotificationCoordinatorTest {
 
     private BookingService booking(CafeSession cafe, CommandManager commands) {
         return new BookingService(request -> PricingQuote.of("HOURLY", "시간제", 3000, request),
-                commands, cafe.reservations(), clock);
+                commands, cafe.reservations(), clock, new ReservationPolicy(cafe.reservations(), clock));
     }
 
     private NotificationCoordinator newOperations(CafeSession cafe, int threshold) {

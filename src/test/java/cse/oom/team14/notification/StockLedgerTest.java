@@ -1,7 +1,5 @@
-package cse.oom.team14.common;
+package cse.oom.team14.notification;
 
-import cse.oom.team14.notification.Notification;
-import cse.oom.team14.notification.NotificationType;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Inventory;
 import java.time.Instant;

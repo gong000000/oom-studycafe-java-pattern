@@ -39,7 +39,7 @@ class CommandFileLoggerTest {
     @Test
     void writesOneLinePerEventInStableFormat() {
         InMemoryStore store = new InMemoryStore();
-        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
         CommandManager m = new CommandManager();
         m.addListener(new CommandFileLogger(store));
 
@@ -59,7 +59,7 @@ class CommandFileLoggerTest {
     void storageFailureDoesNotBreakTheCommand() {
         InMemoryStore store = new InMemoryStore();
         store.failOnAppend = true;
-        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
         CommandManager m = new CommandManager();
         m.addListener(new CommandFileLogger(store));
 
@@ -78,7 +78,7 @@ class CommandFileLoggerTest {
         CommandManager m = new CommandManager();
         m.addListener(new CommandFileLogger(minimal));
 
-        m.execute(SeatCommands.reserve(OpenSeatFactory.INSTANCE.createSeat(1, 1, 1)));
+        m.execute(SeatCommands.reserve(new OpenSeatFactory().createSeat(1, 1, 1)));
 
         assertEquals(List.of("EXECUTE | 1F A-1 — 예약"), lines);
     }

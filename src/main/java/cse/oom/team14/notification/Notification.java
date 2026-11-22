@@ -15,16 +15,12 @@ public record Notification(String id, NotificationType type, Recipient recipient
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(recipient, "recipient");
         Objects.requireNonNull(occurredAt, "occurredAt");
-        if (type == NotificationType.LOW_STOCK) {
-            if (!(recipient instanceof Recipient.Admin)) {
-                throw new IllegalArgumentException("재고 알림은 관리자에게만 전달됩니다.");
-            }
-        } else if (!(recipient instanceof Recipient.Member member) || member.memberId().isBlank()) {
-            throw new IllegalArgumentException("회원 알림에는 회원 수신자가 필요합니다.");
+        if (!recipient.accepts(type)) {
+            throw new IllegalArgumentException("이 알림은 해당 수신자에게 전달할 수 없습니다.");
         }
     }
 
     public boolean isForAdmin() {
-        return recipient instanceof Recipient.Admin;
+        return recipient.isAdmin();
     }
 }

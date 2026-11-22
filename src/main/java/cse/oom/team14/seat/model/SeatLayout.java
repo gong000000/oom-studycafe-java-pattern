@@ -24,32 +24,32 @@ public final class SeatLayout {
 
     public static SeatLayout standard() {
         return new SeatLayout(List.of(
-                new Slot(1, 1, 1, 4, OpenSeatFactory.INSTANCE),
-                new Slot(1, 1, 5, 6, FocusRoomSeatFactory.INSTANCE),
-                new Slot(1, 2, 7, 8, StudyRoomSeatFactory.INSTANCE),
-                new Slot(1, 2, 9, 12, OpenSeatFactory.INSTANCE),
-                new Slot(2, 1, 1, 8, OpenSeatFactory.INSTANCE),
-                new Slot(2, 2, 1, 4, StudyRoomSeatFactory.INSTANCE),
-                new Slot(2, 3, 1, 4, LoungeSeatFactory.INSTANCE),
-                new Slot(3, 1, 1, 2, MeetingRoomSeatFactory.INSTANCE),
-                new Slot(3, 1, 3, 6, FocusRoomSeatFactory.INSTANCE),
-                new Slot(3, 2, 1, 8, OpenSeatFactory.INSTANCE),
-                new Slot(3, 3, 1, 4, PhoneBoothSeatFactory.INSTANCE)));
+                new Slot(1, 1, 1, 4, new OpenSeatFactory()),
+                new Slot(1, 1, 5, 6, new FocusRoomSeatFactory()),
+                new Slot(1, 2, 7, 8, new StudyRoomSeatFactory()),
+                new Slot(1, 2, 9, 12, new OpenSeatFactory()),
+                new Slot(2, 1, 1, 8, new OpenSeatFactory()),
+                new Slot(2, 2, 1, 4, new StudyRoomSeatFactory()),
+                new Slot(2, 3, 1, 4, new LoungeSeatFactory()),
+                new Slot(3, 1, 1, 2, new MeetingRoomSeatFactory()),
+                new Slot(3, 1, 3, 6, new FocusRoomSeatFactory()),
+                new Slot(3, 2, 1, 8, new OpenSeatFactory()),
+                new Slot(3, 3, 1, 4, new PhoneBoothSeatFactory())));
     }
 
     public static SeatLayout exam() {
         return new SeatLayout(List.of(
-                new Slot(1, 1, 1, 4, OpenSeatFactory.INSTANCE),
-                new Slot(1, 1, 5, 6, FocusRoomSeatFactory.INSTANCE),
-                new Slot(1, 2, 7, 8, StudyRoomSeatFactory.INSTANCE),
-                new Slot(1, 2, 9, 12, OpenSeatFactory.INSTANCE),
-                new Slot(2, 1, 1, 8, FocusRoomSeatFactory.INSTANCE),
-                new Slot(2, 2, 1, 4, StudyRoomSeatFactory.INSTANCE),
-                new Slot(2, 3, 1, 4, LoungeSeatFactory.INSTANCE),
-                new Slot(3, 1, 1, 2, MeetingRoomSeatFactory.INSTANCE),
-                new Slot(3, 1, 3, 8, FocusRoomSeatFactory.INSTANCE),
-                new Slot(3, 2, 1, 8, OpenSeatFactory.INSTANCE),
-                new Slot(3, 3, 1, 4, PhoneBoothSeatFactory.INSTANCE)));
+                new Slot(1, 1, 1, 4, new OpenSeatFactory()),
+                new Slot(1, 1, 5, 6, new FocusRoomSeatFactory()),
+                new Slot(1, 2, 7, 8, new StudyRoomSeatFactory()),
+                new Slot(1, 2, 9, 12, new OpenSeatFactory()),
+                new Slot(2, 1, 1, 8, new FocusRoomSeatFactory()),
+                new Slot(2, 2, 1, 4, new StudyRoomSeatFactory()),
+                new Slot(2, 3, 1, 4, new LoungeSeatFactory()),
+                new Slot(3, 1, 1, 2, new MeetingRoomSeatFactory()),
+                new Slot(3, 1, 3, 8, new FocusRoomSeatFactory()),
+                new Slot(3, 2, 1, 8, new OpenSeatFactory()),
+                new Slot(3, 3, 1, 4, new PhoneBoothSeatFactory())));
     }
 
     public List<Seat> build() {

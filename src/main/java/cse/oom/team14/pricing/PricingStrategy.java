@@ -9,4 +9,12 @@ public interface PricingStrategy {
     boolean supports(TicketSelection selection);
 
     PricingQuote calculate(PricingRequest request);
+
+    default SeatSurchargePolicy seatSurchargePolicy() {
+        return SeatSurchargePolicy.full();
+    }
+
+    default PricingQuote calculateWithSurcharge(PricingRequest request) {
+        return calculate(request).plusSurcharge(seatSurchargePolicy().surcharge(request));
+    }
 }

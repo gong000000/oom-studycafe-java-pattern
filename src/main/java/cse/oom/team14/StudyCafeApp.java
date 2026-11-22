@@ -1,9 +1,10 @@
 package cse.oom.team14;
 
 import cse.oom.team14.booking.BookingService;
+import cse.oom.team14.booking.ReservationLocks;
 import cse.oom.team14.booking.ReservationPolicy;
 import cse.oom.team14.common.CafeConfig;
-import cse.oom.team14.common.NotificationCoordinator;
+import cse.oom.team14.notification.NotificationCoordinator;
 import cse.oom.team14.common.DataStore;
 import cse.oom.team14.common.DataStoreRegistry;
 import cse.oom.team14.common.CommandFileLogger;
@@ -15,12 +16,17 @@ import cse.oom.team14.notification.NotificationService;
 import cse.oom.team14.notification.NotificationSubject;
 import cse.oom.team14.order.OrderService;
 import cse.oom.team14.order.StockService;
+import cse.oom.team14.pass.PeriodPassService;
+import cse.oom.team14.payment.PaymentService;
+import cse.oom.team14.payment.PointChargeService;
 import cse.oom.team14.pricing.HourlyStrategy;
+import cse.oom.team14.pricing.PassRedemptionStrategy;
 import cse.oom.team14.pricing.PeriodPassStrategy;
 import cse.oom.team14.pricing.PriceList;
 import cse.oom.team14.pricing.PricingStrategies;
 import cse.oom.team14.pricing.PricingService;
 import cse.oom.team14.pricing.PricingStrategy;
+import cse.oom.team14.sales.SalesService;
 import cse.oom.team14.seat.model.SeatLayout;
 import cse.oom.team14.ui.CafeUiServices;
 import cse.oom.team14.ui.StudyCafeFrame;
@@ -65,21 +71,29 @@ public class StudyCafeApp {
         PriceList prices = config.priceList();
         PricingStrategy hourly = PricingStrategies.withStackedDiscounts(new HourlyStrategy(prices), config.discounts());
         PricingStrategy periodPass = new PeriodPassStrategy(prices);
-        PricingService pricing = new PricingService(List.of(hourly, periodPass));
+        PricingService pricing = new PricingService(List.of(hourly, periodPass, new PassRedemptionStrategy()));
         NotificationSubject subject = new NotificationSubject();
         NotificationCoordinator notifications = new NotificationCoordinator(cafe, subject, clock,
                 new NotificationService(zone), new StockLedger(lowStockThreshold));
         CommandManager commands = CommandManager.withCommit(notifications::beginCommand);
         commands.addListener(new CommandFileLogger(store));
         ReservationPolicy reservationPolicy = new ReservationPolicy(cafe.reservations(), clock);
-        BookingService booking = new BookingService(pricing, commands, cafe.reservations(), clock, reservationPolicy);
+        BookingService booking = new BookingService(pricing, commands, cafe.reservations(), clock,
+                reservationPolicy, cafe.periodPassBook(), new ReservationLocks(), cafe.reservationHistory());
         OrderService orders = new OrderService(cafe.orders(), commands, cafe.inventory(), lowStockThreshold);
         StockService stock = new StockService(cafe.inventory(), commands);
         MemberService memberService = new MemberService(cafe.members());
+        PaymentService payments = new PaymentService(cafe.reservations(), cafe.orders(), cafe.paymentBook(),
+                cafe.members(), commands, clock, zone);
+        PeriodPassService periodPasses = new PeriodPassService(cafe.periodPassBook(), payments, prices, commands, clock);
+        PointChargeService pointCharges = new PointChargeService(payments, commands);
+        SalesService sales = new SalesService(cafe.paymentBook(), cafe.orders(), cafe.reservations(),
+                cafe.seats(), zone);
 
         SwingUtilities.invokeLater(() -> {
             StudyCafeFrame frame = new StudyCafeFrame(
-                    new CafeUiServices(cafe, booking, commands, orders, stock, memberService, prices, subject),
+                    new CafeUiServices(cafe, booking, commands, orders, stock, memberService, prices, subject,
+                            payments, sales, periodPasses, pointCharges),
                     config.cafeName(), config.setupName(), zone);
             frame.setSize(1080, 620);
             frame.setLocationRelativeTo(null);

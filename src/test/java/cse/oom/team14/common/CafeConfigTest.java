@@ -22,6 +22,7 @@ class CafeConfigTest {
         assertEquals(46, config.seatLayout().build().size());
         assertEquals(3_000, config.priceList().singleUsePrice(2));
         assertEquals(3, config.discounts().size());
+        assertEquals(10, config.initialStock().get(Drink.WATER));
     }
 
     @Test

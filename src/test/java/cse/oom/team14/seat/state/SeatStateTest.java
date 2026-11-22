@@ -225,10 +225,7 @@ class SeatStateTest {
         }
     }
 
-    private static final SeatTransitionContext CONTEXT = new SeatTransitionContext() {
-        @Override public void clearReadyAfterCleanKey() { }
-        @Override public void markReadyAfterCleanKey(String readyKey) { }
-    };
+    private static final SeatTransitionContext CONTEXT = SeatTransitionContext.NOOP;
 
     private boolean tryAction(SeatState state, int action) {
         try {

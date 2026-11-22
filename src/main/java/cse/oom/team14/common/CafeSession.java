@@ -8,7 +8,10 @@ import cse.oom.team14.notification.Recipient;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Inventory;
 import cse.oom.team14.order.model.OrderBook;
+import cse.oom.team14.pass.PeriodPassBook;
+import cse.oom.team14.payment.PaymentBook;
 import cse.oom.team14.reservation.model.ReservationBook;
+import cse.oom.team14.reservation.model.ReservationHistoryBook;
 import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.model.SeatLayout;
 import java.io.IOException;
@@ -27,6 +30,9 @@ public final class CafeSession {
     private long revision;
     private NotificationInbox inbox = new NotificationInbox();
     private Inventory inventory = new Inventory(Map.of());
+    private PaymentBook payments = new PaymentBook();
+    private PeriodPassBook periodPasses = new PeriodPassBook();
+    private ReservationHistoryBook reservationHistory = new ReservationHistoryBook();
 
     private CafeSession(DataStore store) {
         this.store = store;
@@ -59,6 +65,9 @@ public final class CafeSession {
                 restoredStock.putAll(initialStock);
                 restoredStock.putAll(snapshot.stock());
                 inventory = new Inventory(restoredStock);
+                payments = new PaymentBook(snapshot.payments(), snapshot.refunds());
+                periodPasses = new PeriodPassBook(snapshot.periodPasses(), snapshot.passUsages());
+                reservationHistory = new ReservationHistoryBook(snapshot.reservationHistory());
                 return;
             }
             List<Seat> loadedSeats = store.loadSeats();
@@ -78,7 +87,7 @@ public final class CafeSession {
         commit(List.of());
     }
 
-    List<Notification> commit(List<Notification> candidates) throws IOException {
+    public List<Notification> commit(List<Notification> candidates) throws IOException {
         return commit(inbox, candidates);
     }
 
@@ -88,7 +97,9 @@ public final class CafeSession {
         NotificationInbox nextInbox = result.inbox();
         Map<Drink, Integer> savedStock = inventory.snapshot();
         OperationalSnapshot snapshot = new OperationalSnapshot(revision + 1, seats, members.getMembers(),
-                orders.getOrders(), reservations.all(), nextInbox.notifications(), savedStock, nextInbox.clearedIds());
+                orders.getOrders(), reservations.all(), nextInbox.notifications(), savedStock,
+                nextInbox.clearedIds(), payments.payments(), payments.refunds(),
+                periodPasses.passes(), periodPasses.usages(), reservationHistory.all());
         store.saveOperationalSnapshot(snapshot, revision);
         revision = snapshot.revision();
         inbox = nextInbox;
@@ -106,6 +117,9 @@ public final class CafeSession {
     public ReservationBook reservations() { return reservations; }
     public Map<Drink, Integer> stock() { return inventory.snapshot(); }
     public Inventory inventory() { return inventory; }
+    public PaymentBook paymentBook() { return payments; }
+    public PeriodPassBook periodPassBook() { return periodPasses; }
+    public ReservationHistoryBook reservationHistory() { return reservationHistory; }
 
     public boolean hasNotification(String id) {
         return inbox.has(id);

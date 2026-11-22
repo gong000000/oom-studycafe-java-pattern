@@ -1,0 +1,22 @@
+package cse.oom.team14.payment;
+
+import cse.oom.team14.member.model.Member;
+
+public final class PointPaymentProcessor implements PaymentProcessor {
+    @Override
+    public PaymentMethod method() {
+        return PaymentMethod.POINT;
+    }
+
+    @Override
+    public void pay(Member member, long amountWon) {
+        if (member == null) throw new IllegalArgumentException("회원이 필요합니다.");
+        member.deductPointsWon(amountWon);
+    }
+
+    @Override
+    public void refund(Member member, long amountWon) {
+        if (member == null) throw new IllegalArgumentException("회원이 필요합니다.");
+        member.addPointsWon(amountWon);
+    }
+}

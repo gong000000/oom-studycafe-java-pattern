@@ -52,11 +52,7 @@ class PatternContractTest {
         assertEquals(SeatStatus.values().length, SeatStates.all().size());
         assertTrue(SeatState.class.isInterface());
         assertTrue(OrderState.class.isInterface());
-        SeatTransitionContext context = new SeatTransitionContext() {
-            @Override public void clearReadyAfterCleanKey() { }
-            @Override public void markReadyAfterCleanKey(String readyKey) { }
-        };
-        assertSame(EmptyState.INSTANCE, ReservedState.INSTANCE.reset(context));
+        assertSame(EmptyState.INSTANCE, ReservedState.INSTANCE.reset(SeatTransitionContext.NOOP));
         assertTrue(ReservedState.INSTANCE.allows(SeatOperation.CHECK_IN));
     }
 
@@ -105,6 +101,13 @@ class PatternContractTest {
         assertInstanceOf(MeetingRoomSeat.class, new MeetingRoomSeatFactory().createSeat(1, 1, 1));
         assertInstanceOf(LoungeSeat.class, new LoungeSeatFactory().createSeat(1, 1, 1));
         assertInstanceOf(PhoneBoothSeat.class, new PhoneBoothSeatFactory().createSeat(1, 1, 1));
+    }
+
+    @Test
+    void seatKeepsCompositeLeafWhileHidingTransitionContext() {
+        assertTrue(SeatComponent.class.isAssignableFrom(Seat.class));
+        assertFalse(SeatTransitionContext.class.isAssignableFrom(Seat.class));
+        assertNotNull(SeatTransitionContext.NOOP);
     }
 
     @Test

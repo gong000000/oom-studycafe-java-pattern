@@ -1,9 +1,11 @@
 package cse.oom.team14.order.model;
 
 import cse.oom.team14.member.model.Member;
+import cse.oom.team14.option.OrderOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 public class OrderBook {
     private final List<Order> orders = new ArrayList<>();
@@ -23,8 +25,12 @@ public class OrderBook {
     }
 
     public Order createOrder(Member member, Drink drink, int quantity) {
+        return createOrder(member, drink, quantity, Set.of());
+    }
+
+    public Order createOrder(Member member, Drink drink, int quantity, Set<OrderOption> options) {
         if (member == null) throw new IllegalArgumentException("member must not be null");
-        Order order = new Order(nextId, member.getMemberId(), member.getName(), drink, quantity);
+        Order order = new Order(nextId, member.getMemberId(), member.getName(), drink, quantity, options);
         nextId++;
         return order;
     }
@@ -41,6 +47,10 @@ public class OrderBook {
 
     public List<Order> getOrders() {
         return Collections.unmodifiableList(new ArrayList<>(orders));
+    }
+
+    public java.util.Optional<Order> find(int orderId) {
+        return orders.stream().filter(order -> order.getOrderId() == orderId).findFirst();
     }
 
     public int size() { return orders.size(); }

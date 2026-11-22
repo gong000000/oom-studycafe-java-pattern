@@ -1,6 +1,7 @@
 package cse.oom.team14.ui;
 
 import cse.oom.team14.member.model.Member;
+import cse.oom.team14.option.OrderOption;
 import cse.oom.team14.order.OrderService;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
@@ -8,11 +9,14 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -30,6 +34,9 @@ public class OrderPanel extends JPanel {
     private final DefaultListModel<Order> listModel = new DefaultListModel<>();
     private final JList<Order> orderList = new JList<>(listModel);
     private final JButton place = new JButton("주문하기");
+    private final JCheckBox monitor = new JCheckBox(OrderOption.MONITOR.label());
+    private final JCheckBox keyboard = new JCheckBox(OrderOption.SILENT_KEYBOARD.label());
+    private final JCheckBox unlimited = new JCheckBox(OrderOption.UNLIMITED_DRINK.label());
     private final JButton start;
     private final JButton finish;
     private final JButton pickup;
@@ -69,7 +76,15 @@ public class OrderPanel extends JPanel {
         actionBar.add(pickup);
         actionBar.add(cancel);
 
-        add(orderBar, BorderLayout.NORTH);
+        JPanel optionsBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 3));
+        optionsBar.setBorder(BorderFactory.createTitledBorder("이용 옵션"));
+        optionsBar.add(monitor);
+        optionsBar.add(keyboard);
+        optionsBar.add(unlimited);
+        JPanel top = new JPanel(new GridLayout(0, 1, 2, 2));
+        top.add(orderBar);
+        top.add(optionsBar);
+        add(top, BorderLayout.NORTH);
         add(new JScrollPane(orderList), BorderLayout.CENTER);
         add(actionBar, BorderLayout.SOUTH);
         setUser(null);
@@ -95,7 +110,11 @@ public class OrderPanel extends JPanel {
         } catch (java.text.ParseException ex) {
             throw new IllegalArgumentException("수량은 1 이상의 정수로 입력하세요.");
         }
-        orderService.place(user, (Drink) drinkCombo.getSelectedItem(), (Integer) quantity.getValue());
+        Set<OrderOption> options = EnumSet.noneOf(OrderOption.class);
+        if (monitor.isSelected()) options.add(OrderOption.MONITOR);
+        if (keyboard.isSelected()) options.add(OrderOption.SILENT_KEYBOARD);
+        if (unlimited.isSelected()) options.add(OrderOption.UNLIMITED_DRINK);
+        orderService.place(user, (Drink) drinkCombo.getSelectedItem(), (Integer) quantity.getValue(), options);
     }
 
     void setUser(Member nextUser) {
@@ -106,6 +125,12 @@ public class OrderPanel extends JPanel {
         drinkCombo.setEnabled(member);
         quantity.setValue(1);
         quantity.setEnabled(member);
+        monitor.setSelected(false);
+        keyboard.setSelected(false);
+        unlimited.setSelected(false);
+        monitor.setEnabled(member);
+        keyboard.setEnabled(member);
+        unlimited.setEnabled(member);
         place.setEnabled(member);
         start.setEnabled(manager);
         finish.setEnabled(manager);
@@ -149,9 +174,12 @@ public class OrderPanel extends JPanel {
             JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
             if (value instanceof Order order) {
                 String prefix = order.isReceived() ? "NEW  " : "";
-                label.setText(prefix + String.format("#%d   %s   ·   %s × %d   %,d원   [%s]",
+                String options = order.getOptions().isEmpty() ? ""
+                        : "   ·   " + order.getOptions().stream().map(OrderOption::label)
+                        .sorted().reduce((left, right) -> left + ", " + right).orElse("");
+                label.setText(prefix + String.format("#%d   %s   ·   %s × %d%s   %,d원   [%s]",
                         order.getOrderId(), order.getMemberName(), order.getDrink().getLabel(),
-                        order.getQuantity(), order.getPrice(), order.getStateName()));
+                        order.getQuantity(), options, order.getPrice(), order.getStateName()));
                 if (!isSelected) label.setForeground(OrderPalette.of(order.getStatus()));
             }
             return label;

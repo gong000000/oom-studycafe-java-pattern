@@ -49,7 +49,8 @@ class PaymentSessionTest {
             }
             return CommitHook.PostCommit.NOOP;
         });
-        PaymentService service = new PaymentService(cafe.reservations(), cafe.orders(), cafe.paymentBook(),
+        PaymentService service = new PaymentService(cafe.reservations(), cafe.reservationHistory(),
+                cafe.orders(), cafe.paymentBook(),
                 cafe.members(), commands, Clock.fixed(start, zone), zone,
                 List.of(new CardPaymentProcessor(), new CashPaymentProcessor(), new PointPaymentProcessor()));
 

@@ -39,6 +39,10 @@ public final class PeriodPassService {
     }
 
     public PeriodPass purchase(Member member, int weeks, PaymentMethod method) {
+        return purchase(member, weeks, method, 0);
+    }
+
+    public PeriodPass purchase(Member member, int weeks, PaymentMethod method, long cashReceivedWon) {
         if (member == null) throw new IllegalArgumentException("회원이 필요합니다.");
         if (member.isAdmin()) throw new IllegalStateException("관리자 계정은 정액권을 구매할 수 없습니다.");
         if (!prices.periodPassWeeks().contains(weeks)) {
@@ -47,7 +51,7 @@ public final class PeriodPassService {
         long price = prices.periodPassPrice(weeks);
         Bill bill = new Bill(member.getMemberId(), List.of(new BillLine(BillItemType.PASS,
                 "period-pass-" + weeks + "w", weeks + "주 정액권", price)));
-        PayCommand pay = payments.preparePayment(member, method, bill, PaymentKind.PASS);
+        PayCommand pay = payments.preparePayment(member, method, bill, PaymentKind.PASS, cashReceivedWon);
         var now = clock.instant();
         int uses = Math.multiplyExact(weeks, 7);
         PeriodPass pass = new PeriodPass(UUID.randomUUID().toString(), member.getMemberId(), weeks,

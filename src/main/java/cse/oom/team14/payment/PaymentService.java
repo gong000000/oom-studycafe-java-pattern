@@ -57,21 +57,22 @@ public final class PaymentService {
     }
 
     public Payment pay(Member member, PaymentMethod method) {
+        return pay(member, method, 0);
+    }
+
+    public Payment pay(Member member, PaymentMethod method, long cashReceivedWon) {
         if (member == null) throw new IllegalArgumentException("회원이 필요합니다.");
         if (member.isAdmin()) throw new IllegalStateException("관리자 계정으로 결제할 수 없습니다.");
         if (method == null) throw new IllegalArgumentException("결제 수단이 필요합니다.");
         Bill bill = bill(member);
         if (bill.isEmpty()) throw new IllegalStateException("결제할 항목이 없습니다.");
-        PayCommand command = preparePayment(member, method, bill);
+        PayCommand command = preparePayment(member, method, bill, PaymentKind.SERVICE, cashReceivedWon);
         commands.execute(command);
         return command.payment();
     }
 
-    public PayCommand preparePayment(Member member, PaymentMethod method, Bill bill) {
-        return preparePayment(member, method, bill, PaymentKind.SERVICE);
-    }
-
-    public PayCommand preparePayment(Member member, PaymentMethod method, Bill bill, PaymentKind kind) {
+    public PayCommand preparePayment(Member member, PaymentMethod method, Bill bill, PaymentKind kind,
+                                     long cashReceivedWon) {
         if (member == null) throw new IllegalArgumentException("회원이 필요합니다.");
         if (member.isAdmin()) throw new IllegalStateException("관리자 계정으로 결제할 수 없습니다.");
         if (method == null) throw new IllegalArgumentException("결제 수단이 필요합니다.");
@@ -82,7 +83,7 @@ public final class PaymentService {
         if (processor == null) throw new IllegalArgumentException("지원하지 않는 결제 수단입니다: " + method);
         Payment payment = new Payment(UUID.randomUUID().toString(), member.getMemberId(), bill.totalWon(),
                 method, clock.instant(), bill.summary(), bill.reservationIds(), bill.orderIds(), kind);
-        return new PayCommand(payments, processor, member, bill, payment);
+        return new PayCommand(payments, processor, member, bill, payment, cashReceivedWon);
     }
 
     public Refund refund(Member admin, Payment payment, long amountWon, String reason) {

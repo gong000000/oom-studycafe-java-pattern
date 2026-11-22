@@ -7,5 +7,9 @@ public interface PaymentProcessor {
 
     void pay(Member member, long amountWon);
 
+    default void pay(Member member, long amountWon, long cashReceivedWon) {
+        pay(member, amountWon);
+    }
+
     void refund(Member member, long amountWon);
 }

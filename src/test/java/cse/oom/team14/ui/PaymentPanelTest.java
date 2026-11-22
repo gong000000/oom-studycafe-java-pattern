@@ -1,0 +1,244 @@
+package cse.oom.team14.ui;
+
+import cse.oom.team14.core.command.CommandManager;
+import cse.oom.team14.member.model.Member;
+import cse.oom.team14.member.model.MemberRegistry;
+import cse.oom.team14.order.model.OrderBook;
+import cse.oom.team14.pass.PeriodPassBook;
+import cse.oom.team14.pass.PeriodPassService;
+import cse.oom.team14.payment.CardPaymentProcessor;
+import cse.oom.team14.payment.CashPaymentProcessor;
+import cse.oom.team14.payment.PaymentBook;
+import cse.oom.team14.payment.PaymentMethod;
+import cse.oom.team14.payment.PaymentService;
+import cse.oom.team14.payment.PointChargeService;
+import cse.oom.team14.payment.PointPaymentProcessor;
+import cse.oom.team14.pricing.Charge;
+import cse.oom.team14.pricing.StandardPriceList;
+import cse.oom.team14.pricing.TimeRange;
+import cse.oom.team14.reservation.model.Reservation;
+import cse.oom.team14.reservation.model.ReservationBook;
+import cse.oom.team14.reservation.model.ReservationHistoryBook;
+import java.awt.Component;
+import java.awt.Container;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class PaymentPanelTest {
+    @Test
+    void reselectingCashPreservesReceivedAmount() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Fixture fixture = new Fixture();
+            fixture.method.setSelectedItem(PaymentMethod.CASH);
+            fixture.cash.setText("5000");
+            fixture.method.setSelectedItem(PaymentMethod.CASH);
+
+            assertEquals("5000", fixture.cash.getText());
+            fixture.click("결제");
+            assertNull(fixture.failure);
+            assertEquals(3_000, fixture.book.payments().getFirst().amountWon());
+            assertEquals("", fixture.cash.getText());
+        });
+    }
+
+    @Test
+    void cashShortageKeepsTheBillAndInputForRetry() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Fixture fixture = new Fixture();
+            fixture.method.setSelectedItem(PaymentMethod.CASH);
+            fixture.cash.setText("2999");
+            fixture.click("결제");
+
+            assertInstanceOf(IllegalStateException.class, fixture.failure);
+            assertTrue(fixture.book.payments().isEmpty());
+            assertEquals(3_000, fixture.payments.bill(fixture.member).totalWon());
+            assertEquals("2999", fixture.cash.getText());
+            fixture.panel.refresh();
+            assertEquals("2999", fixture.cash.getText());
+
+            fixture.cash.setText("3000");
+            fixture.click("결제");
+            assertNull(fixture.failure);
+            assertEquals(1, fixture.book.payments().size());
+            assertTrue(fixture.payments.bill(fixture.member).isEmpty());
+            assertEquals("", fixture.cash.getText());
+        });
+    }
+
+    @Test
+    void cashAcceptsExactOrExcessWithoutIncreasingPaymentAmount() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            for (String amount : List.of(" 3000 ", "5000")) {
+                Fixture fixture = new Fixture();
+                fixture.method.setSelectedItem(PaymentMethod.CASH);
+                fixture.cash.setText(amount);
+                fixture.click("결제");
+
+                assertNull(fixture.failure);
+                assertEquals(3_000, fixture.book.payments().getFirst().amountWon());
+                assertEquals(10_000, fixture.member.getPointBalanceWon());
+                assertEquals("", fixture.cash.getText());
+            }
+        });
+    }
+
+    @Test
+    void cashRejectsMissingMalformedNegativeAndOverflowAmounts() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Fixture fixture = new Fixture();
+            fixture.method.setSelectedItem(PaymentMethod.CASH);
+            for (String amount : List.of("", "abc", "1.5", "-1", "0", "9223372036854775808")) {
+                fixture.cash.setText(amount);
+                fixture.click("결제");
+
+                assertNotNull(fixture.failure, "수령액 " + amount);
+                assertTrue(fixture.book.payments().isEmpty());
+                assertEquals(3_000, fixture.payments.bill(fixture.member).totalWon());
+                assertEquals(10_000, fixture.member.getPointBalanceWon());
+            }
+        });
+    }
+
+    @Test
+    void cardAndPointsIgnoreDisabledCashText() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            for (PaymentMethod method : List.of(PaymentMethod.CARD, PaymentMethod.POINT)) {
+                Fixture fixture = new Fixture();
+                fixture.method.setSelectedItem(method);
+                assertFalse(fixture.cash.isEnabled());
+                fixture.cash.setText("숫자 아님");
+                fixture.click("결제");
+
+                assertNull(fixture.failure);
+                assertEquals(method, fixture.book.payments().getFirst().method());
+                assertEquals(method == PaymentMethod.POINT ? 7_000 : 10_000,
+                        fixture.member.getPointBalanceWon());
+            }
+        });
+    }
+
+    @Test
+    void cashFieldResetsOnMethodAndSessionChanges() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Fixture fixture = new Fixture();
+            assertFalse(fixture.cash.isEnabled());
+            fixture.method.setSelectedItem(PaymentMethod.CASH);
+            assertTrue(fixture.cash.isEnabled());
+            fixture.cash.setText("5000");
+            fixture.method.setSelectedItem(PaymentMethod.CARD);
+            assertEquals("", fixture.cash.getText());
+            assertFalse(fixture.cash.isEnabled());
+
+            fixture.method.setSelectedItem(PaymentMethod.CASH);
+            fixture.cash.setText("5000");
+            fixture.panel.setUser(null);
+            assertEquals("", fixture.cash.getText());
+            assertFalse(fixture.cash.isEnabled());
+            fixture.panel.setUser(fixture.member);
+            assertTrue(fixture.cash.isEnabled());
+            fixture.cash.setText("5000");
+            fixture.panel.setUser(new Member("m2", "다른 회원", "010-1111-1111"));
+            assertEquals("", fixture.cash.getText());
+        });
+    }
+
+    @Test
+    void cashPurchasesUseTheReceivedAmountAndClearItAfterSuccess() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Fixture fixture = new Fixture();
+            fixture.method.setSelectedItem(PaymentMethod.CASH);
+            fixture.cash.setText("119999");
+            fixture.click("정액권 구매");
+            assertNotNull(fixture.failure);
+            assertTrue(fixture.passes.passes().isEmpty());
+            assertTrue(fixture.book.payments().isEmpty());
+
+            fixture.cash.setText("120000");
+            fixture.click("정액권 구매");
+            assertNull(fixture.failure);
+            assertEquals(1, fixture.passes.passes().size());
+            assertEquals("", fixture.cash.getText());
+
+            fixture.click("포인트 충전");
+            assertInstanceOf(IllegalArgumentException.class, fixture.failure);
+            fixture.cash.setText("9999");
+            fixture.click("포인트 충전");
+            assertNotNull(fixture.failure);
+            assertEquals(10_000, fixture.member.getPointBalanceWon());
+            assertEquals(1, fixture.book.payments().size());
+
+            fixture.cash.setText("15000");
+            fixture.click("포인트 충전");
+            assertNull(fixture.failure);
+            assertEquals(20_000, fixture.member.getPointBalanceWon());
+            assertEquals(2, fixture.book.payments().size());
+            assertEquals("", fixture.cash.getText());
+        });
+    }
+
+    private static <T extends Component> List<T> components(Container parent, Class<T> type) {
+        List<T> found = new ArrayList<>();
+        for (Component child : parent.getComponents()) {
+            if (type.isInstance(child)) found.add(type.cast(child));
+            if (child instanceof Container container) found.addAll(components(container, type));
+        }
+        return found;
+    }
+
+    private static final class Fixture {
+        final Member member = new Member("m1", "회원", "010-0000-0000");
+        final PaymentBook book = new PaymentBook();
+        final PeriodPassBook passes = new PeriodPassBook();
+        final PaymentService payments;
+        final PaymentPanel panel;
+        final JComboBox<?> method;
+        final JTextField cash;
+        RuntimeException failure;
+
+        Fixture() {
+            MemberRegistry members = new MemberRegistry();
+            members.register(member);
+            CommandManager commands = new CommandManager();
+            ZoneId zone = ZoneId.of("Asia/Seoul");
+            Instant now = Instant.parse("2026-11-23T01:00:00Z");
+            Clock clock = Clock.fixed(now, zone);
+            ReservationBook reservations = new ReservationBook();
+            reservations.put(new Reservation(member.getMemberId(), "1F/A/1",
+                    new TimeRange(now, now.plusSeconds(7_200)), new Charge("HOURLY", "시간제", 3_000)));
+            payments = new PaymentService(reservations, new ReservationHistoryBook(), new OrderBook(),
+                    book, members, commands, clock, zone,
+                    List.of(new CardPaymentProcessor(), new CashPaymentProcessor(), new PointPaymentProcessor()));
+            StandardPriceList prices = StandardPriceList.standard();
+            panel = new PaymentPanel(payments,
+                    new PeriodPassService(passes, payments, prices, commands, clock),
+                    new PointChargeService(payments, commands), prices, zone, action -> {
+                        try {
+                            action.run();
+                        } catch (RuntimeException ex) {
+                            failure = ex;
+                        }
+                    });
+            method = components(panel, JComboBox.class).getFirst();
+            JLabel cashLabel = components(panel, JLabel.class).stream()
+                    .filter(label -> "받은 현금".equals(label.getText())).findFirst().orElseThrow();
+            cash = (JTextField) cashLabel.getLabelFor();
+            panel.setUser(member);
+        }
+
+        void click(String text) {
+            failure = null;
+            components(panel, JButton.class).stream().filter(button -> text.equals(button.getText()))
+                    .findFirst().orElseThrow().doClick();
+        }
+    }
+}

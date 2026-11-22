@@ -60,6 +60,14 @@ class PaymentServiceTest {
     }
 
     @Test
+    void cashPaymentRequiresReceivedAmount() {
+        assertThrows(IllegalStateException.class, () -> service.pay(member, PaymentMethod.CASH));
+        assertTrue(payments.payments().isEmpty());
+        assertEquals(10_000, service.bill(member).totalWon());
+        assertEquals(10_000, member.getPointBalanceWon());
+    }
+
+    @Test
     void completedHistoryDoesNotDuplicateAnActiveReservation() {
         Reservation reservation = reservations.all().getFirst();
         history.add(new ReservationHistoryEntry("checkout-1", member.getMemberId(), reservation.seatKey(),
@@ -198,7 +206,7 @@ class PaymentServiceTest {
 
     @Test
     void refundOfCashPaymentDoesNotChangePoints() {
-        Payment payment = service.pay(member, PaymentMethod.CASH);
+        Payment payment = service.pay(member, PaymentMethod.CASH, 10_000);
         service.refund(admin, payment, 10_000, "현금 환불");
 
         assertEquals(10_000, member.getPointBalanceWon());

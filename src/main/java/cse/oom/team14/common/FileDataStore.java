@@ -4,7 +4,12 @@ import cse.oom.team14.member.model.Member;
 import cse.oom.team14.notification.Notification;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
+import cse.oom.team14.pass.PassUsage;
+import cse.oom.team14.pass.PeriodPass;
+import cse.oom.team14.payment.Payment;
+import cse.oom.team14.payment.Refund;
 import cse.oom.team14.reservation.model.Reservation;
+import cse.oom.team14.reservation.model.ReservationHistoryEntry;
 import cse.oom.team14.seat.model.Seat;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -42,12 +47,18 @@ public class FileDataStore implements DataStore {
     private static final String NOTIFICATIONS_FILE = "notifications.dat";
     private static final String CLEARED_NOTIFICATIONS_FILE = "cleared-notifications.dat";
     private static final String STOCK_FILE = "stock.dat";
+    private static final String PAYMENTS_FILE = "payments.dat";
+    private static final String REFUNDS_FILE = "refunds.dat";
+    private static final String PERIOD_PASSES_FILE = "period-passes.dat";
+    private static final String PASS_USAGES_FILE = "pass-usages.dat";
+    private static final String RESERVATION_HISTORY_FILE = "reservation-history.dat";
     private static final String COMMAND_LOG_FILE = "command.log";
     private static final String SNAPSHOT_LOCK_FILE = ".operational.lock";
     private static final String GENERATION_PREFIX = "generation-";
     private static final List<String> SNAPSHOT_FILES = List.of(
             SEATS_FILE, MEMBERS_FILE, ORDERS_FILE, RESERVATIONS_FILE, NOTIFICATIONS_FILE,
-            STOCK_FILE, CLEARED_NOTIFICATIONS_FILE);
+            STOCK_FILE, CLEARED_NOTIFICATIONS_FILE, PAYMENTS_FILE, REFUNDS_FILE,
+            PERIOD_PASSES_FILE, PASS_USAGES_FILE, RESERVATION_HISTORY_FILE);
 
     private final Path dataDir;
     private final Object lock;
@@ -118,6 +129,12 @@ public class FileDataStore implements DataStore {
                 writeObject(staging.resolve(CLEARED_NOTIFICATIONS_FILE),
                         new ArrayList<>(snapshot.clearedNotificationIds()));
                 writeObject(staging.resolve(STOCK_FILE), new HashMap<>(snapshot.stock()));
+                writeObject(staging.resolve(PAYMENTS_FILE), new ArrayList<>(snapshot.payments()));
+                writeObject(staging.resolve(REFUNDS_FILE), new ArrayList<>(snapshot.refunds()));
+                writeObject(staging.resolve(PERIOD_PASSES_FILE), new ArrayList<>(snapshot.periodPasses()));
+                writeObject(staging.resolve(PASS_USAGES_FILE), new ArrayList<>(snapshot.passUsages()));
+                writeObject(staging.resolve(RESERVATION_HISTORY_FILE),
+                        new ArrayList<>(snapshot.reservationHistory()));
                 Files.move(staging, dataDir.resolve(GENERATION_PREFIX + snapshot.revision()), ATOMIC_MOVE);
             } catch (IOException | RuntimeException e) {
                 removeGeneration(staging);
@@ -173,6 +190,10 @@ public class FileDataStore implements DataStore {
         return readList(file, type);
     }
 
+    private static <T> List<T> readOptionalList(Path file, Class<T> type) throws IOException, ClassNotFoundException {
+        return Files.notExists(file) ? List.of() : readList(file, type);
+    }
+
     private static <T> List<T> readList(Path file, Class<T> type) throws IOException, ClassNotFoundException {
         if (!(readObject(file) instanceof List<?> stored)) {
             throw invalidData(file);
@@ -226,7 +247,12 @@ public class FileDataStore implements DataStore {
                     readList(directory.resolve(RESERVATIONS_FILE), Reservation.class),
                     readList(directory.resolve(NOTIFICATIONS_FILE), Notification.class),
                     readStock(directory.resolve(STOCK_FILE)),
-                    Files.notExists(clearedNotifications) ? Set.of() : Set.copyOf(readList(clearedNotifications, String.class)));
+                    Files.notExists(clearedNotifications) ? Set.of() : Set.copyOf(readList(clearedNotifications, String.class)),
+                    readOptionalList(directory.resolve(PAYMENTS_FILE), Payment.class),
+                    readOptionalList(directory.resolve(REFUNDS_FILE), Refund.class),
+                    readOptionalList(directory.resolve(PERIOD_PASSES_FILE), PeriodPass.class),
+                    readOptionalList(directory.resolve(PASS_USAGES_FILE), PassUsage.class),
+                    readOptionalList(directory.resolve(RESERVATION_HISTORY_FILE), ReservationHistoryEntry.class));
         } catch (ClassNotFoundException | RuntimeException e) {
             throw new IOException("운영 저장본을 복원할 수 없습니다: " + directory, e);
         }

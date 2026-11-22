@@ -19,10 +19,10 @@ final class CommandTransaction {
         transact(new Step(CommandAction.EXECUTE, command,
                 () -> {
                     command.validateExecute();
-                    command.execute();
+                    command.executeForRecovery();
                 },
                 () -> { },
-                command::undo,
+                command::undoForRecovery,
                 () -> history.executed(command),
                 listener -> listener.onExecuted(command)));
     }
@@ -32,10 +32,10 @@ final class CommandTransaction {
         transact(new Step(CommandAction.UNDO, command,
                 () -> {
                     command.validateUndo();
-                    command.undo();
+                    command.undoForRecovery();
                 },
                 history::discardUndo,
-                command::execute,
+                command::executeForRecovery,
                 () -> history.undoCompleted(command),
                 listener -> listener.onUndone(command)));
         return command;
@@ -46,10 +46,10 @@ final class CommandTransaction {
         transact(new Step(CommandAction.REDO, command,
                 () -> {
                     command.validateExecute();
-                    command.execute();
+                    command.executeForRecovery();
                 },
                 history::discardRedo,
-                command::undo,
+                command::undoForRecovery,
                 () -> history.redoCompleted(command),
                 listener -> listener.onRedone(command)));
         return command;
@@ -63,7 +63,8 @@ final class CommandTransaction {
     private void transact(Step step) {
         CommitHook.Pending pending = commitHook.begin();
         perform(step.action(), step.command(), step.operation(), step.onOperationFailure());
-        CommitHook.PostCommit publish = save(step.action(), step.command(), pending, step.rollback());        step.recordHistory().run();
+        CommitHook.PostCommit publish = save(step.action(), step.command(), pending, step.rollback());
+        step.recordHistory().run();
         publish.run();
         notifier.fire(step.notifyListeners());
     }

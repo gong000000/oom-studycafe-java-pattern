@@ -10,6 +10,7 @@ import cse.oom.team14.pricing.WeekendPricingPolicy;
 import cse.oom.team14.seat.model.SeatLayout;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -34,12 +35,18 @@ public final class CafeSetups {
 
     public static CafeSetup standard(ZoneId zone) {
         return new CafeSetup("standard", SeatLayout.standard(), StandardPriceList.standard(),
-                Map.of(), discounts(zone));
+                stock(10), discounts(zone));
     }
 
     public static CafeSetup exam(ZoneId zone) {
         return new CafeSetup("exam", SeatLayout.exam(), StandardPriceList.exam(),
-                Map.of(Drink.AMERICANO, 10, Drink.LATTE, 10), discounts(zone));
+                stock(10), discounts(zone));
+    }
+
+    private static Map<Drink, Integer> stock(int quantity) {
+        Map<Drink, Integer> stock = new EnumMap<>(Drink.class);
+        for (Drink drink : Drink.values()) stock.put(drink, quantity);
+        return stock;
     }
 
     private static List<DiscountPolicy> discounts(ZoneId zone) {

@@ -396,6 +396,19 @@ class PricingStrategyTest {
     }
 
     @Test
+    void passRedemptionIsPricedThroughTheStrategyResolver() {
+        var service = new PricingService(List.of(new HourlyStrategy(PRICES),
+                new PeriodPassStrategy(PRICES), new PassRedemptionStrategy()));
+        var reservation = range("2026-11-10T10:00", "2026-11-10T12:00");
+        var quote = service.quote(new PricingRequest(reservation, SEAT_KEY,
+                new TicketSelection.PassRedemption("pass-1", 4), 1_000));
+
+        assertEquals("PERIOD_PASS", quote.strategyId());
+        assertEquals("정액권 사용", quote.policyName());
+        assertEquals(0, quote.seatFeeWon());
+    }
+
+    @Test
     void aStrategyCalledDirectlyWithAnotherTicketTypeRejectsItInsteadOfFailingOnACast() {
         var reservation = range("2026-11-10T10:00", "2026-11-10T12:00");
         var single = new PricingRequest(reservation, SEAT_KEY, new TicketSelection.SingleUse(2));

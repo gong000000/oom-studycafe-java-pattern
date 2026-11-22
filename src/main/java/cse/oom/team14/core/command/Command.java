@@ -8,4 +8,8 @@ public interface Command {
     default void validateExecute() { }
 
     default void validateUndo() { }
+
+    default void executeForRecovery() { execute(); }
+
+    default void undoForRecovery() { undo(); }
 }

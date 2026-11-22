@@ -1,16 +1,9 @@
-package cse.oom.team14.common;
+package cse.oom.team14.notification;
 
+import cse.oom.team14.common.CafeSession;
+import cse.oom.team14.common.DataStore;
 import cse.oom.team14.core.persistence.CommitHook;
 import cse.oom.team14.core.persistence.CommitPhase;
-import cse.oom.team14.notification.DueNotificationRule;
-import cse.oom.team14.notification.LowStockRule;
-import cse.oom.team14.notification.Notification;
-import cse.oom.team14.notification.NotificationContext;
-import cse.oom.team14.notification.NotificationPublisher;
-import cse.oom.team14.notification.NotificationRule;
-import cse.oom.team14.notification.NotificationService;
-import cse.oom.team14.notification.ReservationConfirmedRule;
-import cse.oom.team14.notification.StockLedger;
 import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.state.SeatNotice;
@@ -36,14 +29,29 @@ public final class NotificationCoordinator {
         if (clock == null) throw new IllegalArgumentException("시계가 필요합니다.");
         if (notifications == null) throw new IllegalArgumentException("알림 서비스가 필요합니다.");
         if (stockLedger == null) throw new IllegalArgumentException("재고 장부가 필요합니다.");
+        NotificationRule due = new DueNotificationRule(notifications);
         this.cafe = cafe;
         this.publisher = publisher;
         this.clock = clock;
-        this.executeRules = List.of(
-                new ReservationConfirmedRule(notifications),
-                new LowStockRule(stockLedger),
-                new DueNotificationRule(notifications));
-        this.dueRule = new DueNotificationRule(notifications);
+        this.executeRules = List.of(new ReservationConfirmedRule(notifications),
+                new LowStockRule(stockLedger), due);
+        this.dueRule = due;
+    }
+
+    public NotificationCoordinator(CafeSession cafe, NotificationPublisher publisher, Clock clock,
+                                   List<NotificationRule> executeRules, NotificationRule dueRule) {
+        if (cafe == null) throw new IllegalArgumentException("세션이 필요합니다.");
+        if (publisher == null) throw new IllegalArgumentException("알림 발행자가 필요합니다.");
+        if (clock == null) throw new IllegalArgumentException("시계가 필요합니다.");
+        if (executeRules == null || executeRules.isEmpty() || executeRules.stream().anyMatch(rule -> rule == null)) {
+            throw new IllegalArgumentException("실행 규칙이 하나 이상 필요합니다.");
+        }
+        if (dueRule == null) throw new IllegalArgumentException("마감 규칙이 필요합니다.");
+        this.cafe = cafe;
+        this.publisher = publisher;
+        this.clock = clock;
+        this.executeRules = List.copyOf(executeRules);
+        this.dueRule = dueRule;
     }
 
     public CommitHook.Pending beginCommand() {

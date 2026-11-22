@@ -7,6 +7,7 @@ import cse.oom.team14.core.command.CommandManager;
 import cse.oom.team14.order.StockService;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.notification.Notification;
+import cse.oom.team14.notification.NotificationCoordinator;
 import cse.oom.team14.notification.NotificationService;
 import cse.oom.team14.notification.NotificationSubject;
 import cse.oom.team14.notification.NotificationType;

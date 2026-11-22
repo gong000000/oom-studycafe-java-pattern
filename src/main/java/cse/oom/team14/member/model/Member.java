@@ -13,12 +13,14 @@ public class Member implements Serializable {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int PASSWORD_ITERATIONS = 600_000;
     private static final int MAX_PASSWORD_LENGTH = 1024;
+    public static final long WELCOME_POINTS_WON = 10_000;
     private final String memberId;
     private final String name;
     private final String phone;
     private final boolean admin;
     private final byte[] passwordSalt;
     private final byte[] passwordHash;
+    private long pointBalanceWon;
 
     public Member(String memberId, String name, String phone) {
         this(memberId, name, phone, false, null);
@@ -33,6 +35,7 @@ public class Member implements Serializable {
         this.name = name;
         this.phone = phone;
         this.admin = admin;
+        this.pointBalanceWon = admin ? 0 : WELCOME_POINTS_WON;
         if (password == null) {
             this.passwordSalt = null;
             this.passwordHash = null;
@@ -86,4 +89,19 @@ public class Member implements Serializable {
     public String getName() { return name; }
     public String getPhone() { return phone; }
     public boolean isAdmin() { return admin; }
+
+    public long getPointBalanceWon() { return pointBalanceWon; }
+
+    public void addPointsWon(long amountWon) {
+        if (amountWon <= 0) throw new IllegalArgumentException("충전 포인트는 1원 이상이어야 합니다.");
+        pointBalanceWon = Math.addExact(pointBalanceWon, amountWon);
+    }
+
+    public void deductPointsWon(long amountWon) {
+        if (amountWon <= 0) throw new IllegalArgumentException("사용 포인트는 1원 이상이어야 합니다.");
+        if (pointBalanceWon < amountWon) {
+            throw new IllegalStateException("보유 포인트가 부족합니다: " + pointBalanceWon + "원");
+        }
+        pointBalanceWon -= amountWon;
+    }
 }

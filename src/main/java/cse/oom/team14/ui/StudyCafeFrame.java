@@ -52,6 +52,9 @@ public class StudyCafeFrame extends JFrame {
     private final StockPanel stockPanel;
     private final ActivityLogPanel activityLog;
     private final OrderPanel orderPanel;
+    private final PaymentPanel paymentPanel;
+    private final SalesPanel salesPanel;
+    private final HistoryPanel historyPanel;
     private final JTabbedPane tabs = new JTabbedPane();
 
     private Seat selectedSeat;
@@ -74,6 +77,11 @@ public class StudyCafeFrame extends JFrame {
         this.memberService = services.members();
         this.subject = services.notifications();
         this.orderPanel = new OrderPanel(orderService, this::guarded);
+        this.paymentPanel = new PaymentPanel(services.payments(), services.passes(), services.pointCharges(),
+                services.prices(), zone, this::guarded);
+        this.salesPanel = new SalesPanel(services.sales(), zone);
+        this.historyPanel = new HistoryPanel(services.booking(), services.payments(), cafe.reservationHistory(),
+                cafe.seats(), zone);
         this.sessionBar = new SessionBar(new SessionBar.Actions() {
             @Override public void login() { guarded(StudyCafeFrame.this::login); }
             @Override public void registerMember() { guarded(StudyCafeFrame.this::registerMember); }
@@ -128,6 +136,8 @@ public class StudyCafeFrame extends JFrame {
     private void buildTabs() {
         tabs.addTab("좌석", seatBoard);
         tabs.addTab("음료 주문", orderPanel);
+        tabs.addTab("결제", paymentPanel);
+        tabs.addTab("예약 내역", historyPanel);
         tabs.addTab(NOTIFICATION_TAB_TITLE, notificationPanel);
         tabs.addChangeListener(event -> {
             if (tabs.getSelectedComponent() == notificationPanel) {
@@ -151,6 +161,9 @@ public class StudyCafeFrame extends JFrame {
         boolean manager = member != null && member.isAdmin();
         sessionBar.setMember(member);
         orderPanel.setUser(member);
+        paymentPanel.setUser(member);
+        salesPanel.setUser(member);
+        historyPanel.setUser(member);
         seatActions.setMember(member);
         seatActions.setSaveText(" ");
         tabs.setTitleAt(tabs.indexOfComponent(notificationPanel), NOTIFICATION_TAB_TITLE);
@@ -161,8 +174,10 @@ public class StudyCafeFrame extends JFrame {
         seatActions.setSelected("좌석을 클릭하세요", " ", null);
         if (manager) {
             if (tabs.indexOfComponent(stockPanel) < 0) tabs.addTab("재고 현황", stockPanel);
+            if (tabs.indexOfComponent(salesPanel) < 0) tabs.addTab("매출", salesPanel);
         } else {
             tabs.remove(stockPanel);
+            tabs.remove(salesPanel);
         }
         if (session != null) {
             Recipient recipient = manager ? Recipient.Admin.INSTANCE : new Recipient.Member(member.getMemberId());
@@ -335,7 +350,8 @@ public class StudyCafeFrame extends JFrame {
         String memberId = session.getMemberId();
         try {
             TimeRange period = bar.period(hours);
-            PricingQuote quote = bookingService.quote(selectedSeat, period, bar.selection(memberId, hours, period));
+            PricingQuote quote = bookingService.quote(memberId, selectedSeat, period,
+                    bar.selection(memberId, hours, period));
             seatActions.showQuote("예상 요금: " + quote.seatFeeWon() + "원 (" + quote.policyName() + ")");
         } catch (PricingRejectedException | IllegalArgumentException ex) {
             seatActions.showQuote("예상 요금: -");
@@ -382,6 +398,9 @@ public class StudyCafeFrame extends JFrame {
         if (selectedSeat != null) seatBoard.select(selectedSeat);
         refreshSeatDetails();
         orderPanel.refresh();
+        paymentPanel.refresh();
+        historyPanel.refresh();
+        salesPanel.refresh();
         refreshStock();
         refreshQuote();
     }

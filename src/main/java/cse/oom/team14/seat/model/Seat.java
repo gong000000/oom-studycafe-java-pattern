@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-public abstract class Seat implements Serializable, Restorable<Seat.SeatMemento>, SeatComponent, SeatTransitionContext {
+public abstract class Seat implements Serializable, Restorable<Seat.SeatMemento>, SeatComponent {
     private static final long serialVersionUID = 1L;
     private final int seatNumber;
     private final int floor;
@@ -31,28 +31,40 @@ public abstract class Seat implements Serializable, Restorable<Seat.SeatMemento>
     }
 
     public void reserve() {
-        state = state.reserve(this);
+        state = state.reserve(transitionContext());
     }
-    public void cancel()   { state = state.cancel(this); }
-    public void checkIn()  { state = state.checkIn(this); }
-    public void checkOut() { state = state.checkOut(this); }
-    public void goOut()    { state = state.goOut(this); }
-    public void back()     { state = state.back(this); }
+    public void cancel()   { state = state.cancel(transitionContext()); }
+    public void checkIn()  { state = state.checkIn(transitionContext()); }
+    public void checkOut() { state = state.checkOut(transitionContext()); }
+    public void goOut()    { state = state.goOut(transitionContext()); }
+    public void back()     { state = state.back(transitionContext()); }
     public void clean(String readyKey) {
-        state = state.clean(this, readyKey);
+        state = state.clean(transitionContext(), readyKey);
     }
 
     public void reset() {
-        state = state.reset(this);
+        state = state.reset(transitionContext());
     }
 
-    @Override
-    public void clearReadyAfterCleanKey() {
+    private SeatTransitionContext transitionContext() {
+        return new SeatTransitionContext() {
+            @Override
+            public void clearReadyAfterCleanKey() {
+                clearReadiness();
+            }
+
+            @Override
+            public void markReadyAfterCleanKey(String readyKey) {
+                markReadiness(readyKey);
+            }
+        };
+    }
+
+    private void clearReadiness() {
         readiness = SeatReadiness.none();
     }
 
-    @Override
-    public void markReadyAfterCleanKey(String readyKey) {
+    private void markReadiness(String readyKey) {
         readiness = SeatReadiness.ready(readyKey);
     }
 

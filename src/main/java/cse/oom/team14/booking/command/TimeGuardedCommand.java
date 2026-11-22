@@ -19,7 +19,15 @@ public record TimeGuardedCommand(Command command, CommandGuard guard) implements
         guard.beforeUndo();
     }
 
-    @Override public void execute() { command.execute(); }
-    @Override public void undo() { command.undo(); }
+    @Override public void execute() {
+        validateExecute();
+        command.executeForRecovery();
+    }
+    @Override public void undo() {
+        validateUndo();
+        command.undoForRecovery();
+    }
+    @Override public void executeForRecovery() { command.executeForRecovery(); }
+    @Override public void undoForRecovery() { command.undoForRecovery(); }
     @Override public String getDescription() { return command.getDescription(); }
 }

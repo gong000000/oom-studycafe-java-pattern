@@ -2,12 +2,14 @@ package cse.oom.team14.order.command;
 
 import cse.oom.team14.core.command.AbstractCommand;
 import cse.oom.team14.member.model.Member;
+import cse.oom.team14.option.OrderOption;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Inventory;
 import cse.oom.team14.order.model.Order;
 import cse.oom.team14.order.model.OrderBook;
 import cse.oom.team14.order.state.OrderState;
 import java.util.Objects;
+import java.util.Set;
 
 public final class PlaceOrderCommand extends AbstractCommand {
     private final OrderBook orderBook;
@@ -15,14 +17,20 @@ public final class PlaceOrderCommand extends AbstractCommand {
     private final Member member;
     private final Drink drink;
     private final int quantity;
+    private final Set<OrderOption> options;
     private Order order;
     private OrderState afterExecute;
 
     public PlaceOrderCommand(OrderBook orderBook, Inventory inventory, Member member, Drink drink) {
-        this(orderBook, inventory, member, drink, 1);
+        this(orderBook, inventory, member, drink, 1, Set.of());
     }
 
     public PlaceOrderCommand(OrderBook orderBook, Inventory inventory, Member member, Drink drink, int quantity) {
+        this(orderBook, inventory, member, drink, quantity, Set.of());
+    }
+
+    public PlaceOrderCommand(OrderBook orderBook, Inventory inventory, Member member, Drink drink,
+                             int quantity, Set<OrderOption> options) {
         if (orderBook == null) throw new IllegalArgumentException("orderBook must not be null");
         if (inventory == null) throw new IllegalArgumentException("inventory must not be null");
         if (member == null) throw new IllegalArgumentException("member must not be null");
@@ -33,11 +41,12 @@ public final class PlaceOrderCommand extends AbstractCommand {
         this.member = member;
         this.drink = drink;
         this.quantity = quantity;
+        this.options = Set.copyOf(options == null ? Set.of() : options);
     }
 
     @Override
     protected void doExecute() {
-        if (order == null) order = orderBook.createOrder(member, drink, quantity);
+        if (order == null) order = orderBook.createOrder(member, drink, quantity, options);
         orderBook.add(order);
         try {
             inventory.take(drink, quantity);

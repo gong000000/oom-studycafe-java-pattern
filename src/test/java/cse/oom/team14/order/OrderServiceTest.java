@@ -2,10 +2,12 @@ package cse.oom.team14.order;
 
 import cse.oom.team14.core.command.CommandManager;
 import cse.oom.team14.member.model.Member;
+import cse.oom.team14.option.OrderOption;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Inventory;
 import cse.oom.team14.order.model.Order;
 import cse.oom.team14.order.model.OrderBook;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -26,6 +28,19 @@ class OrderServiceTest {
 
         commands.undo();
         assertEquals(0, service.orders().size());
+    }
+
+    @Test
+    void placeIncludesSelectedUsageOptionsInTheOrderPrice() {
+        service.place(member, Drink.LATTE, 2, Set.of(OrderOption.MONITOR, OrderOption.UNLIMITED_DRINK));
+
+        Order order = service.orders().getFirst();
+        assertEquals(10_000, order.getPrice());
+        assertEquals(3_000, order.getOptionFeeWon());
+        assertEquals(2, order.getOptions().size());
+
+        commands.undo();
+        assertTrue(service.orders().isEmpty());
     }
 
     @Test

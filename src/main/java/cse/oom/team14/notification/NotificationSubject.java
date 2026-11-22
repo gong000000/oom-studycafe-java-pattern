@@ -19,7 +19,7 @@ public final class NotificationSubject implements NotificationPublisher, Notific
         SubscriptionRecord record = new SubscriptionRecord(recipient, observer);
         subscriptions.add(record);
         return new Subscription() {
-            private boolean closed;
+            private volatile boolean closed;
 
             @Override
             public void close() {

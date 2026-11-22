@@ -4,12 +4,14 @@ import cse.oom.team14.core.command.CommandExecutor;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.order.command.OrderCommands;
 import cse.oom.team14.order.command.PlaceOrderCommand;
+import cse.oom.team14.option.OrderOption;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Inventory;
 import cse.oom.team14.order.model.Order;
 import cse.oom.team14.order.model.OrderBook;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public final class OrderService {
     private final OrderBook book;
@@ -33,7 +35,11 @@ public final class OrderService {
     }
 
     public void place(Member member, Drink drink, int quantity) {
-        commands.execute(new PlaceOrderCommand(book, inventory, member, drink, quantity));
+        place(member, drink, quantity, Set.of());
+    }
+
+    public void place(Member member, Drink drink, int quantity, Set<OrderOption> options) {
+        commands.execute(new PlaceOrderCommand(book, inventory, member, drink, quantity, options));
     }
 
     public void startPreparing(Order order) {

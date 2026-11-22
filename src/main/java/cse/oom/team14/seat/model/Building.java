@@ -9,19 +9,21 @@ public final class Building extends SeatGroup<Floor> {
         super("전체");
     }
 
+    private record FloorZone(int floor, int zone) { }
+
     public static Building from(List<Seat> seats) {
         if (seats == null) throw new IllegalArgumentException("seats must not be null");
         Building building = new Building();
         Map<Integer, Floor> floors = new HashMap<>();
-        Map<String, Zone> zones = new HashMap<>();
+        Map<FloorZone, Zone> zones = new HashMap<>();
         for (Seat seat : seats) {
             Floor floor = floors.computeIfAbsent(seat.getFloor(), number -> {
                 Floor created = new Floor(number);
                 building.add(created);
                 return created;
             });
-            Zone zone = zones.computeIfAbsent(seat.getFloor() + "/" + seat.getZone(), key -> {
-                Zone created = new Zone(seat.getFloor(), seat.getZone());
+            Zone zone = zones.computeIfAbsent(new FloorZone(seat.getFloor(), seat.getZone()), key -> {
+                Zone created = new Zone(key.floor(), key.zone());
                 floor.add(created);
                 return created;
             });

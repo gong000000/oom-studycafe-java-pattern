@@ -6,14 +6,14 @@ import java.util.Optional;
 public interface SeatState extends Serializable {
     SeatStatus status();
 
-    SeatState reserve();
-    SeatState cancel();
-    SeatState checkIn();
-    SeatState checkOut();
-    SeatState goOut();
-    SeatState back();
-    SeatState clean();
-    SeatState reset();
+    SeatState reserve(SeatTransitionContext context);
+    SeatState cancel(SeatTransitionContext context);
+    SeatState checkIn(SeatTransitionContext context);
+    SeatState checkOut(SeatTransitionContext context);
+    SeatState goOut(SeatTransitionContext context);
+    SeatState back(SeatTransitionContext context);
+    SeatState clean(SeatTransitionContext context, String readyKey);
+    SeatState reset(SeatTransitionContext context);
 
     boolean allows(SeatOperation operation);
 

@@ -16,4 +16,8 @@ public final class SeatStates {
     public static List<SeatState> all() {
         return ALL;
     }
+
+    public static SeatState empty() {
+        return EmptyState.INSTANCE;
+    }
 }

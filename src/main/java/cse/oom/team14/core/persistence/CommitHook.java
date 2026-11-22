@@ -1,20 +1,20 @@
-package cse.oom.team14.core.command;
+package cse.oom.team14.core.persistence;
 
 public interface CommitHook {
     CommitHook NONE = new CommitHook() {
-        @Override public Pending begin() { return action -> PostCommit.NOOP; }
-        @Override public PostCommit save(Pending pending, CommandAction action, Runnable rollback) {
-            return pending.save(action);
+        @Override public Pending begin() { return phase -> PostCommit.NOOP; }
+        @Override public PostCommit save(Pending pending, CommitPhase phase, Runnable rollback) {
+            return pending.save(phase);
         }
     };
 
     Pending begin();
 
-    PostCommit save(Pending pending, CommandAction action, Runnable rollback);
+    PostCommit save(Pending pending, CommitPhase phase, Runnable rollback);
 
     @FunctionalInterface
     interface Pending {
-        PostCommit save(CommandAction action);
+        PostCommit save(CommitPhase phase);
     }
 
     @FunctionalInterface

@@ -12,6 +12,11 @@ public abstract class PricingDecorator implements PricingStrategy {
     @Override public String displayName() { return base.displayName(); }
 
     @Override
+    public SeatSurchargePolicy seatSurchargePolicy() {
+        return base.seatSurchargePolicy();
+    }
+
+    @Override
     public boolean supports(TicketSelection selection) {
         return base.supports(selection);
     }

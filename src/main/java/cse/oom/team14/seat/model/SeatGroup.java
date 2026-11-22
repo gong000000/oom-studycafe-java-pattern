@@ -45,20 +45,6 @@ public abstract class SeatGroup<C extends SeatComponent> implements SeatComponen
     }
 
     @Override
-    public final int getCapacity() {
-        int total = 0;
-        for (C child : children) total += child.getCapacity();
-        return total;
-    }
-
-    @Override
-    public final long getSurchargeWon() {
-        long total = 0;
-        for (C child : children) total += child.getSurchargeWon();
-        return total;
-    }
-
-    @Override
     public final Map<SeatStatus, Integer> statusCounts() {
         return StatusCounts.sum(children);
     }

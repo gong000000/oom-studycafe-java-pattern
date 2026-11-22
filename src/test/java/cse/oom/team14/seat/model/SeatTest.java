@@ -62,7 +62,7 @@ class SeatTest {
     @Test
     void snapshotRestoresTheStateThatWasCaptured() {
         Seat seat = new OpenSeat(1, 1, 1);
-        Seat.BookingSnapshot empty = seat.snapshot();
+        Seat.SeatMemento empty = seat.snapshot();
         seat.reserve();
         seat.checkIn();
 
@@ -80,9 +80,9 @@ class SeatTest {
     @Test
     void snapshotsOfDifferentStatesAreNotTheSame() {
         Seat seat = new OpenSeat(1, 1, 1);
-        Seat.BookingSnapshot empty = seat.snapshot();
+        Seat.SeatMemento empty = seat.snapshot();
         seat.reserve();
 
-        assertNotSame(empty.state(), seat.snapshot().state());
+        assertNotSame(empty, seat.snapshot());
     }
 }

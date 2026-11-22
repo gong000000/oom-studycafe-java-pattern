@@ -1,5 +1,7 @@
 package cse.oom.team14.core.command;
 
+import cse.oom.team14.core.persistence.CommitHook;
+import cse.oom.team14.core.persistence.CommitPhase;
 import java.util.function.Consumer;
 
 final class CommandTransaction {
@@ -54,17 +56,16 @@ final class CommandTransaction {
     }
 
     private record Step(CommandAction action, Command command, Runnable operation,
-                        Runnable onOperationFailure, Runnable rollback, Runnable historyUpdate,
-                        Consumer<CommandListener> event) {
+                        Runnable onOperationFailure, Runnable rollback, Runnable recordHistory,
+                        Consumer<CommandListener> notifyListeners) {
     }
 
     private void transact(Step step) {
         CommitHook.Pending pending = commitHook.begin();
         perform(step.action(), step.command(), step.operation(), step.onOperationFailure());
-        CommitHook.PostCommit publish = save(step.action(), step.command(), pending, step.rollback());
-        step.historyUpdate().run();
-        notifier.fire(step.event());
+        CommitHook.PostCommit publish = save(step.action(), step.command(), pending, step.rollback());        step.recordHistory().run();
         publish.run();
+        notifier.fire(step.notifyListeners());
     }
 
     private void perform(CommandAction action, Command command, Runnable operation, Runnable onFailure) {
@@ -80,7 +81,7 @@ final class CommandTransaction {
     private CommitHook.PostCommit save(CommandAction action, Command command, CommitHook.Pending pending,
                                        Runnable rollback) {
         try {
-            return commitHook.save(pending, action, rollback);
+            return commitHook.save(pending, CommitPhase.valueOf(action.name()), rollback);
         } catch (RuntimeException failure) {
             fail(action, command, failure);
             throw failure;

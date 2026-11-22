@@ -10,7 +10,7 @@ class CommandBusTest {
     @Test
     void managerIsUsableThroughTheBusContract() {
         CommandBus bus = new CommandManager();
-        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
 
         assertFalse(bus.canUndo());
         assertFalse(bus.canRedo());

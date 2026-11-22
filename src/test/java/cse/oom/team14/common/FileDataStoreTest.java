@@ -60,7 +60,7 @@ class FileDataStoreTest {
     @Test
     void loadsLegacySeatsMembersAndOrders() throws Exception {
         withTempStore(store -> {
-            Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+            Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
             seat.reserve();
             Member member = new Member("m1", "홍길동", "010-1111-2222");
             Order order = new Order(1, "m1", "홍길동", Drink.LATTE);
@@ -102,7 +102,7 @@ class FileDataStoreTest {
         withTempStore(store -> {
             CommandManager m = new CommandManager();
             m.addListener(new CommandFileLogger(store));
-            Seat seat = OpenSeatFactory.INSTANCE.createSeat(3, 1, 1);
+            Seat seat = new OpenSeatFactory().createSeat(3, 1, 1);
             m.execute(SeatCommands.reserve(seat));
             m.undo();
             m.redo();

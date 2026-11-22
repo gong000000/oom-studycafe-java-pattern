@@ -1,13 +1,13 @@
-package cse.oom.team14.core.command;
+package cse.oom.team14.core.persistence;
 
 import java.util.Objects;
 import java.util.function.Supplier;
 
-final class CommitGuard implements CommitHook {
+public final class CommitGuard implements CommitHook {
     private final Supplier<Pending> beginCommit;
     private boolean recoveryNeeded;
 
-    CommitGuard(Supplier<Pending> beginCommit) {
+    public CommitGuard(Supplier<Pending> beginCommit) {
         this.beginCommit = Objects.requireNonNull(beginCommit);
     }
 
@@ -18,9 +18,9 @@ final class CommitGuard implements CommitHook {
     }
 
     @Override
-    public PostCommit save(Pending pending, CommandAction action, Runnable rollback) {
+    public PostCommit save(Pending pending, CommitPhase phase, Runnable rollback) {
         try {
-            return pending.save(action);
+            return pending.save(phase);
         } catch (RuntimeException failure) {
             try {
                 rollback.run();

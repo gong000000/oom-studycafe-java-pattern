@@ -15,7 +15,7 @@ import cse.oom.team14.pricing.PricingDecorator;
 import cse.oom.team14.pricing.PricingService;
 import cse.oom.team14.pricing.PricingStrategy;
 import cse.oom.team14.pricing.TicketSelection;
-import cse.oom.team14.pricing.TimeDiscountDecorator;
+import cse.oom.team14.pricing.DiscountDecorator;
 import cse.oom.team14.seat.model.Building;
 import cse.oom.team14.seat.model.Floor;
 import cse.oom.team14.seat.model.FocusRoomSeat;
@@ -41,6 +41,7 @@ import cse.oom.team14.seat.state.SeatOperation;
 import cse.oom.team14.seat.state.SeatState;
 import cse.oom.team14.seat.state.SeatStates;
 import cse.oom.team14.seat.state.SeatStatus;
+import cse.oom.team14.seat.state.SeatTransitionContext;
 import java.lang.reflect.Modifier;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -51,7 +52,11 @@ class PatternContractTest {
         assertEquals(SeatStatus.values().length, SeatStates.all().size());
         assertTrue(SeatState.class.isInterface());
         assertTrue(OrderState.class.isInterface());
-        assertSame(EmptyState.INSTANCE, ReservedState.INSTANCE.reset());
+        SeatTransitionContext context = new SeatTransitionContext() {
+            @Override public void clearReadyAfterCleanKey() { }
+            @Override public void markReadyAfterCleanKey(String readyKey) { }
+        };
+        assertSame(EmptyState.INSTANCE, ReservedState.INSTANCE.reset(context));
         assertTrue(ReservedState.INSTANCE.allows(SeatOperation.CHECK_IN));
     }
 
@@ -82,7 +87,7 @@ class PatternContractTest {
     void decoratorPatternSharesTheStrategyContractAndADiscountPolicy() {
         assertTrue(PricingStrategy.class.isAssignableFrom(PricingDecorator.class));
         assertTrue(Modifier.isAbstract(PricingDecorator.class.getModifiers()));
-        assertTrue(PricingDecorator.class.isAssignableFrom(TimeDiscountDecorator.class));
+        assertTrue(PricingDecorator.class.isAssignableFrom(DiscountDecorator.class));
         assertTrue(DiscountPolicy.class.isInterface());
     }
 
@@ -94,12 +99,12 @@ class PatternContractTest {
                 "createSeats", int.class, int.class, int.class, int.class).getModifiers()));
         assertFalse(Modifier.isPublic(Seat.class.getDeclaredConstructor(int.class, int.class, int.class)
                 .getModifiers()));
-        assertInstanceOf(OpenSeat.class, OpenSeatFactory.INSTANCE.createSeat(1, 1, 1));
-        assertInstanceOf(FocusRoomSeat.class, FocusRoomSeatFactory.INSTANCE.createSeat(1, 1, 1));
-        assertInstanceOf(StudyRoomSeat.class, StudyRoomSeatFactory.INSTANCE.createSeat(1, 1, 1));
-        assertInstanceOf(MeetingRoomSeat.class, MeetingRoomSeatFactory.INSTANCE.createSeat(1, 1, 1));
-        assertInstanceOf(LoungeSeat.class, LoungeSeatFactory.INSTANCE.createSeat(1, 1, 1));
-        assertInstanceOf(PhoneBoothSeat.class, PhoneBoothSeatFactory.INSTANCE.createSeat(1, 1, 1));
+        assertInstanceOf(OpenSeat.class, new OpenSeatFactory().createSeat(1, 1, 1));
+        assertInstanceOf(FocusRoomSeat.class, new FocusRoomSeatFactory().createSeat(1, 1, 1));
+        assertInstanceOf(StudyRoomSeat.class, new StudyRoomSeatFactory().createSeat(1, 1, 1));
+        assertInstanceOf(MeetingRoomSeat.class, new MeetingRoomSeatFactory().createSeat(1, 1, 1));
+        assertInstanceOf(LoungeSeat.class, new LoungeSeatFactory().createSeat(1, 1, 1));
+        assertInstanceOf(PhoneBoothSeat.class, new PhoneBoothSeatFactory().createSeat(1, 1, 1));
     }
 
     @Test
@@ -114,6 +119,6 @@ class PatternContractTest {
         assertTrue(SeatGroup.class.isAssignableFrom(Building.class));
         assertFalse(Modifier.isPublic(SeatGroup.class.getDeclaredConstructors()[0].getModifiers()));
         assertTrue(Modifier.isFinal(SeatGroup.class.getDeclaredMethod("statusCounts").getModifiers()));
-        assertTrue(Modifier.isFinal(SeatGroup.class.getDeclaredMethod("getSurchargeWon").getModifiers()));
+        assertTrue(Modifier.isFinal(SeatGroup.class.getDeclaredMethod("seats").getModifiers()));
     }
 }

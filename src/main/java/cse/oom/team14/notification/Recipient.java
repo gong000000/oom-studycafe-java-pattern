@@ -9,11 +9,30 @@ public sealed interface Recipient extends Serializable {
                 throw new IllegalArgumentException("회원 ID가 필요합니다.");
             }
         }
+
+        @Override
+        public boolean accepts(NotificationType type) {
+            return type != NotificationType.LOW_STOCK;
+        }
     }
 
     enum Admin implements Recipient {
-        INSTANCE
+        INSTANCE;
+
+        @Override
+        public boolean accepts(NotificationType type) {
+            return type == NotificationType.LOW_STOCK;
+        }
+
+        @Override
+        public boolean isAdmin() {
+            return true;
+        }
     }
+
+    boolean accepts(NotificationType type);
+
+    default boolean isAdmin() { return false; }
 
     static Recipient member(String memberId) {
         return new Member(memberId);

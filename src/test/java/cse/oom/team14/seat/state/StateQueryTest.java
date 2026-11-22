@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class StateQueryTest {
     @Test
     void onlyTheEmptyStateSaysItIsEmpty() {
-        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
         assertTrue(seat.isEmpty());
         seat.reserve();
         assertFalse(seat.isEmpty());

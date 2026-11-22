@@ -6,7 +6,7 @@ import cse.oom.team14.core.command.Command;
 import cse.oom.team14.core.command.CommandAction;
 import cse.oom.team14.core.command.CommandBus;
 import cse.oom.team14.core.command.CommandListener;
-import cse.oom.team14.core.command.CommitHook;
+import cse.oom.team14.core.persistence.CommitHook;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.member.model.MemberService;
 import cse.oom.team14.notification.Notification;

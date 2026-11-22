@@ -6,9 +6,8 @@ import java.util.function.Supplier;
 
 public final class AwayState extends AbstractSeatState {
     private static final long serialVersionUID = 1L;
-    private static final Map<SeatOperation, Supplier<SeatState>> TRANSITIONS = Map.of(
-            SeatOperation.BACK, () -> OccupiedState.INSTANCE,
-            SeatOperation.RESET, () -> EmptyState.INSTANCE);
+    private static final Map<SeatOperation, Supplier<SeatState>> TRANSITIONS =
+            Map.of(SeatOperation.BACK, () -> OccupiedState.INSTANCE);
 
     public static final AwayState INSTANCE = new AwayState();
 

@@ -9,7 +9,7 @@ import cse.oom.team14.common.DataStoreRegistry;
 import cse.oom.team14.common.CommandFileLogger;
 import cse.oom.team14.core.command.CommandManager;
 import cse.oom.team14.common.CafeSession;
-import cse.oom.team14.common.StockLedger;
+import cse.oom.team14.notification.StockLedger;
 import cse.oom.team14.member.model.MemberService;
 import cse.oom.team14.notification.NotificationService;
 import cse.oom.team14.notification.NotificationSubject;
@@ -64,7 +64,8 @@ public class StudyCafeApp {
         Clock clock = Clock.system(zone);
         PriceList prices = config.priceList();
         PricingStrategy hourly = PricingStrategies.withStackedDiscounts(new HourlyStrategy(prices), config.discounts());
-        PricingService pricing = new PricingService(List.of(hourly, new PeriodPassStrategy(prices)));
+        PricingStrategy periodPass = new PeriodPassStrategy(prices);
+        PricingService pricing = new PricingService(List.of(hourly, periodPass));
         NotificationSubject subject = new NotificationSubject();
         NotificationCoordinator notifications = new NotificationCoordinator(cafe, subject, clock,
                 new NotificationService(zone), new StockLedger(lowStockThreshold));

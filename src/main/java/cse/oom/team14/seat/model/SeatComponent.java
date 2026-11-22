@@ -9,10 +9,6 @@ public interface SeatComponent {
 
     int seatCount();
 
-    int getCapacity();
-
-    long getSurchargeWon();
-
     Map<SeatStatus, Integer> statusCounts();
 
     List<Seat> seats();

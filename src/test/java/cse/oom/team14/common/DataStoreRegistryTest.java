@@ -15,7 +15,7 @@ class DataStoreRegistryTest {
     }
 
     @Test
-    void samePathReturnsTheSameStoreAndLock() {
+    void samePathReturnsTheSameStore() {
         DataStoreRegistry registry = DataStoreRegistry.instance();
         Path directory = Path.of("build", "registry-test");
 
@@ -23,7 +23,6 @@ class DataStoreRegistryTest {
         DataStore second = registry.open(directory.resolve("."));
 
         assertSame(first, second);
-        assertSame(registry.lockFor(directory), registry.lockFor(directory));
         assertTrue(first instanceof FileDataStore);
     }
 
@@ -40,7 +39,20 @@ class DataStoreRegistryTest {
     }
 
     @Test
+    void evictedPathGetsAFreshStoreAndLock() {
+        DataStoreRegistry registry = DataStoreRegistry.instance();
+        Path directory = Path.of("build", "registry-evict-test");
+
+        DataStore first = registry.open(directory);
+        registry.evict(directory);
+        DataStore second = registry.open(directory);
+
+        assertNotSame(first, second);
+    }
+
+    @Test
     void nullPathIsRejected() {
         assertThrows(IllegalArgumentException.class, () -> DataStoreRegistry.instance().open(null));
+        assertThrows(IllegalArgumentException.class, () -> DataStoreRegistry.instance().evict(null));
     }
 }

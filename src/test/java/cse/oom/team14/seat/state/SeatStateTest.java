@@ -9,26 +9,26 @@ import static org.junit.jupiter.api.Assertions.*;
 class SeatStateTest {
     @Test
     void testLegalTransition() {
-        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
         seat.reserve();
         assertTrue(seat.getState() instanceof ReservedState);
         seat.checkIn();
         assertTrue(seat.getState() instanceof OccupiedState);
         seat.checkOut();
         assertTrue(seat.getState() instanceof CleaningState);
-        seat.clean();
+        seat.clean("test-key");
         assertTrue(seat.getState() instanceof EmptyState);
     }
 
     @Test
     void testIllegalTransition() {
-        Seat seat = OpenSeatFactory.INSTANCE.createSeat(2, 1, 1);
+        Seat seat = new OpenSeatFactory().createSeat(2, 1, 1);
         assertThrows(IllegalStateException.class, seat::checkIn);
     }
 
     @Test
     void testCancelOnlyReserved() {
-        Seat seat = OpenSeatFactory.INSTANCE.createSeat(3, 1, 1);
+        Seat seat = new OpenSeatFactory().createSeat(3, 1, 1);
         assertThrows(IllegalStateException.class, seat::cancel);
         seat.reserve();
         seat.cancel();
@@ -37,12 +37,12 @@ class SeatStateTest {
 
     @Test
     void testConstructorRejectsBadValues() {
-        assertThrows(IllegalArgumentException.class, () -> OpenSeatFactory.INSTANCE.createSeat(0, 1, 1));
+        assertThrows(IllegalArgumentException.class, () -> new OpenSeatFactory().createSeat(0, 1, 1));
     }
 
     @Test
     void awayAndBackTransition() {
-        Seat seat = OpenSeatFactory.INSTANCE.createSeat(4, 1, 1);
+        Seat seat = new OpenSeatFactory().createSeat(4, 1, 1);
         seat.reserve();
         seat.checkIn();
         seat.goOut();
@@ -53,7 +53,7 @@ class SeatStateTest {
 
     @Test
     void cancelledReservationCanBeReserved() {
-        Seat seat = OpenSeatFactory.INSTANCE.createSeat(5, 1, 1);
+        Seat seat = new OpenSeatFactory().createSeat(5, 1, 1);
         seat.reserve();
         seat.cancel();
         seat.reserve();
@@ -62,33 +62,33 @@ class SeatStateTest {
 
     @Test
     void awayStateRejectsEverythingExceptBack() {
-        Seat seat = OpenSeatFactory.INSTANCE.createSeat(6, 1, 1);
+        Seat seat = new OpenSeatFactory().createSeat(6, 1, 1);
         seat.reserve(); seat.checkIn(); seat.goOut();
         assertThrows(IllegalStateException.class, seat::reserve);
         assertThrows(IllegalStateException.class, seat::cancel);
         assertThrows(IllegalStateException.class, seat::checkIn);
         assertThrows(IllegalStateException.class, seat::checkOut);
         assertThrows(IllegalStateException.class, seat::goOut);
-        assertThrows(IllegalStateException.class, seat::clean);
+        assertThrows(IllegalStateException.class, () -> seat.clean("test-key"));
         assertTrue(seat.getState() instanceof AwayState);
     }
 
     @Test
     void cleaningStateOnlyAllowsClean() {
-        Seat seat = OpenSeatFactory.INSTANCE.createSeat(7, 1, 1);
+        Seat seat = new OpenSeatFactory().createSeat(7, 1, 1);
         seat.reserve(); seat.checkIn(); seat.checkOut();
         assertThrows(IllegalStateException.class, seat::reserve);
         assertThrows(IllegalStateException.class, seat::checkIn);
         assertThrows(IllegalStateException.class, seat::goOut);
         assertThrows(IllegalStateException.class, seat::back);
         assertThrows(IllegalStateException.class, seat::checkOut);
-        seat.clean();
+        seat.clean("test-key");
         assertSame(EmptyState.INSTANCE, seat.getState());
     }
 
     @Test
     void occupiedAndReservedRejectInvalidActions() {
-        Seat seat = OpenSeatFactory.INSTANCE.createSeat(8, 1, 1);
+        Seat seat = new OpenSeatFactory().createSeat(8, 1, 1);
         seat.reserve();
         assertThrows(IllegalStateException.class, seat::reserve);
         assertThrows(IllegalStateException.class, seat::checkOut);
@@ -98,7 +98,7 @@ class SeatStateTest {
         assertThrows(IllegalStateException.class, seat::cancel);
         assertThrows(IllegalStateException.class, seat::checkIn);
         assertThrows(IllegalStateException.class, seat::back);
-        assertThrows(IllegalStateException.class, seat::clean);
+        assertThrows(IllegalStateException.class, () -> seat.clean("test-key"));
     }
 
     @Test
@@ -121,7 +121,7 @@ class SeatStateTest {
     }
 
     @Test
-    void onlyOccupiedStateAllowsExtension() {        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+    void onlyOccupiedStateAllowsExtension() {        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
         assertFalse(seat.allowsExtension());
         seat.reserve();
         assertFalse(seat.allowsExtension());
@@ -133,7 +133,7 @@ class SeatStateTest {
 
     @Test
     void seatCapabilitiesMatchTheAllowedTransitions() {
-        Seat empty = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        Seat empty = new OpenSeatFactory().createSeat(1, 1, 1);
         assertTrue(empty.can(SeatOperation.RESERVE));
         assertFalse(empty.can(SeatOperation.CHECK_IN));
 
@@ -162,25 +162,25 @@ class SeatStateTest {
 
     @Test
     void onlyEmptyStateIsVacant() {
-        Seat seat = OpenSeatFactory.INSTANCE.createSeat(9, 1, 1);
+        Seat seat = new OpenSeatFactory().createSeat(9, 1, 1);
         assertSame(EmptyState.INSTANCE, seat.getState());
         seat.reserve();   assertNotSame(EmptyState.INSTANCE, seat.getState());
         seat.checkIn();   assertNotSame(EmptyState.INSTANCE, seat.getState());
         seat.goOut();     assertNotSame(EmptyState.INSTANCE, seat.getState());
         seat.back();
         seat.checkOut();  assertNotSame(EmptyState.INSTANCE, seat.getState());
-        seat.clean();     assertSame(EmptyState.INSTANCE, seat.getState());
+        seat.clean("test-key");     assertSame(EmptyState.INSTANCE, seat.getState());
     }
 
     @Test
     void restoreRejectsNull() {
-        assertThrows(IllegalArgumentException.class, () -> OpenSeatFactory.INSTANCE.createSeat(1, 1, 1).restore(null));
+        assertThrows(IllegalArgumentException.class, () -> new OpenSeatFactory().createSeat(1, 1, 1).restore(null));
     }
 
     @Test
     void seatStatesAreSharedInstances() {
-        Seat a = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
-        Seat b = OpenSeatFactory.INSTANCE.createSeat(2, 1, 1);
+        Seat a = new OpenSeatFactory().createSeat(1, 1, 1);
+        Seat b = new OpenSeatFactory().createSeat(2, 1, 1);
         assertSame(EmptyState.INSTANCE, a.getState());
         assertSame(a.getState(), b.getState());
         a.reserve();
@@ -194,13 +194,13 @@ class SeatStateTest {
         a.back();
         a.checkOut();
         assertSame(CleaningState.INSTANCE, a.getState());
-        a.clean();
+        a.clean("test-key");
         assertSame(EmptyState.INSTANCE, a.getState());
     }
 
     @Test
     void illegalTransitionMessageNamesTheCurrentState() {
-        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
         IllegalStateException e = assertThrows(IllegalStateException.class, seat::checkIn);
         assertTrue(e.getMessage().contains("빈좌석"));
         assertTrue(e.getMessage().contains("입실"));
@@ -225,16 +225,21 @@ class SeatStateTest {
         }
     }
 
+    private static final SeatTransitionContext CONTEXT = new SeatTransitionContext() {
+        @Override public void clearReadyAfterCleanKey() { }
+        @Override public void markReadyAfterCleanKey(String readyKey) { }
+    };
+
     private boolean tryAction(SeatState state, int action) {
         try {
             switch (action) {
-                case 0 -> state.reserve();
-                case 1 -> state.cancel();
-                case 2 -> state.checkIn();
-                case 3 -> state.checkOut();
-                case 4 -> state.goOut();
-                case 5 -> state.back();
-                default -> state.clean();
+                case 0 -> state.reserve(CONTEXT);
+                case 1 -> state.cancel(CONTEXT);
+                case 2 -> state.checkIn(CONTEXT);
+                case 3 -> state.checkOut(CONTEXT);
+                case 4 -> state.goOut(CONTEXT);
+                case 5 -> state.back(CONTEXT);
+                default -> state.clean(CONTEXT, "test-key");
             }
             return true;
         } catch (IllegalStateException e) {

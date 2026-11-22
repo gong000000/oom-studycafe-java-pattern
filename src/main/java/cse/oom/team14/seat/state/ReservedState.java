@@ -8,8 +8,7 @@ public final class ReservedState extends AbstractSeatState {
     private static final long serialVersionUID = 1L;
     private static final Map<SeatOperation, Supplier<SeatState>> TRANSITIONS = Map.of(
             SeatOperation.CANCEL, () -> EmptyState.INSTANCE,
-            SeatOperation.CHECK_IN, () -> OccupiedState.INSTANCE,
-            SeatOperation.RESET, () -> EmptyState.INSTANCE);
+            SeatOperation.CHECK_IN, () -> OccupiedState.INSTANCE);
 
     public static final ReservedState INSTANCE = new ReservedState();
 

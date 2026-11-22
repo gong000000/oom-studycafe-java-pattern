@@ -24,10 +24,6 @@ public final class BookingService {
     private final Clock clock;
     private final ReservationPolicy policy;
 
-    public BookingService(PriceQuoter pricing, CommandExecutor commands, ReservationBook book, Clock clock) {
-        this(pricing, commands, book, clock, new ReservationPolicy(book, clock));
-    }
-
     public BookingService(PriceQuoter pricing, CommandExecutor commands, ReservationBook book, Clock clock,
                           ReservationPolicy policy) {
         if (pricing == null) throw new IllegalArgumentException("요금 서비스가 필요합니다.");
@@ -153,9 +149,5 @@ public final class BookingService {
 
     public List<Reservation> reservations() {
         return book.all();
-    }
-
-    public void restore(List<Reservation> saved) {
-        book.putAll(saved);
     }
 }

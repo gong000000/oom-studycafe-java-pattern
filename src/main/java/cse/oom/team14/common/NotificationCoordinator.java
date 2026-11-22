@@ -1,11 +1,16 @@
 package cse.oom.team14.common;
 
-import cse.oom.team14.core.command.CommandAction;
-import cse.oom.team14.core.command.CommitHook;
+import cse.oom.team14.core.persistence.CommitHook;
+import cse.oom.team14.core.persistence.CommitPhase;
+import cse.oom.team14.notification.DueNotificationRule;
+import cse.oom.team14.notification.LowStockRule;
 import cse.oom.team14.notification.Notification;
+import cse.oom.team14.notification.NotificationContext;
 import cse.oom.team14.notification.NotificationPublisher;
+import cse.oom.team14.notification.NotificationRule;
 import cse.oom.team14.notification.NotificationService;
-import cse.oom.team14.order.model.Drink;
+import cse.oom.team14.notification.ReservationConfirmedRule;
+import cse.oom.team14.notification.StockLedger;
 import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.state.SeatNotice;
@@ -16,15 +21,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 public final class NotificationCoordinator {
     private final CafeSession cafe;
     private final NotificationPublisher publisher;
     private final Clock clock;
-    private final StockLedger stockLedger;
-    private final NotificationService notifications;
+    private final List<NotificationRule> executeRules;
+    private final NotificationRule dueRule;
 
     public NotificationCoordinator(CafeSession cafe, NotificationPublisher publisher, Clock clock,
                                    NotificationService notifications, StockLedger stockLedger) {
@@ -36,47 +39,47 @@ public final class NotificationCoordinator {
         this.cafe = cafe;
         this.publisher = publisher;
         this.clock = clock;
-        this.notifications = notifications;
-        this.stockLedger = stockLedger;
+        this.executeRules = List.of(
+                new ReservationConfirmedRule(notifications),
+                new LowStockRule(stockLedger),
+                new DueNotificationRule(notifications));
+        this.dueRule = new DueNotificationRule(notifications);
     }
 
     public CommitHook.Pending beginCommand() {
-        Set<String> reservationIdsBefore = cafe.reservations().all().stream().map(Reservation::id)
-                .collect(Collectors.toSet());
-        Map<String, String> readySeats = new HashMap<>();
-        for (Seat seat : cafe.seats()) {
-            if (seat.readyAfterCleanKey() != null) {
-                readySeats.put(seat.getSeatKey(), seat.readyAfterCleanKey());
-            }
-        }
-        Map<Drink, Integer> stockBefore = cafe.stock();
-        Map<String, SeatNotice> statesBefore = states();
-
+        NotificationContext before = context();
         return action -> {
-            Instant now = clock.instant();
-            List<Reservation> currentReservations = cafe.reservations().all();
+            NotificationContext after = context();
+            List<NotificationRule> rules = action == CommitPhase.EXECUTE
+                    ? executeRules : List.of(dueRule);
             List<Notification> candidates = new ArrayList<>();
-            if (action == CommandAction.EXECUTE) {
-                candidates.addAll(notifications.confirmed(reservationIdsBefore, currentReservations, readySeats, now));
-                stockLedger.lowStock(stockBefore, cafe.stock(), now, candidates::add);
+            Instant now = clock.instant();
+            for (NotificationRule rule : rules) {
+                candidates.addAll(rule.evaluate(before, after, now));
             }
-            candidates.addAll(notifications.due(currentReservations, states(), statesBefore,
-                    now, cafe::hasNotification));
             List<Notification> saved = commit(candidates);
             return () -> saved.forEach(publisher::publish);
         };
     }
 
     public void notifyDue() {
-        List<Notification> due = notifications.due(cafe.reservations().all(), states(), Map.of(),
-                clock.instant(), cafe::hasNotification);
+        NotificationContext current = context();
+        List<Notification> due = dueRule.evaluate(
+                NotificationContext.empty(cafe::hasNotification), current, clock.instant());
         if (!due.isEmpty()) commit(due).forEach(publisher::publish);
     }
 
-    private Map<String, SeatNotice> states() {
+    private NotificationContext context() {
+        List<Reservation> reservations = cafe.reservations().all();
+        Map<String, String> readySeats = new HashMap<>();
         Map<String, SeatNotice> states = new HashMap<>();
-        cafe.seats().forEach(seat -> states.put(seat.getSeatKey(), seat.dueNotice().orElse(null)));
-        return states;
+        for (Seat seat : cafe.seats()) {
+            if (seat.readyAfterCleanKey() != null) {
+                readySeats.put(seat.getSeatKey(), seat.readyAfterCleanKey());
+            }
+            seat.dueNotice().ifPresent(notice -> states.put(seat.getSeatKey(), notice));
+        }
+        return new NotificationContext(reservations, readySeats, cafe.stock(), states, cafe::hasNotification);
     }
 
     private List<Notification> commit(List<Notification> candidates) {

@@ -14,6 +14,8 @@ public final class PeriodPassStrategy extends TicketTypeStrategy<TicketSelection
     @Override public String id() { return "PERIOD_PASS"; }
     @Override public String displayName() { return "정액권"; }
 
+    @Override public SeatSurchargePolicy seatSurchargePolicy() { return SeatSurchargePolicy.none(); }
+
     @Override
     protected PricingQuote calculate(PricingRequest request, TicketSelection.PeriodPass pass) {
         if (!pass.validity().contains(request.reservation())) {

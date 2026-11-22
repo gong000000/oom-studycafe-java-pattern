@@ -38,7 +38,7 @@ class SeatLayoutTest {
     @Test
     void customLayoutUsesOnlyItsOwnSlots() {
         SeatLayout layout = new SeatLayout(List.of(
-                new SeatLayout.Slot(2, 1, 1, 2, OpenSeatFactory.INSTANCE)));
+                new SeatLayout.Slot(2, 1, 1, 2, new OpenSeatFactory())));
 
         List<Seat> seats = layout.build();
 
@@ -50,8 +50,8 @@ class SeatLayoutTest {
     @Test
     void overlappingSlotsFailOnBuild() {
         SeatLayout layout = new SeatLayout(List.of(
-                new SeatLayout.Slot(1, 1, 1, 3, OpenSeatFactory.INSTANCE),
-                new SeatLayout.Slot(1, 1, 3, 4, OpenSeatFactory.INSTANCE)));
+                new SeatLayout.Slot(1, 1, 1, 3, new OpenSeatFactory()),
+                new SeatLayout.Slot(1, 1, 3, 4, new OpenSeatFactory())));
 
         assertThrows(IllegalStateException.class, layout::build);
     }

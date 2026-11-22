@@ -6,19 +6,19 @@ import cse.oom.team14.seat.state.SeatNotice;
 import cse.oom.team14.seat.state.SeatOperation;
 import cse.oom.team14.seat.state.SeatState;
 import cse.oom.team14.seat.state.SeatStatus;
+import cse.oom.team14.seat.state.SeatTransitionContext;
 import java.io.Serializable;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 
-public abstract class Seat implements Serializable, Restorable<Seat.BookingSnapshot>, SeatComponent {
+public abstract class Seat implements Serializable, Restorable<Seat.SeatMemento>, SeatComponent, SeatTransitionContext {
     private static final long serialVersionUID = 1L;
     private final int seatNumber;
     private final int floor;
     private final int zone;
     private SeatState state;
-    private String readyAfterCleanKey;
+    private SeatReadiness readiness = SeatReadiness.none();
 
     Seat(int seatNumber, int floor, int zone) {
         if (seatNumber <= 0 || floor <= 0 || zone <= 0) {
@@ -31,47 +31,52 @@ public abstract class Seat implements Serializable, Restorable<Seat.BookingSnaps
     }
 
     public void reserve() {
-        state = state.reserve();
-        readyAfterCleanKey = null;
+        state = state.reserve(this);
     }
-    public void cancel()   { state = state.cancel(); }
-    public void checkIn()  { state = state.checkIn(); }
-    public void checkOut() { state = state.checkOut(); }
-    public void goOut()    { state = state.goOut(); }
-    public void back()     { state = state.back(); }
-    public void clean() {
-        clean(UUID.randomUUID().toString());
-    }
-
+    public void cancel()   { state = state.cancel(this); }
+    public void checkIn()  { state = state.checkIn(this); }
+    public void checkOut() { state = state.checkOut(this); }
+    public void goOut()    { state = state.goOut(this); }
+    public void back()     { state = state.back(this); }
     public void clean(String readyKey) {
-        if (readyKey == null || readyKey.isBlank()) {
-            throw new IllegalArgumentException("청소 기록 ID가 필요합니다.");
-        }
-        state = state.clean();
-        readyAfterCleanKey = readyKey;
+        state = state.clean(this, readyKey);
     }
 
     public void reset() {
-        state = state.reset();
-        readyAfterCleanKey = null;
+        state = state.reset(this);
     }
 
-    public record BookingSnapshot(SeatState state, String readyAfterCleanKey) {
-        public BookingSnapshot {
+    @Override
+    public void clearReadyAfterCleanKey() {
+        readiness = SeatReadiness.none();
+    }
+
+    @Override
+    public void markReadyAfterCleanKey(String readyKey) {
+        readiness = SeatReadiness.ready(readyKey);
+    }
+
+    public sealed interface SeatMemento permits BookingSnapshot { }
+
+    private record BookingSnapshot(SeatState state, SeatReadiness readiness) implements SeatMemento {
+        private BookingSnapshot {
             if (state == null) throw new IllegalArgumentException("state must not be null");
+            if (readiness == null) throw new IllegalArgumentException("readiness must not be null");
         }
     }
 
     @Override
-    public BookingSnapshot snapshot() {
-        return new BookingSnapshot(state, readyAfterCleanKey);
+    public SeatMemento snapshot() {
+        return new BookingSnapshot(state, readiness);
     }
 
     @Override
-    public void restore(BookingSnapshot snapshot) {
-        if (snapshot == null) throw new IllegalArgumentException("snapshot must not be null");
+    public void restore(SeatMemento memento) {
+        if (!(memento instanceof BookingSnapshot snapshot)) {
+            throw new IllegalArgumentException("유효하지 않은 좌석 스냅샷입니다.");
+        }
         this.state = snapshot.state();
-        readyAfterCleanKey = snapshot.readyAfterCleanKey();
+        this.readiness = snapshot.readiness();
     }
 
     public SeatState getState() { return state; }
@@ -95,8 +100,8 @@ public abstract class Seat implements Serializable, Restorable<Seat.BookingSnaps
     @Override public List<Seat> seats() { return List.of(this); }
 
     public abstract String getTypeName();
-    @Override public abstract int getCapacity();
-    @Override public abstract long getSurchargeWon();
+    public abstract int getCapacity();
+    public abstract long getSurchargeWon();
 
     public int minReservationHours() { return 1; }
     public int maxReservationHours() { return 12; }
@@ -111,7 +116,7 @@ public abstract class Seat implements Serializable, Restorable<Seat.BookingSnaps
     }
 
     public boolean isEmpty() { return getStatus() == SeatStatus.EMPTY; }
-    public String readyAfterCleanKey() { return readyAfterCleanKey; }
+    public String readyAfterCleanKey() { return readiness.key(); }
 
     public String getSeatKey() {
         return floor + "F/" + zoneName() + "/" + seatNumber;

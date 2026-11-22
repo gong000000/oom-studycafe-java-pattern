@@ -31,12 +31,12 @@ class SeatCompositeTest {
     }
 
     @Test
-    void rootAggregatesSeatCountCapacityAndSurchargeRecursively() {
+    void rootAggregatesSeatCountsRecursively() {
         Building building = standardBuilding();
 
         assertEquals(46, building.seatCount());
-        assertEquals(78, building.getCapacity());
-        assertEquals(32_000, building.getSurchargeWon());
+        assertEquals(46, building.seats().size());
+        assertEquals(46, building.statusCounts().values().stream().mapToInt(Integer::intValue).sum());
     }
 
     @Test
@@ -47,50 +47,41 @@ class SeatCompositeTest {
         Floor third = building.getFloors().get(2);
 
         assertEquals(12, first.seatCount());
-        assertEquals(18, first.getCapacity());
-        assertEquals(6_000, first.getSurchargeWon());
         assertEquals(16, second.seatCount());
-        assertEquals(32, second.getCapacity());
-        assertEquals(14_000, second.getSurchargeWon());
         assertEquals(18, third.seatCount());
-        assertEquals(28, third.getCapacity());
-        assertEquals(12_000, third.getSurchargeWon());
 
         Zone firstB = first.getZones().get(1);
         assertEquals(6, firstB.seatCount());
-        assertEquals(12, firstB.getCapacity());
-        assertEquals(4_000, firstB.getSurchargeWon());
+        assertEquals(List.of(7, 8, 9, 10, 11, 12),
+                firstB.seats().stream().map(Seat::getSeatNumber).toList());
     }
 
     @Test
     void everyCompositeEqualsTheSumOfItsChildren() {
         Building building = standardBuilding();
         int floorSeats = 0;
-        long floorSurcharge = 0;
         for (Floor floor : building.getFloors()) {
             int zoneSeats = 0;
-            int zoneCapacity = 0;
             for (Zone zone : floor.getZones()) {
                 zoneSeats += zone.seatCount();
-                zoneCapacity += zone.getCapacity();
+                assertEquals(zone.seatCount(), zone.seats().size());
             }
             assertEquals(floor.seatCount(), zoneSeats);
-            assertEquals(floor.getCapacity(), zoneCapacity);
+            assertEquals(floor.seatCount(), floor.seats().size());
             floorSeats += floor.seatCount();
-            floorSurcharge += floor.getSurchargeWon();
         }
         assertEquals(building.seatCount(), floorSeats);
-        assertEquals(building.getSurchargeWon(), floorSurcharge);
+        assertEquals(building.seatCount(), building.seats().size());
     }
 
     @Test
-    void rootTotalsMatchTheLeavesTheyWereBuiltFrom() {
+    void rootCoversExactlyTheLeavesItWasBuiltFrom() {
         List<Seat> seats = SeatLayout.standard().build();
         Building building = Building.from(seats);
 
-        assertEquals(seats.stream().mapToInt(Seat::getCapacity).sum(), building.getCapacity());
-        assertEquals(seats.stream().mapToLong(Seat::getSurchargeWon).sum(), building.getSurchargeWon());
         assertEquals(seats.size(), building.seats().size());
+        assertEquals(seats.stream().map(Seat::getSeatKey).sorted().toList(),
+                building.seats().stream().map(Seat::getSeatKey).sorted().toList());
     }
 
     @Test
@@ -129,7 +120,7 @@ class SeatCompositeTest {
 
     @Test
     void aSeatIsALeafThatAnswersTheSameQuestions() {
-        Seat seat = FocusRoomSeatFactory.INSTANCE.createSeat(5, 1, 1);
+        Seat seat = new FocusRoomSeatFactory().createSeat(5, 1, 1);
 
         assertEquals(1, seat.seatCount());
         assertEquals(List.of(seat), seat.seats());
@@ -193,7 +184,7 @@ class SeatCompositeTest {
     void groupsRejectMembersThatBelongElsewhere() {
         Zone zone = new Zone(1, 1);
         Floor floor = new Floor(1);
-        Seat otherZoneSeat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 2);
+        Seat otherZoneSeat = new OpenSeatFactory().createSeat(1, 1, 2);
 
         assertThrows(IllegalArgumentException.class, () -> zone.add(otherZoneSeat));
         assertThrows(IllegalArgumentException.class, () -> floor.add(new Zone(2, 1)));
@@ -207,8 +198,8 @@ class SeatCompositeTest {
 
     @Test
     void groupsRejectDuplicateMembers() {
-        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
-        Seat sameNumber = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
+        Seat sameNumber = new OpenSeatFactory().createSeat(1, 1, 1);
         Zone zone = new Zone(1, 1);
         zone.add(seat);
         Floor floor = new Floor(1);
@@ -227,7 +218,7 @@ class SeatCompositeTest {
 
     @Test
     void buildingFromRejectsAListThatRepeatsASeat() {
-        Seat seat = OpenSeatFactory.INSTANCE.createSeat(1, 1, 1);
+        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
 
         assertThrows(IllegalArgumentException.class, () -> Building.from(List.of(seat, seat)));
     }
@@ -235,10 +226,10 @@ class SeatCompositeTest {
     @Test
     void aRejectedDuplicateLeavesTheTreeUnchanged() {
         Zone zone = new Zone(1, 1);
-        zone.add(OpenSeatFactory.INSTANCE.createSeat(1, 1, 1));
-        zone.add(OpenSeatFactory.INSTANCE.createSeat(2, 1, 1));
+        zone.add(new OpenSeatFactory().createSeat(1, 1, 1));
+        zone.add(new OpenSeatFactory().createSeat(2, 1, 1));
 
-        assertThrows(IllegalArgumentException.class, () -> zone.add(OpenSeatFactory.INSTANCE.createSeat(2, 1, 1)));
+        assertThrows(IllegalArgumentException.class, () -> zone.add(new OpenSeatFactory().createSeat(2, 1, 1)));
 
         assertEquals(2, zone.seatCount());
         assertEquals(List.of(1, 2), zone.seats().stream().map(Seat::getSeatNumber).toList());
@@ -287,10 +278,10 @@ class SeatCompositeTest {
         assertEquals(4, building.getFloors().size());
         Floor fourth = building.getFloors().get(3);
         assertEquals(2, fourth.seatCount());
-        assertEquals(10, fourth.getCapacity());
-        assertEquals(8_000, fourth.getSurchargeWon());
+        assertEquals(10, fourth.seats().stream().mapToInt(Seat::getCapacity).sum());
+        assertEquals(8_000, fourth.seats().stream().mapToLong(Seat::getSurchargeWon).sum());
         assertEquals(48, building.seatCount());
-        assertEquals(88, building.getCapacity());
-        assertEquals(40_000, building.getSurchargeWon());
+        assertEquals(88, building.seats().stream().mapToInt(Seat::getCapacity).sum());
+        assertEquals(40_000, building.seats().stream().mapToLong(Seat::getSurchargeWon).sum());
     }
 }

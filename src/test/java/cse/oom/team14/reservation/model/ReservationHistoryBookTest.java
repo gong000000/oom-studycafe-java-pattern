@@ -25,6 +25,6 @@ class ReservationHistoryBookTest {
 
     private static ReservationHistoryEntry entry(String id, String memberId, ReservationAction action, Instant at) {
         return new ReservationHistoryEntry(id, memberId, "1F/A/1",
-                new TimeRange(at.plusSeconds(3600), at.plusSeconds(7200)), 3_000, "시간제", action, at);
+                new TimeRange(at.plusSeconds(3600), at.plusSeconds(7200)), 3_000, "시간제", action, at, "r-" + id);
     }
 }

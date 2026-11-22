@@ -5,6 +5,7 @@ import cse.oom.team14.member.model.Member;
 import cse.oom.team14.member.model.MemberRegistry;
 import cse.oom.team14.order.model.OrderBook;
 import cse.oom.team14.reservation.model.ReservationBook;
+import cse.oom.team14.reservation.model.ReservationHistoryBook;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -30,7 +31,8 @@ class PointChargeServiceTest {
     void setUp() {
         members.register(member);
         admin = members.bootstrapAdministrator("admin", "admin-password".toCharArray()).orElseThrow();
-        paymentService = new PaymentService(new ReservationBook(), new OrderBook(), payments, members,
+        paymentService = new PaymentService(new ReservationBook(), new ReservationHistoryBook(),
+                new OrderBook(), payments, members,
                 commands, Clock.fixed(NOW, SEOUL), SEOUL,
                 List.of(new CardPaymentProcessor(), new CashPaymentProcessor(), new PointPaymentProcessor()));
         service = new PointChargeService(paymentService, commands);

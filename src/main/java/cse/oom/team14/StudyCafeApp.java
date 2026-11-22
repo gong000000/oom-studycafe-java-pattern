@@ -105,7 +105,8 @@ public class StudyCafeApp {
         MemberService memberService = new MemberService(cafe.members());
         List<PaymentProcessor> paymentProcessors = List.of(
                 new CardPaymentProcessor(), new CashPaymentProcessor(), new PointPaymentProcessor());
-        PaymentService payments = new PaymentService(cafe.reservations(), cafe.orders(), cafe.paymentBook(),
+        PaymentService payments = new PaymentService(cafe.reservations(), cafe.reservationHistory(),
+                cafe.orders(), cafe.paymentBook(),
                 cafe.members(), commands, clock, zone, paymentProcessors);
         PeriodPassService periodPasses = new PeriodPassService(cafe.periodPassBook(), payments, prices, commands, clock);
         PointChargeService pointCharges = new PointChargeService(payments, commands);

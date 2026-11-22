@@ -8,6 +8,7 @@ import cse.oom.team14.payment.command.PayCommand;
 import cse.oom.team14.payment.command.PointChargeRefundCommand;
 import cse.oom.team14.payment.command.RefundCommand;
 import cse.oom.team14.reservation.model.ReservationBook;
+import cse.oom.team14.reservation.model.ReservationHistoryBook;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.EnumMap;
@@ -23,10 +24,12 @@ public final class PaymentService {
     private final Clock clock;
     private final Map<PaymentMethod, PaymentProcessor> processors;
 
-    public PaymentService(ReservationBook reservations, OrderBook orders, PaymentBook payments,
+    public PaymentService(ReservationBook reservations, ReservationHistoryBook history,
+                          OrderBook orders, PaymentBook payments,
                           MemberRegistry members, CommandExecutor commands, Clock clock, ZoneId zone,
                           List<PaymentProcessor> processors) {
         if (reservations == null) throw new IllegalArgumentException("예약 저장소가 필요합니다.");
+        if (history == null) throw new IllegalArgumentException("예약 이력 저장소가 필요합니다.");
         if (orders == null) throw new IllegalArgumentException("주문 저장소가 필요합니다.");
         if (payments == null) throw new IllegalArgumentException("결제 저장소가 필요합니다.");
         if (members == null) throw new IllegalArgumentException("회원 저장소가 필요합니다.");
@@ -36,7 +39,7 @@ public final class PaymentService {
         if (processors == null || processors.isEmpty() || processors.stream().anyMatch(p -> p == null)) {
             throw new IllegalArgumentException("결제 전략이 하나 이상 필요합니다.");
         }
-        this.bills = new BillCalculator(reservations, orders, payments, zone);
+        this.bills = new BillCalculator(reservations, history, orders, payments, zone);
         this.payments = payments;
         this.members = members;
         this.commands = commands;

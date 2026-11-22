@@ -145,7 +145,7 @@ public final class BookingService {
     private Command historyCommand(Reservation reservation, ReservationAction action) {
         ReservationHistoryEntry entry = new ReservationHistoryEntry(UUID.randomUUID().toString(),
                 reservation.memberId(), reservation.seatKey(), reservation.period(),
-                reservation.seatFeeWon(), reservation.policyName(), action, clock.instant());
+                reservation.seatFeeWon(), reservation.policyName(), action, clock.instant(), reservation.id());
         return new RecordReservationHistoryCommand(history, entry);
     }
 

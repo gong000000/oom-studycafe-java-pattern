@@ -1,6 +1,7 @@
 package cse.oom.team14.pass;
 
 import cse.oom.team14.booking.BookingService;
+import cse.oom.team14.booking.ReservationLocks;
 import cse.oom.team14.booking.ReservationPolicy;
 import cse.oom.team14.core.command.CommandManager;
 import cse.oom.team14.member.model.Member;
@@ -20,6 +21,7 @@ import cse.oom.team14.pricing.StandardPriceList;
 import cse.oom.team14.pricing.TicketSelection;
 import cse.oom.team14.pricing.TimeRange;
 import cse.oom.team14.reservation.model.ReservationBook;
+import cse.oom.team14.reservation.model.ReservationHistoryBook;
 import cse.oom.team14.seat.model.Seat;
 import java.time.Clock;
 import java.time.Instant;
@@ -39,6 +41,7 @@ class PeriodPassServiceTest {
     private final Member member = Member.registered("m1", "회원", "010-0000-0000",
             "member-password".toCharArray());
     private final ReservationBook reservations = new ReservationBook();
+    private final ReservationHistoryBook history = new ReservationHistoryBook();
     private final OrderBook orders = new OrderBook();
     private final PaymentBook payments = new PaymentBook();
     private final PeriodPassBook passBook = new PeriodPassBook();
@@ -50,7 +53,7 @@ class PeriodPassServiceTest {
     @BeforeEach
     void setUp() {
         members.register(member);
-        paymentService = new PaymentService(reservations, orders, payments, members, commands, CLOCK, SEOUL,
+        paymentService = new PaymentService(reservations, history, orders, payments, members, commands, CLOCK, SEOUL,
                 List.of(new CardPaymentProcessor(), new CashPaymentProcessor(), new PointPaymentProcessor()));
         passService = new PeriodPassService(passBook, paymentService, StandardPriceList.standard(), commands, CLOCK);
         booking = new BookingService(request -> {
@@ -58,7 +61,8 @@ class PeriodPassServiceTest {
                 return PricingQuote.of(PricingIds.PASS_REDEMPTION, PassRedemptionStrategy.DISPLAY_NAME, 0, request);
             }
             return PricingQuote.of("HOURLY", "시간제", 3_000, request);
-        }, commands, reservations, CLOCK, new ReservationPolicy(reservations, CLOCK), passBook);
+        }, commands, reservations, CLOCK, new ReservationPolicy(reservations, CLOCK), passBook,
+                new ReservationLocks(), history);
     }
 
     @Test

@@ -9,7 +9,10 @@ import cse.oom.team14.order.model.OrderBook;
 import cse.oom.team14.pricing.Charge;
 import cse.oom.team14.pricing.TimeRange;
 import cse.oom.team14.reservation.model.Reservation;
+import cse.oom.team14.reservation.model.ReservationAction;
 import cse.oom.team14.reservation.model.ReservationBook;
+import cse.oom.team14.reservation.model.ReservationHistoryBook;
+import cse.oom.team14.reservation.model.ReservationHistoryEntry;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -26,6 +29,7 @@ class PaymentServiceTest {
     private final Member member = Member.registered("m1", "회원", "010-0000-0000",
             "member-password".toCharArray());
     private final ReservationBook reservations = new ReservationBook();
+    private final ReservationHistoryBook history = new ReservationHistoryBook();
     private final OrderBook orders = new OrderBook();
     private final PaymentBook payments = new PaymentBook();
     private final CommandManager commands = new CommandManager();
@@ -39,7 +43,7 @@ class PaymentServiceTest {
         reservations.put(new Reservation("m1", "1F/A/1",
                 new TimeRange(START, START.plusSeconds(7_200)), new Charge("HOURLY", "시간제", 3_000)));
         orders.add(new Order(1, "m1", "회원", Drink.LATTE, 2));
-        service = new PaymentService(reservations, orders, payments, members, commands,
+        service = new PaymentService(reservations, history, orders, payments, members, commands,
                 Clock.fixed(START, SEOUL), SEOUL,
                 List.of(new CardPaymentProcessor(), new CashPaymentProcessor(), new PointPaymentProcessor()));
     }
@@ -53,6 +57,37 @@ class PaymentServiceTest {
         assertEquals(7_000, bill.drinkFeeWon());
         assertEquals(2, bill.lines().size());
         assertTrue(service.bill(admin).isEmpty());
+    }
+
+    @Test
+    void completedHistoryDoesNotDuplicateAnActiveReservation() {
+        Reservation reservation = reservations.all().getFirst();
+        history.add(new ReservationHistoryEntry("checkout-1", member.getMemberId(), reservation.seatKey(),
+                reservation.period(), reservation.seatFeeWon(), reservation.policyName(),
+                ReservationAction.CHECKED_OUT, START.plusSeconds(7_200), reservation.id()));
+        history.add(new ReservationHistoryEntry("checkout-2", member.getMemberId(), reservation.seatKey(),
+                reservation.period(), reservation.seatFeeWon(), reservation.policyName(),
+                ReservationAction.CHECKED_OUT, START.plusSeconds(7_201), reservation.id()));
+
+        assertEquals(List.of(reservation.id()), service.bill(member).reservationIds());
+        assertEquals(3_000, service.bill(member).seatFeeWon());
+        reservations.clear();
+        assertEquals(List.of(reservation.id()), service.bill(member).reservationIds());
+        assertEquals(3_000, service.bill(member).seatFeeWon());
+    }
+
+    @Test
+    void unlinkedHistoryAndFreePassUsageAreNotRebilled() {
+        TimeRange period = new TimeRange(START, START.plusSeconds(7_200));
+        history.add(new ReservationHistoryEntry("unlinked", member.getMemberId(), "1F/A/1", period,
+                3_000, "시간제", ReservationAction.CHECKED_OUT, START.plusSeconds(7_200), null));
+        history.add(new ReservationHistoryEntry("free-pass", member.getMemberId(), "1F/A/1", period,
+                0, "정액권 사용", ReservationAction.CHECKED_OUT, START.plusSeconds(7_200), "pass-use"));
+        reservations.clear();
+
+        assertEquals(0, service.bill(member).seatFeeWon());
+        assertTrue(service.bill(member).reservationIds().isEmpty());
+        assertEquals(7_000, service.bill(member).drinkFeeWon());
     }
 
     @Test
@@ -173,13 +208,13 @@ class PaymentServiceTest {
     @Test
     void injectedProcessorsReplaceTheDefaultStrategies() {
         PaymentProcessor cardOnly = new CardPaymentProcessor();
-        PaymentService custom = new PaymentService(reservations, orders, payments, members, commands,
+        PaymentService custom = new PaymentService(reservations, history, orders, payments, members, commands,
                 Clock.fixed(START, SEOUL), SEOUL, List.of(cardOnly));
 
         assertEquals(10_000, custom.bill(member).totalWon());
         assertThrows(IllegalArgumentException.class,
                 () -> custom.pay(member, PaymentMethod.POINT));
-        assertThrows(IllegalArgumentException.class, () -> new PaymentService(reservations, orders,
+        assertThrows(IllegalArgumentException.class, () -> new PaymentService(reservations, history, orders,
                 payments, members, commands, Clock.fixed(START, SEOUL), SEOUL,
                 List.of(cardOnly, new CardPaymentProcessor())));
     }

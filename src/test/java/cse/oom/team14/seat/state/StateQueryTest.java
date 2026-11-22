@@ -1,6 +1,5 @@
 package cse.oom.team14.seat.state;
 
-import cse.oom.team14.seat.model.OpenSeatFactory;
 
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
@@ -8,11 +7,12 @@ import cse.oom.team14.seat.model.Seat;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import cse.oom.team14.seat.model.SeatFactories;
 
 class StateQueryTest {
     @Test
     void onlyTheEmptyStateSaysItIsEmpty() {
-        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
+        Seat seat = SeatFactories.open().createSeat(1, 1, 1);
         assertTrue(seat.isEmpty());
         seat.reserve();
         assertFalse(seat.isEmpty());

@@ -4,7 +4,6 @@ import cse.oom.team14.core.command.CommandManager;
 import cse.oom.team14.pricing.PricingQuote;
 import cse.oom.team14.pricing.TicketSelection;
 import cse.oom.team14.reservation.model.ReservationBook;
-import cse.oom.team14.seat.model.OpenSeatFactory;
 import cse.oom.team14.seat.model.Seat;
 import java.time.Clock;
 import java.time.Instant;
@@ -16,6 +15,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
+import cse.oom.team14.seat.model.SeatFactories;
 
 class ReservationConcurrencyTest {
     @Test
@@ -26,7 +26,7 @@ class ReservationConcurrencyTest {
         BookingService service = new BookingService(
                 request -> PricingQuote.of("HOURLY", "시간제", 3_000, request),
                 new CommandManager(), book, clock, new ReservationPolicy(book, clock));
-        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
+        Seat seat = SeatFactories.open().createSeat(1, 1, 1);
         CountDownLatch start = new CountDownLatch(1);
         AtomicInteger success = new AtomicInteger();
         AtomicInteger failure = new AtomicInteger();

@@ -1,6 +1,5 @@
 package cse.oom.team14.common;
 
-import cse.oom.team14.seat.model.OpenSeatFactory;
 
 import cse.oom.team14.core.command.CommandManager;
 import cse.oom.team14.booking.command.SeatCommands;
@@ -22,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import cse.oom.team14.seat.model.SeatFactories;
 
 class FileDataStoreTest {
     private interface StoreTest {
@@ -60,7 +60,7 @@ class FileDataStoreTest {
     @Test
     void loadsLegacySeatsMembersAndOrders() throws Exception {
         withTempStore(store -> {
-            Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
+            Seat seat = SeatFactories.open().createSeat(1, 1, 1);
             seat.reserve();
             Member member = new Member("m1", "홍길동", "010-1111-2222");
             Order order = new Order(1, "m1", "홍길동", Drink.LATTE);
@@ -102,7 +102,7 @@ class FileDataStoreTest {
         withTempStore(store -> {
             CommandManager m = new CommandManager();
             m.addListener(new CommandFileLogger(store));
-            Seat seat = new OpenSeatFactory().createSeat(3, 1, 1);
+            Seat seat = SeatFactories.open().createSeat(3, 1, 1);
             m.execute(SeatCommands.reserve(seat));
             m.undo();
             m.redo();

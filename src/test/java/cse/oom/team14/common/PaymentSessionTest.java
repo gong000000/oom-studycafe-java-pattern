@@ -5,9 +5,12 @@ import cse.oom.team14.core.persistence.CommitHook;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
+import cse.oom.team14.payment.CardPaymentProcessor;
+import cse.oom.team14.payment.CashPaymentProcessor;
 import cse.oom.team14.payment.Payment;
 import cse.oom.team14.payment.PaymentMethod;
 import cse.oom.team14.payment.PaymentService;
+import cse.oom.team14.payment.PointPaymentProcessor;
 import cse.oom.team14.pricing.Charge;
 import cse.oom.team14.pricing.TimeRange;
 import cse.oom.team14.reservation.model.Reservation;
@@ -17,6 +20,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
@@ -46,7 +50,8 @@ class PaymentSessionTest {
             return CommitHook.PostCommit.NOOP;
         });
         PaymentService service = new PaymentService(cafe.reservations(), cafe.orders(), cafe.paymentBook(),
-                cafe.members(), commands, Clock.fixed(start, zone), zone);
+                cafe.members(), commands, Clock.fixed(start, zone), zone,
+                List.of(new CardPaymentProcessor(), new CashPaymentProcessor(), new PointPaymentProcessor()));
 
         Payment payment = service.pay(member, PaymentMethod.POINT);
         assertEquals(0, member.getPointBalanceWon());

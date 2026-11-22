@@ -4,9 +4,9 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 
-public record HappyHourPricingPolicy(ZoneId zone, LocalTime startsAt, LocalTime endsAt, int discountPercent)
+public record HappyHourDiscountPolicy(ZoneId zone, LocalTime startsAt, LocalTime endsAt, int discountPercent)
         implements DiscountPolicy {
-    public HappyHourPricingPolicy {
+    public HappyHourDiscountPolicy {
         if (zone == null || startsAt == null || endsAt == null || startsAt.equals(endsAt)) {
             throw new IllegalArgumentException("해피아워 시간대의 시작, 종료, 시간대가 필요합니다.");
         }

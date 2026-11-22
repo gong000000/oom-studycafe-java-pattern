@@ -8,6 +8,7 @@ import cse.oom.team14.reservation.model.ReservationBook;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -30,7 +31,8 @@ class PointChargeServiceTest {
         members.register(member);
         admin = members.bootstrapAdministrator("admin", "admin-password".toCharArray()).orElseThrow();
         paymentService = new PaymentService(new ReservationBook(), new OrderBook(), payments, members,
-                commands, Clock.fixed(NOW, SEOUL), SEOUL);
+                commands, Clock.fixed(NOW, SEOUL), SEOUL,
+                List.of(new CardPaymentProcessor(), new CashPaymentProcessor(), new PointPaymentProcessor()));
         service = new PointChargeService(paymentService, commands);
     }
 

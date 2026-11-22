@@ -2,6 +2,7 @@ package cse.oom.team14.core.command;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -56,6 +57,21 @@ class MacroCommandTest {
 
         assertEquals(List.of("do a", "do b", "undo b", "undo a", "do a", "do b"), trace);
         assertEquals(1, manager.size());
+    }
+
+    @Test
+    void commandChainSkipsEmptyOptionalStepsAndBuildsTheRemainingMacro() {
+        List<String> trace = new ArrayList<>();
+        Command command = CommandChain.create()
+                .add(Optional.empty())
+                .add(new Step("a", trace, false))
+                .add(Optional.of(new Step("b", trace, false)))
+                .build("조합");
+
+        command.execute();
+
+        assertEquals(List.of("do a", "do b"), trace);
+        assertThrows(IllegalArgumentException.class, () -> CommandChain.create().build("빈 조합"));
     }
 
     @Test

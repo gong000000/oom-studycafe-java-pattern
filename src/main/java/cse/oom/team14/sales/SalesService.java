@@ -10,7 +10,9 @@ import cse.oom.team14.payment.PaymentMethod;
 import cse.oom.team14.payment.Refund;
 import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.reservation.model.ReservationBook;
+import cse.oom.team14.seat.model.Building;
 import cse.oom.team14.seat.model.Seat;
+import cse.oom.team14.seat.model.SeatComponent;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -27,20 +29,25 @@ public final class SalesService {
     private final PaymentBook payments;
     private final OrderBook orders;
     private final ReservationBook reservations;
-    private final List<Seat> seats;
+    private final SeatComponent targetSeats;
     private final ZoneId zone;
 
     public SalesService(PaymentBook payments, OrderBook orders, ReservationBook reservations,
                         List<Seat> seats, ZoneId zone) {
+        this(payments, orders, reservations, seats == null ? null : Building.from(seats), zone);
+    }
+
+    public SalesService(PaymentBook payments, OrderBook orders, ReservationBook reservations,
+                        SeatComponent targetSeats, ZoneId zone) {
         if (payments == null) throw new IllegalArgumentException("결제 저장소가 필요합니다.");
         if (orders == null) throw new IllegalArgumentException("주문 저장소가 필요합니다.");
         if (reservations == null) throw new IllegalArgumentException("예약 저장소가 필요합니다.");
-        if (seats == null) throw new IllegalArgumentException("좌석 목록이 필요합니다.");
+        if (targetSeats == null) throw new IllegalArgumentException("좌석 구성이 필요합니다.");
         if (zone == null) throw new IllegalArgumentException("시간대가 필요합니다.");
         this.payments = payments;
         this.orders = orders;
         this.reservations = reservations;
-        this.seats = List.copyOf(seats);
+        this.targetSeats = targetSeats;
         this.zone = zone;
     }
 
@@ -94,7 +101,7 @@ public final class SalesService {
                     reservedMinutes += Duration.between(overlapStart, overlapEnd).toMinutes();
                 }
             }
-            long availableMinutes = (long) seats.size() * 24 * 60;
+            long availableMinutes = (long) targetSeats.seatCount() * 24 * 60;
             double utilization = availableMinutes == 0
                     ? 0
                     : Math.min(100.0, reservedMinutes * 100.0 / availableMinutes);

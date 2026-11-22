@@ -1,33 +1,29 @@
 package cse.oom.team14.core.command;
 
-public abstract class AbstractCommand implements Command {
+public abstract class AbstractCommand implements Command, RecoveryCommand {
     private boolean executed;
 
     @Override
     public final void execute() {
-        if (executed) throw new IllegalStateException("이미 실행된 명령입니다.");
         validateExecute();
-        doExecute();
-        executed = true;
+        executeUnchecked();
     }
 
     @Override
     public final void undo() {
-        if (!executed) throw new IllegalStateException("실행되지 않았거나 이미 되돌린 명령입니다.");
         validateUndo();
-        doUndo();
-        executed = false;
+        undoUnchecked();
     }
 
     @Override
-    public final void executeForRecovery() {
+    public final void executeUnchecked() {
         if (executed) throw new IllegalStateException("이미 실행된 명령입니다.");
         doExecute();
         executed = true;
     }
 
     @Override
-    public final void undoForRecovery() {
+    public final void undoUnchecked() {
         if (!executed) throw new IllegalStateException("실행되지 않았거나 이미 되돌린 명령입니다.");
         doUndo();
         executed = false;

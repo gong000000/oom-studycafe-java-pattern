@@ -23,6 +23,6 @@ public final class AddStockCommand extends AbstractCommand {
 
     @Override
     public String getDescription() {
-        return "재고 복원 — " + drink.getLabel() + " " + quantity + "개";
+        return "재고 추가 — " + drink.getLabel() + " " + quantity + "개";
     }
 }

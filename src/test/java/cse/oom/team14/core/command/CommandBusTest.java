@@ -1,16 +1,16 @@
 package cse.oom.team14.core.command;
 
-import cse.oom.team14.seat.model.OpenSeatFactory;
 import cse.oom.team14.seat.model.Seat;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import cse.oom.team14.seat.model.SeatFactories;
 
 class CommandBusTest {
     @Test
     void managerIsUsableThroughTheBusContract() {
         CommandBus bus = new CommandManager();
-        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
+        Seat seat = SeatFactories.open().createSeat(1, 1, 1);
 
         assertFalse(bus.canUndo());
         assertFalse(bus.canRedo());

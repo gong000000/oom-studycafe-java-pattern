@@ -1,15 +1,15 @@
 package cse.oom.team14.seat.state;
 
-import cse.oom.team14.seat.model.OpenSeatFactory;
 import cse.oom.team14.seat.model.Seat;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import cse.oom.team14.seat.model.SeatFactories;
 
 class SeatNoticeTest {
     @Test
     void reservedSeatsAskForCheckIn() {
-        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
+        Seat seat = SeatFactories.open().createSeat(1, 1, 1);
         seat.reserve();
 
         assertEquals(SeatNotice.CHECK_IN_AVAILABLE, seat.dueNotice().orElseThrow());
@@ -17,11 +17,11 @@ class SeatNoticeTest {
 
     @Test
     void occupiedAndAwaySeatsAskForCheckoutReminder() {
-        Seat occupied = new OpenSeatFactory().createSeat(1, 1, 1);
+        Seat occupied = SeatFactories.open().createSeat(1, 1, 1);
         occupied.reserve();
         occupied.checkIn();
 
-        Seat away = new OpenSeatFactory().createSeat(2, 1, 1);
+        Seat away = SeatFactories.open().createSeat(2, 1, 1);
         away.reserve();
         away.checkIn();
         away.goOut();
@@ -32,9 +32,9 @@ class SeatNoticeTest {
 
     @Test
     void emptyAndCleaningSeatsAskForNothing() {
-        Seat empty = new OpenSeatFactory().createSeat(1, 1, 1);
+        Seat empty = SeatFactories.open().createSeat(1, 1, 1);
 
-        Seat cleaning = new OpenSeatFactory().createSeat(2, 1, 1);
+        Seat cleaning = SeatFactories.open().createSeat(2, 1, 1);
         cleaning.reserve();
         cleaning.checkIn();
         cleaning.checkOut();

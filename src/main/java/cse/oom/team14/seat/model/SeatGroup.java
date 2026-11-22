@@ -35,6 +35,8 @@ public abstract class SeatGroup<C extends SeatComponent> implements SeatComponen
 
     public final List<C> getChildren() { return List.copyOf(children); }
 
+    @Override public final List<? extends SeatComponent> children() { return getChildren(); }
+
     @Override public final String getName() { return name; }
 
     @Override

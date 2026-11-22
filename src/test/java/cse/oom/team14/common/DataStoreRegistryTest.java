@@ -1,5 +1,6 @@
 package cse.oom.team14.common;
 
+import java.lang.reflect.Modifier;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -39,20 +40,48 @@ class DataStoreRegistryTest {
     }
 
     @Test
-    void evictedPathGetsAFreshStoreAndLock() {
+    void closedPathGetsAFreshStore() {
         DataStoreRegistry registry = DataStoreRegistry.instance();
-        Path directory = Path.of("build", "registry-evict-test");
+        Path directory = Path.of("build", "registry-close-test");
 
         DataStore first = registry.open(directory);
-        registry.evict(directory);
+        registry.close(directory);
         DataStore second = registry.open(directory);
 
         assertNotSame(first, second);
     }
 
     @Test
+    void constructorIsPrivateSoOnlyOneRegistryCanExist() {
+        assertTrue(Modifier.isPrivate(DataStoreRegistry.class.getDeclaredConstructors()[0].getModifiers()));
+    }
+
+    @Test
     void nullPathIsRejected() {
         assertThrows(IllegalArgumentException.class, () -> DataStoreRegistry.instance().open(null));
-        assertThrows(IllegalArgumentException.class, () -> DataStoreRegistry.instance().evict(null));
+        assertThrows(IllegalArgumentException.class, () -> DataStoreRegistry.instance().close(null));
+    }
+
+    @Test
+    void concurrentOpensOfTheSamePathShareOneStoreAndLock() throws Exception {
+        DataStoreRegistry registry = DataStoreRegistry.instance();
+        Path directory = Path.of("build", "registry-concurrent-test");
+        var start = new java.util.concurrent.CountDownLatch(1);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(() -> {
+                start.await();
+                return registry.open(directory);
+            });
+            var second = pool.submit(() -> {
+                start.await();
+                return registry.open(directory);
+            });
+            start.countDown();
+
+            assertSame(first.get(), second.get());
+        } finally {
+            pool.shutdownNow();
+        }
     }
 }

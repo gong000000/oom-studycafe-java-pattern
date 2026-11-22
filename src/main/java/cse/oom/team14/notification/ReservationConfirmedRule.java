@@ -1,6 +1,7 @@
 package cse.oom.team14.notification;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 public final class ReservationConfirmedRule implements NotificationRule {
@@ -13,6 +14,15 @@ public final class ReservationConfirmedRule implements NotificationRule {
 
     @Override
     public List<Notification> evaluate(NotificationContext before, NotificationContext after, Instant now) {
-        return notifications.confirmed(before.reservationIds(), after.reservations(), before.readySeats(), now);
+        List<Notification> candidates = new ArrayList<>();
+        for (var reservation : after.reservations()) {
+            if (before.reservationIds().contains(reservation.id())) continue;
+            candidates.add(notifications.reservationConfirmed(reservation, now));
+            String preparation = before.readySeats().get(reservation.seatKey());
+            if (preparation != null) {
+                candidates.add(notifications.seatReady(reservation, preparation, now));
+            }
+        }
+        return candidates;
     }
 }

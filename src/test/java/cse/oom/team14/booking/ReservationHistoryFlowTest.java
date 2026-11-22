@@ -7,7 +7,6 @@ import cse.oom.team14.pricing.TicketSelection;
 import cse.oom.team14.reservation.model.ReservationAction;
 import cse.oom.team14.reservation.model.ReservationBook;
 import cse.oom.team14.reservation.model.ReservationHistoryBook;
-import cse.oom.team14.seat.model.OpenSeatFactory;
 import cse.oom.team14.seat.model.Seat;
 import java.time.Clock;
 import java.time.Instant;
@@ -16,6 +15,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
+import cse.oom.team14.seat.model.SeatFactories;
 
 class ReservationHistoryFlowTest {
     @Test
@@ -29,12 +29,12 @@ class ReservationHistoryFlowTest {
                 new CommandManager(), book, clock, new ReservationPolicy(book, clock),
                 new PeriodPassBook(), new ReservationLocks(), history);
 
-        Seat second = new OpenSeatFactory().createSeat(2, 1, 1);
+        Seat second = SeatFactories.open().createSeat(2, 1, 1);
         service.reserve("m1", second, 2, new TicketSelection.SingleUse(2));
         service.checkIn("m1", second);
         service.extend("m1", second, 30);
 
-        Seat third = new OpenSeatFactory().createSeat(3, 1, 1);
+        Seat third = SeatFactories.open().createSeat(3, 1, 1);
         service.reserve("m1", third, 2, new TicketSelection.SingleUse(2));
         service.checkIn("m1", third);
         service.checkOut("m1", third);

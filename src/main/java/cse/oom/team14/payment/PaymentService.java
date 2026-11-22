@@ -24,12 +24,6 @@ public final class PaymentService {
     private final Map<PaymentMethod, PaymentProcessor> processors;
 
     public PaymentService(ReservationBook reservations, OrderBook orders, PaymentBook payments,
-                          MemberRegistry members, CommandExecutor commands, Clock clock, ZoneId zone) {
-        this(reservations, orders, payments, members, commands, clock, zone, List.of(
-                new CardPaymentProcessor(), new CashPaymentProcessor(), new PointPaymentProcessor()));
-    }
-
-    public PaymentService(ReservationBook reservations, OrderBook orders, PaymentBook payments,
                           MemberRegistry members, CommandExecutor commands, Clock clock, ZoneId zone,
                           List<PaymentProcessor> processors) {
         if (reservations == null) throw new IllegalArgumentException("예약 저장소가 필요합니다.");

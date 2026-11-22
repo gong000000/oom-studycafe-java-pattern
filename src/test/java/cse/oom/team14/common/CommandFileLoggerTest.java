@@ -1,6 +1,5 @@
 package cse.oom.team14.common;
 
-import cse.oom.team14.seat.model.OpenSeatFactory;
 
 import cse.oom.team14.common.CommandLogStore;
 import cse.oom.team14.core.command.CommandManager;
@@ -16,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
+import cse.oom.team14.seat.model.SeatFactories;
 
 class CommandFileLoggerTest {
 
@@ -39,7 +39,7 @@ class CommandFileLoggerTest {
     @Test
     void writesOneLinePerEventInStableFormat() {
         InMemoryStore store = new InMemoryStore();
-        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
+        Seat seat = SeatFactories.open().createSeat(1, 1, 1);
         CommandManager m = new CommandManager();
         m.addListener(new CommandFileLogger(store));
 
@@ -59,7 +59,7 @@ class CommandFileLoggerTest {
     void storageFailureDoesNotBreakTheCommand() {
         InMemoryStore store = new InMemoryStore();
         store.failOnAppend = true;
-        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
+        Seat seat = SeatFactories.open().createSeat(1, 1, 1);
         CommandManager m = new CommandManager();
         m.addListener(new CommandFileLogger(store));
 
@@ -78,7 +78,7 @@ class CommandFileLoggerTest {
         CommandManager m = new CommandManager();
         m.addListener(new CommandFileLogger(minimal));
 
-        m.execute(SeatCommands.reserve(new OpenSeatFactory().createSeat(1, 1, 1)));
+        m.execute(SeatCommands.reserve(SeatFactories.open().createSeat(1, 1, 1)));
 
         assertEquals(List.of("EXECUTE | 1F A-1 — 예약"), lines);
     }

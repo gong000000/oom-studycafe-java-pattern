@@ -6,7 +6,12 @@ import cse.oom.team14.core.persistence.CommitHook;
 import cse.oom.team14.core.command.CommandManager;
 import cse.oom.team14.order.StockService;
 import cse.oom.team14.member.model.Member;
+import cse.oom.team14.notification.DueNotificationRule;
+import cse.oom.team14.notification.LowStockRule;
 import cse.oom.team14.notification.Notification;
+import cse.oom.team14.notification.NotificationRule;
+import cse.oom.team14.notification.ReservationConfirmedRule;
+import cse.oom.team14.notification.NotificationContexts;
 import cse.oom.team14.notification.NotificationCoordinator;
 import cse.oom.team14.notification.NotificationService;
 import cse.oom.team14.notification.NotificationSubject;
@@ -54,7 +59,15 @@ class NotificationCoordinatorTest {
     }
 
     private NotificationCoordinator newOperations(CafeSession cafe, int threshold) {
-        return new NotificationCoordinator(cafe, subject, clock, new NotificationService(ZoneId.of("Asia/Seoul")), new StockLedger(threshold));
+        NotificationService notificationService = new NotificationService(ZoneId.of("Asia/Seoul"));
+        StockLedger stockLedger = new StockLedger(threshold);
+        NotificationRule dueRule = new DueNotificationRule(notificationService);
+        return new NotificationCoordinator(cafe.notificationStore(),
+                () -> NotificationContexts.capture(cafe.reservations().all(), cafe.seats(),
+                        cafe.stock(), cafe::hasNotification),
+                subject, clock,
+                List.of(new ReservationConfirmedRule(notificationService), new LowStockRule(stockLedger), dueRule),
+                dueRule);
     }
 
     @Test

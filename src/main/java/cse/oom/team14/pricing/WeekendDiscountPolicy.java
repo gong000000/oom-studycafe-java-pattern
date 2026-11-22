@@ -3,8 +3,8 @@ package cse.oom.team14.pricing;
 import java.time.DayOfWeek;
 import java.time.ZoneId;
 
-public record WeekendPricingPolicy(ZoneId zone, int discountPercent) implements DiscountPolicy {
-    public WeekendPricingPolicy {
+public record WeekendDiscountPolicy(ZoneId zone, int discountPercent) implements DiscountPolicy {
+    public WeekendDiscountPolicy {
         if (zone == null) throw new IllegalArgumentException("시간대가 필요합니다.");
         discountPercent = DiscountPolicy.requirePercent(discountPercent);
     }

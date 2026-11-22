@@ -1,6 +1,5 @@
 package cse.oom.team14.booking.command;
 
-import cse.oom.team14.seat.model.OpenSeatFactory;
 
 import cse.oom.team14.core.command.Command;
 import cse.oom.team14.seat.model.Seat;
@@ -11,10 +10,11 @@ import cse.oom.team14.seat.state.OccupiedState;
 import cse.oom.team14.seat.state.ReservedState;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
+import cse.oom.team14.seat.model.SeatFactories;
 
 class SeatCommandTest {
     private Seat seatIn(Class<?> stateType) {
-        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
+        Seat seat = SeatFactories.open().createSeat(1, 1, 1);
         if (stateType == EmptyState.class) return seat;
         seat.reserve();
         if (stateType == ReservedState.class) return seat;
@@ -76,7 +76,7 @@ class SeatCommandTest {
 
     @Test
     void undoMustNotOverwriteStateChangedAfterwards() {
-        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
+        Seat seat = SeatFactories.open().createSeat(1, 1, 1);
         Command reserve = SeatCommands.reserve(seat);
         reserve.execute();
         seat.checkIn();
@@ -87,7 +87,7 @@ class SeatCommandTest {
 
     @Test
     void failedExecuteLeavesNoTraceAndCannotBeUndone() {
-        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
+        Seat seat = SeatFactories.open().createSeat(1, 1, 1);
         Command checkIn = SeatCommands.checkIn(seat);
         assertThrows(IllegalStateException.class, checkIn::execute);
         assertTrue(seat.getState() instanceof EmptyState);
@@ -96,7 +96,7 @@ class SeatCommandTest {
 
     @Test
     void cannotExecuteTwiceOrUndoTwice() {
-        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
+        Seat seat = SeatFactories.open().createSeat(1, 1, 1);
         Command reserve = SeatCommands.reserve(seat);
         reserve.execute();
         assertThrows(IllegalStateException.class, reserve::execute);
@@ -108,7 +108,7 @@ class SeatCommandTest {
 
     @Test
     void descriptionContainsSeatAndAction() {
-        Seat seat = new OpenSeatFactory().createSeat(3, 1, 1);
+        Seat seat = SeatFactories.open().createSeat(3, 1, 1);
         assertEquals("1F A-3 — 예약", SeatCommands.reserve(seat).getDescription());
         assertEquals("1F A-3 — 예약취소", SeatCommands.cancel(seat).getDescription());
     }

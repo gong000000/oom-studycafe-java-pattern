@@ -1,7 +1,7 @@
 package cse.oom.team14.seat.model;
 
 import cse.oom.team14.core.state.Restorable;
-import cse.oom.team14.seat.state.EmptyState;
+import cse.oom.team14.seat.state.SeatStates;
 import cse.oom.team14.seat.state.SeatNotice;
 import cse.oom.team14.seat.state.SeatOperation;
 import cse.oom.team14.seat.state.SeatState;
@@ -27,7 +27,7 @@ public abstract class Seat implements Serializable, Restorable<Seat.SeatMemento>
         this.seatNumber = seatNumber;
         this.floor = floor;
         this.zone = zone;
-        this.state = EmptyState.INSTANCE;
+        this.state = SeatStates.empty();
     }
 
     public void reserve() {

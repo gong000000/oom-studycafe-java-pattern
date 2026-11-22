@@ -48,7 +48,6 @@ final class SeatBoardPanel extends JPanel {
         }
     }
 
-    private final List<Seat> seats;
     private final Building building;
     private final Consumer<Seat> onSelect;
     private final JComboBox<Filter> filter = new JComboBox<>(Filter.values());
@@ -59,12 +58,11 @@ final class SeatBoardPanel extends JPanel {
     private final Map<Seat, SeatButton> buttons = new LinkedHashMap<>();
     private Seat selected;
 
-    SeatBoardPanel(List<Seat> seats, Consumer<Seat> onSelect) {
+    SeatBoardPanel(Building building, Consumer<Seat> onSelect) {
         super(new BorderLayout(6, 6));
-        if (seats == null) throw new IllegalArgumentException("seats must not be null");
+        if (building == null) throw new IllegalArgumentException("building must not be null");
         if (onSelect == null) throw new IllegalArgumentException("onSelect must not be null");
-        this.seats = seats;
-        this.building = Building.from(seats);
+        this.building = building;
         this.onSelect = onSelect;
 
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
@@ -114,20 +112,20 @@ final class SeatBoardPanel extends JPanel {
         int shown = 0;
         for (Floor floor : building.getFloors()) {
             for (Zone zone : floor.getZones()) {
-                List<Seat> visible = zone.seats().stream().filter(this::matches).toList();
+                List<Seat> visible = zone.seatsMatching(this::matches);
                 if (visible.isEmpty()) continue;
                 board.add(zonePanel(zone.getName() + "  (" + emptyRatio(zone) + ")", visible));
                 shown += visible.size();
             }
         }
         if (shown == 0) board.add(new JLabel("조건에 맞는 좌석이 없습니다."));
-        count.setText("표시 " + shown + " / 전체 " + seats.size() + "  ·  " + emptyRatio(building));
+        count.setText("표시 " + shown + " / 전체 " + building.seatCount() + "  ·  " + emptyRatio(building));
         board.revalidate();
         board.repaint();
     }
 
     private static String emptyRatio(SeatComponent component) {
-        return "빈좌석 " + component.statusCounts().get(SeatStatus.EMPTY) + "/" + component.seatCount();
+        return "빈좌석 " + component.count(SeatStatus.EMPTY) + "/" + component.seatCount();
     }
 
     private JPanel zonePanel(String title, List<Seat> visible) {

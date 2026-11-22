@@ -18,13 +18,13 @@ public final class MacroCommand extends AbstractCommand {
         int done = 0;
         try {
             for (Command part : parts) {
-                part.executeForRecovery();
+                Recovery.execute(part);
                 done++;
             }
         } catch (RuntimeException e) {
             for (int i = done - 1; i >= 0; i--) {
                 try {
-                    parts.get(i).undoForRecovery();
+                    Recovery.undo(parts.get(i));
                 } catch (RuntimeException rollbackFailure) {
                     e.addSuppressed(rollbackFailure);
                 }
@@ -38,13 +38,13 @@ public final class MacroCommand extends AbstractCommand {
         int undone = 0;
         try {
             for (int i = parts.size() - 1; i >= 0; i--) {
-                parts.get(i).undoForRecovery();
+                Recovery.undo(parts.get(i));
                 undone++;
             }
         } catch (RuntimeException e) {
             for (int i = parts.size() - undone; i < parts.size(); i++) {
                 try {
-                    parts.get(i).executeForRecovery();
+                    Recovery.execute(parts.get(i));
                 } catch (RuntimeException restoreFailure) {
                     e.addSuppressed(restoreFailure);
                 }

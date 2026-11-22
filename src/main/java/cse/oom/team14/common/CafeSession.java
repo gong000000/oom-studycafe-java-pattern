@@ -4,6 +4,7 @@ import cse.oom.team14.member.model.Member;
 import cse.oom.team14.member.model.MemberRegistry;
 import cse.oom.team14.notification.Notification;
 import cse.oom.team14.notification.NotificationInbox;
+import cse.oom.team14.notification.NotificationStore;
 import cse.oom.team14.notification.Recipient;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Inventory;
@@ -12,6 +13,7 @@ import cse.oom.team14.pass.PeriodPassBook;
 import cse.oom.team14.payment.PaymentBook;
 import cse.oom.team14.reservation.model.ReservationBook;
 import cse.oom.team14.reservation.model.ReservationHistoryBook;
+import cse.oom.team14.seat.model.Building;
 import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.model.SeatLayout;
 import java.io.IOException;
@@ -24,6 +26,7 @@ import java.util.Map;
 public final class CafeSession {
     private final DataStore store;
     private final List<Seat> seats = new ArrayList<>();
+    private Building building;
     private final ReservationBook reservations = new ReservationBook();
     private MemberRegistry members;
     private OrderBook orders;
@@ -47,6 +50,7 @@ public final class CafeSession {
         if (layout == null) throw new IllegalArgumentException("layout must not be null");
         CafeSession session = new CafeSession(store);
         session.restore(layout, Map.copyOf(initialStock));
+        session.building = Building.from(session.seats);
         return session;
     }
 
@@ -87,8 +91,22 @@ public final class CafeSession {
         commit(List.of());
     }
 
-    public List<Notification> commit(List<Notification> candidates) throws IOException {
+    List<Notification> commit(List<Notification> candidates) throws IOException {
         return commit(inbox, candidates);
+    }
+
+    public NotificationStore notificationStore() {
+        return new NotificationStore() {
+            @Override
+            public List<Notification> commit(List<Notification> candidates) throws IOException {
+                return CafeSession.this.commit(candidates);
+            }
+
+            @Override
+            public boolean hasNotification(String id) {
+                return CafeSession.this.hasNotification(id);
+            }
+        };
     }
 
     private List<Notification> commit(NotificationInbox currentInbox, List<Notification> candidates)
@@ -112,6 +130,7 @@ public final class CafeSession {
     }
 
     public List<Seat> seats() { return List.copyOf(seats); }
+    public Building building() { return building; }
     public MemberRegistry members() { return members; }
     public OrderBook orders() { return orders; }
     public ReservationBook reservations() { return reservations; }

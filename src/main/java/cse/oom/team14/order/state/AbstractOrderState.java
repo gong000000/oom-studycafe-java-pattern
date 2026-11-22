@@ -1,6 +1,6 @@
 package cse.oom.team14.order.state;
 
-import cse.oom.team14.core.state.IllegalTransition;
+import cse.oom.team14.core.state.TableTransitions;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -16,13 +16,10 @@ public abstract class AbstractOrderState implements OrderState {
 
     @Override
     public boolean allows(OrderOperation operation) {
-        if (operation == null) throw new IllegalArgumentException("operation must not be null");
-        return transitions().containsKey(operation);
+        return TableTransitions.allows(transitions(), operation);
     }
 
     private OrderState next(OrderOperation operation) {
-        Supplier<OrderState> next = transitions().get(operation);
-        if (next == null) throw IllegalTransition.of(status().label(), operation.label());
-        return next.get();
+        return TableTransitions.next(transitions(), operation, status().label());
     }
 }

@@ -50,6 +50,16 @@ class NotificationSubjectTest {
     }
 
     @Test
+    void notificationTypeOwnsTheRecipientAudiencePolicy() {
+        assertTrue(NotificationType.LOW_STOCK.isAdminOnly());
+        assertFalse(NotificationType.RESERVATION_CONFIRMED.isAdminOnly());
+        assertTrue(Recipient.Admin.INSTANCE.accepts(NotificationType.LOW_STOCK));
+        assertFalse(Recipient.Admin.INSTANCE.accepts(NotificationType.RESERVATION_CONFIRMED));
+        assertTrue(Recipient.member("A").accepts(NotificationType.RESERVATION_CONFIRMED));
+        assertFalse(Recipient.member("A").accepts(NotificationType.LOW_STOCK));
+    }
+
+    @Test
     void notificationAndSubscriptionUseTheSameRecipientValue() {
         Notification member = new Notification("one", NotificationType.RESERVATION_CONFIRMED,
                 Recipient.member("A"), Instant.EPOCH, "예약 완료");

@@ -1,11 +1,11 @@
 package cse.oom.team14.seat.state;
 
-import cse.oom.team14.seat.model.OpenSeatFactory;
 import cse.oom.team14.seat.model.Seat;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import cse.oom.team14.seat.model.SeatFactories;
 
 class SeatResetTransitionTest {
     @Test
@@ -22,7 +22,7 @@ class SeatResetTransitionTest {
     }
 
     private static Seat seat() {
-        return new OpenSeatFactory().createSeat(1, 1, 1);
+        return SeatFactories.open().createSeat(1, 1, 1);
     }
 
     private static Seat seat(SeatAction... actions) {

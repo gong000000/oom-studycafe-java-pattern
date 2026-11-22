@@ -15,12 +15,4 @@ public enum OrderOption {
 
     public String label() { return label; }
     public long priceWon() { return priceWon; }
-
-    public UsagePrice decorate(UsagePrice base) {
-        return switch (this) {
-            case MONITOR -> new MonitorOption(base);
-            case SILENT_KEYBOARD -> new SilentKeyboardOption(base);
-            case UNLIMITED_DRINK -> new UnlimitedDrinkOption(base);
-        };
-    }
 }

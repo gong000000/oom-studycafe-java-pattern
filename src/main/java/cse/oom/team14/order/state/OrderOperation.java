@@ -1,6 +1,8 @@
 package cse.oom.team14.order.state;
 
-public enum OrderOperation {
+import cse.oom.team14.core.state.StateOperation;
+
+public enum OrderOperation implements StateOperation {
     START_PREPARING("조리 시작"),
     FINISH_PREPARING("조리 완료 처리"),
     PICK_UP("수령"),

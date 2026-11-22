@@ -17,16 +17,19 @@ public final class Building extends SeatGroup<Floor> {
         Map<Integer, Floor> floors = new HashMap<>();
         Map<FloorZone, Zone> zones = new HashMap<>();
         for (Seat seat : seats) {
-            Floor floor = floors.computeIfAbsent(seat.getFloor(), number -> {
-                Floor created = new Floor(number);
-                building.add(created);
-                return created;
-            });
-            Zone zone = zones.computeIfAbsent(new FloorZone(seat.getFloor(), seat.getZone()), key -> {
-                Zone created = new Zone(key.floor(), key.zone());
-                floor.add(created);
-                return created;
-            });
+            Floor floor = floors.get(seat.getFloor());
+            if (floor == null) {
+                floor = new Floor(seat.getFloor());
+                floors.put(seat.getFloor(), floor);
+                building.add(floor);
+            }
+            FloorZone key = new FloorZone(seat.getFloor(), seat.getZone());
+            Zone zone = zones.get(key);
+            if (zone == null) {
+                zone = new Zone(key.floor(), key.zone());
+                zones.put(key, zone);
+                floor.add(zone);
+            }
             zone.add(seat);
         }
         return building;

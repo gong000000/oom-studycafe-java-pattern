@@ -2,11 +2,11 @@ package cse.oom.team14.common;
 
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.pricing.DiscountPolicy;
-import cse.oom.team14.pricing.HappyHourPricingPolicy;
-import cse.oom.team14.pricing.NightPricingPolicy;
+import cse.oom.team14.pricing.HappyHourDiscountPolicy;
+import cse.oom.team14.pricing.NightDiscountPolicy;
 import cse.oom.team14.pricing.StandardPriceList;
 import cse.oom.team14.pricing.WeekdayOnlyDiscountDecorator;
-import cse.oom.team14.pricing.WeekendPricingPolicy;
+import cse.oom.team14.pricing.WeekendDiscountPolicy;
 import cse.oom.team14.seat.model.SeatLayout;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -51,9 +51,9 @@ public final class CafeSetups {
 
     private static List<DiscountPolicy> discounts(ZoneId zone) {
         return List.of(
-                new NightPricingPolicy(zone, LocalTime.of(22, 0), LocalTime.of(6, 0), 20),
-                new WeekendPricingPolicy(zone, 10),
+                new NightDiscountPolicy(zone, LocalTime.of(22, 0), LocalTime.of(6, 0), 20),
+                new WeekendDiscountPolicy(zone, 10),
                 new WeekdayOnlyDiscountDecorator(zone,
-                        new HappyHourPricingPolicy(zone, LocalTime.of(14, 0), LocalTime.of(17, 0), 15)));
+                        new HappyHourDiscountPolicy(zone, LocalTime.of(14, 0), LocalTime.of(17, 0), 15)));
     }
 }

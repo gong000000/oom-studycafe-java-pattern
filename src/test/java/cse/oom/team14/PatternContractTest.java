@@ -1,127 +1,209 @@
 package cse.oom.team14;
 
-import cse.oom.team14.core.command.Command;
-import cse.oom.team14.core.command.CommandBus;
-import cse.oom.team14.core.command.CommandExecutor;
-import cse.oom.team14.core.command.CommandGuard;
+import cse.oom.team14.core.command.AbstractCommand;
 import cse.oom.team14.core.command.CommandManager;
-import cse.oom.team14.notification.NotificationPublisher;
-import cse.oom.team14.notification.NotificationRegistry;
+import cse.oom.team14.core.command.MacroCommand;
+import cse.oom.team14.notification.Notification;
 import cse.oom.team14.notification.NotificationSubject;
-import cse.oom.team14.order.state.OrderState;
-import cse.oom.team14.pricing.DiscountPolicy;
-import cse.oom.team14.pricing.PriceQuoter;
-import cse.oom.team14.pricing.PricingDecorator;
+import cse.oom.team14.notification.NotificationType;
+import cse.oom.team14.notification.Recipient;
+import cse.oom.team14.notification.Subscription;
+import cse.oom.team14.pricing.HourlyStrategy;
+import cse.oom.team14.pricing.PassRedemptionStrategy;
+import cse.oom.team14.pricing.PeriodPassStrategy;
+import cse.oom.team14.pricing.PriceList;
+import cse.oom.team14.pricing.PricingRequest;
 import cse.oom.team14.pricing.PricingService;
-import cse.oom.team14.pricing.PricingStrategy;
+import cse.oom.team14.pricing.PricingStrategies;
+import cse.oom.team14.pricing.StandardPriceList;
 import cse.oom.team14.pricing.TicketSelection;
-import cse.oom.team14.pricing.DiscountDecorator;
+import cse.oom.team14.pricing.TimeRange;
+import cse.oom.team14.pricing.WeekendDiscountPolicy;
 import cse.oom.team14.seat.model.Building;
-import cse.oom.team14.seat.model.Floor;
-import cse.oom.team14.seat.model.FocusRoomSeat;
-import cse.oom.team14.seat.model.FocusRoomSeatFactory;
-import cse.oom.team14.seat.model.LoungeSeat;
-import cse.oom.team14.seat.model.LoungeSeatFactory;
-import cse.oom.team14.seat.model.MeetingRoomSeat;
-import cse.oom.team14.seat.model.MeetingRoomSeatFactory;
-import cse.oom.team14.seat.model.OpenSeat;
-import cse.oom.team14.seat.model.OpenSeatFactory;
-import cse.oom.team14.seat.model.PhoneBoothSeat;
-import cse.oom.team14.seat.model.PhoneBoothSeatFactory;
 import cse.oom.team14.seat.model.Seat;
-import cse.oom.team14.seat.model.SeatComponent;
-import cse.oom.team14.seat.model.SeatFactory;
-import cse.oom.team14.seat.model.SeatGroup;
-import cse.oom.team14.seat.model.StudyRoomSeat;
-import cse.oom.team14.seat.model.StudyRoomSeatFactory;
+import cse.oom.team14.seat.model.SeatLayout;
 import cse.oom.team14.seat.model.Zone;
 import cse.oom.team14.seat.state.EmptyState;
-import cse.oom.team14.seat.state.ReservedState;
 import cse.oom.team14.seat.state.SeatOperation;
-import cse.oom.team14.seat.state.SeatState;
-import cse.oom.team14.seat.state.SeatStates;
 import cse.oom.team14.seat.state.SeatStatus;
-import cse.oom.team14.seat.state.SeatTransitionContext;
-import java.lang.reflect.Modifier;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
+import cse.oom.team14.seat.model.SeatFactories;
+import cse.oom.team14.seat.model.SeatFactory;
 
 class PatternContractTest {
-    @Test
-    void statePatternMapsEveryStatusToAState() {
-        assertEquals(SeatStatus.values().length, SeatStates.all().size());
-        assertTrue(SeatState.class.isInterface());
-        assertTrue(OrderState.class.isInterface());
-        assertSame(EmptyState.INSTANCE, ReservedState.INSTANCE.reset(SeatTransitionContext.NOOP));
-        assertTrue(ReservedState.INSTANCE.allows(SeatOperation.CHECK_IN));
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+    private static final PriceList PRICES = StandardPriceList.standard();
+
+    private static TimeRange range(String start, String end) {
+        return new TimeRange(LocalDateTime.parse(start).atZone(SEOUL).toInstant(),
+                LocalDateTime.parse(end).atZone(SEOUL).toInstant());
+    }
+
+    private static final class Step extends AbstractCommand {
+        private final String name;
+        private final List<String> trace;
+        private final boolean fails;
+
+        Step(String name, List<String> trace, boolean fails) {
+            this.name = name;
+            this.trace = trace;
+            this.fails = fails;
+        }
+
+        @Override protected void doExecute() {
+            if (fails) throw new IllegalStateException(name + " 실패");
+            trace.add("do " + name);
+        }
+
+        @Override protected void doUndo() {
+            trace.add("undo " + name);
+        }
+
+        @Override public String getDescription() {
+            return name;
+        }
     }
 
     @Test
-    void commandPatternExposesInvokerAndCommandContracts() {
-        assertTrue(Command.class.isInterface());
-        assertTrue(CommandGuard.class.isInterface());
-        assertTrue(CommandBus.class.isAssignableFrom(CommandManager.class));
-        assertTrue(CommandExecutor.class.isAssignableFrom(CommandManager.class));
+    void statePatternMakesTheSeatBehaviorFollowTheCurrentState() {
+        Seat seat = SeatFactories.open().createSeat(1, 1, 1);
+
+        assertSame(EmptyState.INSTANCE, seat.getState());
+        assertTrue(seat.can(SeatOperation.RESERVE));
+        assertFalse(seat.can(SeatOperation.CHECK_IN));
+
+        seat.reserve();
+
+        assertSame(SeatStatus.RESERVED, seat.getStatus());
+        assertTrue(seat.can(SeatOperation.CHECK_IN));
+        assertFalse(seat.can(SeatOperation.CHECK_OUT));
+
+        seat.checkIn();
+        seat.goOut();
+        seat.back();
+        seat.checkOut();
+        seat.clean("done");
+
+        assertSame(EmptyState.INSTANCE, seat.getState());
     }
 
     @Test
-    void observerPatternSeparatesPublisherAndRegistry() {
-        assertTrue(NotificationPublisher.class.isAssignableFrom(NotificationSubject.class));
-        assertTrue(NotificationRegistry.class.isAssignableFrom(NotificationSubject.class));
-        assertTrue(NotificationPublisher.class.isInterface());
-        assertTrue(NotificationRegistry.class.isInterface());
+    void commandPatternExecutesAndRollsBackAMacroAsOneUnit() {
+        List<String> trace = new ArrayList<>();
+        CommandManager commands = new CommandManager();
+        MacroCommand macro = new MacroCommand("묶음",
+                List.of(new Step("first", trace, false), new Step("second", trace, false)));
+
+        commands.execute(macro);
+        assertEquals(List.of("do first", "do second"), trace);
+        commands.undo();
+        assertEquals(List.of("do first", "do second", "undo second", "undo first"), trace);
+        commands.redo();
+        assertEquals(List.of("do first", "do second", "undo second", "undo first",
+                "do first", "do second"), trace);
+
+        List<String> failed = new ArrayList<>();
+        MacroCommand failing = new MacroCommand("실패 묶음",
+                List.of(new Step("first", failed, false), new Step("second", failed, true)));
+        assertThrows(IllegalStateException.class, failing::execute);
+        assertEquals(List.of("do first", "undo first"), failed);
     }
 
     @Test
-    void strategyPatternUsesAContextAndClosedTicketHierarchy() {
-        assertTrue(PricingStrategy.class.isInterface());
-        assertTrue(PriceQuoter.class.isAssignableFrom(PricingService.class));
-        assertTrue(TicketSelection.class.isSealed());
+    void observerPatternDeliversOnlyToMatchingSubscribersAndSupportsUnsubscribe() {
+        NotificationSubject subject = new NotificationSubject();
+        List<String> memberInbox = new ArrayList<>();
+        List<String> adminInbox = new ArrayList<>();
+        Subscription member = subject.subscribeMember("m1", notice -> memberInbox.add(notice.id()));
+        subject.subscribeAdmin(notice -> adminInbox.add(notice.id()));
+        Instant now = Instant.parse("2026-11-22T01:00:00Z");
+
+        subject.publish(new Notification("member-1", NotificationType.RESERVATION_CONFIRMED,
+                Recipient.member("m1"), now, "예약 완료"));
+        subject.publish(new Notification("admin-1", NotificationType.LOW_STOCK,
+                Recipient.admin(), now, "재고 부족"));
+
+        assertEquals(List.of("member-1"), memberInbox);
+        assertEquals(List.of("admin-1"), adminInbox);
+
+        member.close();
+        subject.publish(new Notification("member-2", NotificationType.CHECK_IN_AVAILABLE,
+                Recipient.member("m1"), now, "입실 가능"));
+
+        assertEquals(List.of("member-1"), memberInbox);
+        assertEquals(List.of("admin-1"), adminInbox);
     }
 
     @Test
-    void decoratorPatternSharesTheStrategyContractAndADiscountPolicy() {
-        assertTrue(PricingStrategy.class.isAssignableFrom(PricingDecorator.class));
-        assertTrue(Modifier.isAbstract(PricingDecorator.class.getModifiers()));
-        assertTrue(PricingDecorator.class.isAssignableFrom(DiscountDecorator.class));
-        assertTrue(DiscountPolicy.class.isInterface());
+    void strategyPatternSelectsThePricingAlgorithmFromTheTicketType() {
+        PricingService pricing = new PricingService(List.of(new HourlyStrategy(PRICES),
+                new PeriodPassStrategy(PRICES), new PassRedemptionStrategy()));
+        TimeRange hourlyRange = range("2026-11-10T10:00", "2026-11-10T12:00");
+        TimeRange passRange = range("2026-11-10T10:00", "2026-11-10T12:00");
+
+        var hourly = pricing.quote(new PricingRequest(hourlyRange, "1F/A/1",
+                new TicketSelection.SingleUse(2)));
+        var pass = pricing.quote(new PricingRequest(passRange, "1F/A/1",
+                new TicketSelection.PeriodPass("pass-1", 4, passRange)));
+        var redemption = pricing.quote(new PricingRequest(passRange, "1F/A/1",
+                new TicketSelection.PassRedemption()));
+
+        assertEquals("HOURLY", hourly.strategyId());
+        assertEquals(3_000, hourly.seatFeeWon());
+        assertEquals("PERIOD_PASS", pass.strategyId());
+        assertEquals(120_000, pass.seatFeeWon());
+        assertEquals(0, redemption.seatFeeWon());
     }
 
     @Test
-    void factoryPatternHasCreatorAndConcreteProducts() throws Exception {
-        assertTrue(Modifier.isAbstract(Seat.class.getModifiers()));
-        assertTrue(Modifier.isAbstract(SeatFactory.class.getModifiers()));
-        assertTrue(Modifier.isFinal(SeatFactory.class.getDeclaredMethod(
-                "createSeats", int.class, int.class, int.class, int.class).getModifiers()));
-        assertFalse(Modifier.isPublic(Seat.class.getDeclaredConstructor(int.class, int.class, int.class)
-                .getModifiers()));
-        assertInstanceOf(OpenSeat.class, new OpenSeatFactory().createSeat(1, 1, 1));
-        assertInstanceOf(FocusRoomSeat.class, new FocusRoomSeatFactory().createSeat(1, 1, 1));
-        assertInstanceOf(StudyRoomSeat.class, new StudyRoomSeatFactory().createSeat(1, 1, 1));
-        assertInstanceOf(MeetingRoomSeat.class, new MeetingRoomSeatFactory().createSeat(1, 1, 1));
-        assertInstanceOf(LoungeSeat.class, new LoungeSeatFactory().createSeat(1, 1, 1));
-        assertInstanceOf(PhoneBoothSeat.class, new PhoneBoothSeatFactory().createSeat(1, 1, 1));
+    void decoratorPatternStacksDiscountsWithoutChangingTheBaseFee() {
+        var strategy = PricingStrategies.withStackedDiscounts(new HourlyStrategy(PRICES),
+                List.of(new WeekendDiscountPolicy(SEOUL, 10)));
+
+        var quote = strategy.calculate(new PricingRequest(
+                range("2026-11-14T10:00", "2026-11-14T12:00"), "1F/A/1",
+                new TicketSelection.SingleUse(2)));
+
+        assertEquals(2_700, quote.seatFeeWon());
+        assertEquals(3_000, quote.originalFeeWon());
     }
 
     @Test
-    void seatKeepsCompositeLeafWhileHidingTransitionContext() {
-        assertTrue(SeatComponent.class.isAssignableFrom(Seat.class));
-        assertFalse(SeatTransitionContext.class.isAssignableFrom(Seat.class));
-        assertNotNull(SeatTransitionContext.NOOP);
+    void factoryPatternProducesSeatsWithDifferentPolicies() {
+        assertTrue(SeatFactory.class.isInterface());
+        assertTrue(SeatFactory.class.isAnnotationPresent(FunctionalInterface.class));
+        Seat open = SeatFactories.open().createSeat(1, 1, 1);
+        Seat focus = SeatFactories.focusRoom().createSeat(2, 1, 1);
+        Seat lounge = SeatFactories.lounge().createSeat(3, 2, 2);
+        Seat meeting = SeatFactories.meetingRoom().createSeat(4, 3, 1);
+
+        assertEquals(0, open.getSurchargeWon());
+        assertEquals(1_000, focus.getSurchargeWon());
+        assertEquals(2, lounge.getCapacity());
+        assertEquals(6, meeting.getCapacity());
+        assertThrows(IllegalArgumentException.class, () -> lounge.validateReservationMinutes(60));
+        assertDoesNotThrow(() -> lounge.validateReservationMinutes(120));
     }
 
     @Test
-    void compositePatternSharesOneComponentContractBetweenLeafAndGroups() throws Exception {
-        assertTrue(SeatComponent.class.isInterface());
-        assertTrue(SeatComponent.class.isAssignableFrom(Seat.class));
-        assertTrue(SeatComponent.class.isAssignableFrom(SeatGroup.class));
-        assertTrue(Modifier.isAbstract(SeatGroup.class.getModifiers()));
-        assertFalse(SeatGroup.class.isAssignableFrom(Seat.class));
-        assertTrue(SeatGroup.class.isAssignableFrom(Zone.class));
-        assertTrue(SeatGroup.class.isAssignableFrom(Floor.class));
-        assertTrue(SeatGroup.class.isAssignableFrom(Building.class));
-        assertFalse(Modifier.isPublic(SeatGroup.class.getDeclaredConstructors()[0].getModifiers()));
-        assertTrue(Modifier.isFinal(SeatGroup.class.getDeclaredMethod("statusCounts").getModifiers()));
-        assertTrue(Modifier.isFinal(SeatGroup.class.getDeclaredMethod("seats").getModifiers()));
+    void compositePatternAnswersTheSameQuestionAtEveryLevel() {
+        List<Seat> seats = SeatLayout.standard().build();
+        Building building = Building.from(seats);
+        Zone zone = building.getFloors().get(0).getZones().get(0);
+
+        assertEquals(46, building.seatCount());
+        assertEquals(6, zone.count(SeatStatus.EMPTY));
+        assertEquals(46, building.seatsMatching(seat -> true).size());
+
+        seats.get(0).reserve();
+
+        assertEquals(5, zone.count(SeatStatus.EMPTY));
+        assertEquals(45, building.count(SeatStatus.EMPTY));
     }
 }

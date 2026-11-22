@@ -12,7 +12,7 @@ public sealed interface Recipient extends Serializable {
 
         @Override
         public boolean accepts(NotificationType type) {
-            return type != NotificationType.LOW_STOCK;
+            return !type.isAdminOnly();
         }
     }
 
@@ -21,7 +21,7 @@ public sealed interface Recipient extends Serializable {
 
         @Override
         public boolean accepts(NotificationType type) {
-            return type == NotificationType.LOW_STOCK;
+            return type.isAdminOnly();
         }
 
         @Override

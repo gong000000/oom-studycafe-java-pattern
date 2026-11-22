@@ -19,10 +19,10 @@ final class CommandTransaction {
         transact(new Step(CommandAction.EXECUTE, command,
                 () -> {
                     command.validateExecute();
-                    command.executeForRecovery();
+                    Recovery.execute(command);
                 },
                 () -> { },
-                command::undoForRecovery,
+                () -> Recovery.undo(command),
                 () -> history.executed(command),
                 listener -> listener.onExecuted(command)));
     }
@@ -32,10 +32,10 @@ final class CommandTransaction {
         transact(new Step(CommandAction.UNDO, command,
                 () -> {
                     command.validateUndo();
-                    command.undoForRecovery();
+                    Recovery.undo(command);
                 },
                 history::discardUndo,
-                command::executeForRecovery,
+                () -> Recovery.execute(command),
                 () -> history.undoCompleted(command),
                 listener -> listener.onUndone(command)));
         return command;
@@ -46,10 +46,10 @@ final class CommandTransaction {
         transact(new Step(CommandAction.REDO, command,
                 () -> {
                     command.validateExecute();
-                    command.executeForRecovery();
+                    Recovery.execute(command);
                 },
                 history::discardRedo,
-                command::undoForRecovery,
+                () -> Recovery.undo(command),
                 () -> history.redoCompleted(command),
                 listener -> listener.onRedone(command)));
         return command;

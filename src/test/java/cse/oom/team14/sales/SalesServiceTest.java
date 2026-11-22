@@ -12,14 +12,16 @@ import cse.oom.team14.pricing.Charge;
 import cse.oom.team14.pricing.TimeRange;
 import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.reservation.model.ReservationBook;
-import cse.oom.team14.seat.model.OpenSeatFactory;
+import cse.oom.team14.seat.model.Building;
 import cse.oom.team14.seat.model.Seat;
+import cse.oom.team14.seat.model.SeatFactories;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
+import cse.oom.team14.seat.model.SeatFactories;
 
 class SalesServiceTest {
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
@@ -124,6 +126,19 @@ class SalesServiceTest {
     }
 
     @Test
+    void acceptsACompositeSeatScopeForUtilization() {
+        Seat first = SeatFactories.open().createSeat(1, 1, 1);
+        Seat second = SeatFactories.open().createSeat(2, 1, 1);
+        SalesService scoped = new SalesService(new PaymentBook(), new OrderBook(), new ReservationBook(),
+                Building.from(List.of(first, second)), SEOUL);
+
+        SalesReport report = scoped.report(LocalDate.of(2026, 11, 20), LocalDate.of(2026, 11, 20));
+
+        assertEquals(1, report.daily().size());
+        assertEquals(0, report.daily().getFirst().utilizationPercent());
+    }
+
+    @Test
     void rejectsReversedDateRange() {
         assertThrows(IllegalArgumentException.class,
                 () -> service(new PaymentBook()).report(LocalDate.of(2026, 11, 21), LocalDate.of(2026, 11, 20)));
@@ -138,8 +153,8 @@ class SalesServiceTest {
                         new Charge("HOURLY", "시간제", 3_000), "r1"),
                 new Reservation("m1", "1F/A/2", new TimeRange(DAY2, DAY2.plusSeconds(3_600)),
                         new Charge("HOURLY", "시간제", 2_000), "r2")));
-        Seat first = new OpenSeatFactory().createSeat(1, 1, 1);
-        Seat second = new OpenSeatFactory().createSeat(2, 1, 1);
+        Seat first = SeatFactories.open().createSeat(1, 1, 1);
+        Seat second = SeatFactories.open().createSeat(2, 1, 1);
         return new SalesService(payments, orders, reservations, List.of(first, second), SEOUL);
     }
 }

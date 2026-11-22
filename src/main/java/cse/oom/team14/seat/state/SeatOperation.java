@@ -1,6 +1,8 @@
 package cse.oom.team14.seat.state;
 
-public enum SeatOperation {
+import cse.oom.team14.core.state.StateOperation;
+
+public enum SeatOperation implements StateOperation {
     RESERVE("예약"),
     CANCEL("예약 취소"),
     CHECK_IN("입실"),

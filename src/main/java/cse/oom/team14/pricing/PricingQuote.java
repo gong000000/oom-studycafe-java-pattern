@@ -29,15 +29,12 @@ public record PricingQuote(Charge charge, long originalFeeWon, PricingRequest re
                 Math.addExact(charge.feeWon(), won)), originalFeeWon, request);
     }
 
-    public PricingQuote discounted(int percent, String label) {
-        DiscountPolicy.requirePercent(percent);
+    public PricingQuote withDiscountedFee(long feeWon, String label) {
+        if (feeWon < 0) throw new IllegalArgumentException("요금이 음수일 수 없습니다.");
         if (label == null || label.isBlank()) {
             throw new IllegalArgumentException("할인 이름이 필요합니다.");
         }
-        if (percent == 0) return this;
-        long discount = Math.multiplyExact(originalFeeWon, percent) / 100;
-        long fee = Math.max(0L, charge.feeWon() - discount);
-        return new PricingQuote(new Charge(charge.strategyId(), charge.policyName() + " + " + label, fee),
+        return new PricingQuote(new Charge(charge.strategyId(), charge.policyName() + " + " + label, feeWon),
                 originalFeeWon, request);
     }
 }

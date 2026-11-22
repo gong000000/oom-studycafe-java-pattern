@@ -20,5 +20,10 @@ public record WeekdayOnlyDiscountDecorator(ZoneId zone, DiscountPolicy base) imp
     public int percent() { return base.percent(); }
 
     @Override
+    public long applyDiscount(long originalFeeWon, long currentFeeWon) {
+        return base.applyDiscount(originalFeeWon, currentFeeWon);
+    }
+
+    @Override
     public String label() { return base.label(); }
 }

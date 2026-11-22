@@ -6,6 +6,7 @@ import cse.oom.team14.notification.Recipient;
 import cse.oom.team14.notification.NotificationType;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.seat.model.SeatLayout;
+import cse.oom.team14.seat.state.SeatStatus;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -46,6 +47,18 @@ class CafeSessionTest {
         withTempSession((session, store) -> {
             assertEquals(46, session.seats().size());
             assertTrue(session.seats().get(0).isEmpty());
+        });
+    }
+
+    @Test
+    void sessionExposesTheCompositeSeatTree() throws Exception {
+        withTempSession((session, store) -> {
+            assertEquals(46, session.building().seatCount());
+            assertEquals(3, session.building().getFloors().size());
+            assertEquals(46, session.building().count(SeatStatus.EMPTY));
+            assertEquals(session.seats().get(0), session.building().seats().get(0));
+            session.seats().get(0).reserve();
+            assertEquals(45, session.building().count(SeatStatus.EMPTY));
         });
     }
 

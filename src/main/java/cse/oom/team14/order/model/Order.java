@@ -1,7 +1,6 @@
 package cse.oom.team14.order.model;
 
 import cse.oom.team14.core.state.Restorable;
-import cse.oom.team14.option.OptionPricing;
 import cse.oom.team14.option.OrderOption;
 import cse.oom.team14.order.state.OrderOperation;
 import cse.oom.team14.order.state.OrderState;
@@ -78,10 +77,10 @@ public class Order implements Serializable, Restorable<OrderState> {
     public String stockEventKey() { return stockEventKey; }
     public Set<OrderOption> getOptions() { return options == null ? Set.of() : Set.copyOf(options); }
     public long getOptionFeeWon() {
-        return OptionPricing.price(0, getOptions());
+        return getOptions().stream().mapToLong(OrderOption::priceWon).sum();
     }
     public int getPrice() {
-        return Math.toIntExact(OptionPricing.price((long) drink.getPrice() * getQuantity(), getOptions()));
+        return Math.toIntExact(Math.addExact((long) drink.getPrice() * getQuantity(), getOptionFeeWon()));
     }
 
     public String getDisplayName() {

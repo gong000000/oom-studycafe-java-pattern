@@ -5,9 +5,9 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 
-public record NightPricingPolicy(ZoneId zone, LocalTime startsAt, LocalTime endsAt, int discountPercent)
+public record NightDiscountPolicy(ZoneId zone, LocalTime startsAt, LocalTime endsAt, int discountPercent)
         implements DiscountPolicy {
-    public NightPricingPolicy {
+    public NightDiscountPolicy {
         if (zone == null || startsAt == null || endsAt == null || startsAt.equals(endsAt)) {
             throw new IllegalArgumentException("심야 시간대의 시작, 종료, 시간대가 필요합니다.");
         }

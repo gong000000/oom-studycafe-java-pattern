@@ -11,8 +11,6 @@ import cse.oom.team14.member.model.Member;
 import cse.oom.team14.member.model.MemberService;
 import cse.oom.team14.notification.Notification;
 import cse.oom.team14.notification.NotificationRegistry;
-import cse.oom.team14.notification.Recipient;
-import cse.oom.team14.notification.Subscription;
 import cse.oom.team14.order.OrderService;
 import cse.oom.team14.order.StockService;
 import cse.oom.team14.order.model.Drink;
@@ -44,7 +42,6 @@ public class StudyCafeFrame extends JFrame {
     private final OrderService orderService;
     private final StockService stockService;
     private final MemberService memberService;
-    private final NotificationRegistry subject;
     private final SessionBar sessionBar;
     private final SeatBoardPanel seatBoard;
     private final SeatActionPanel seatActions;
@@ -58,8 +55,7 @@ public class StudyCafeFrame extends JFrame {
     private final JTabbedPane tabs = new JTabbedPane();
 
     private Seat selectedSeat;
-    private Member session;
-    private Subscription unsubscribe;
+    private final SessionSubscription sessionSubscription;
     private CommandListener commandListener;
     private final ZoneId zone;
 
@@ -75,7 +71,8 @@ public class StudyCafeFrame extends JFrame {
         this.orderService = services.orders();
         this.stockService = services.stock();
         this.memberService = services.members();
-        this.subject = services.notifications();
+        NotificationRegistry subject = services.notifications();
+        this.sessionSubscription = new SessionSubscription(subject);
         this.orderPanel = new OrderPanel(orderService, this::guarded);
         this.paymentPanel = new PaymentPanel(services.payments(), services.passes(), services.pointCharges(),
                 services.prices(), zone, this::guarded);
@@ -87,7 +84,7 @@ public class StudyCafeFrame extends JFrame {
             @Override public void registerMember() { guarded(StudyCafeFrame.this::registerMember); }
             @Override public void logout() { changeSession(null); }
         });
-        this.seatBoard = new SeatBoardPanel(cafe.seats(), this::selectSeat);
+        this.seatBoard = new SeatBoardPanel(cafe.building(), this::selectSeat);
         this.seatActions = new SeatActionPanel(Objects.requireNonNull(services.prices()), zone, new SeatActionPanel.Actions() {
             @Override public void reserve() { doReserve(); }
             @Override public void cancel() { doCancel(); }
@@ -155,9 +152,8 @@ public class StudyCafeFrame extends JFrame {
     }
 
     private void changeSession(Member member) {
-        closeSubscription();
+        sessionSubscription.change(member, notification -> onNotification(member, notification));
         commandManager.clear();
-        session = member;
         boolean manager = member != null && member.isAdmin();
         sessionBar.setMember(member);
         orderPanel.setUser(member);
@@ -179,20 +175,12 @@ public class StudyCafeFrame extends JFrame {
             tabs.remove(stockPanel);
             tabs.remove(salesPanel);
         }
-        if (session != null) {
-            Recipient recipient = manager ? Recipient.Admin.INSTANCE : new Recipient.Member(member.getMemberId());
-            unsubscribe = subject.subscribe(recipient, notification -> onNotification(member, notification));
-        }
         refreshAll();
         refreshNotifications(null);
     }
 
     private void closeSubscription() {
-        if (unsubscribe != null) {
-            unsubscribe.close();
-            unsubscribe = null;
-        }
-        session = null;
+        sessionSubscription.close();
     }
 
     private void login() {
@@ -213,8 +201,9 @@ public class StudyCafeFrame extends JFrame {
     }
 
     private Member requireLogin() {
-        if (session == null) throw new IllegalStateException("로그인하세요.");
-        return session;
+        Member member = sessionSubscription.member();
+        if (member == null) throw new IllegalStateException("로그인하세요.");
+        return member;
     }
 
     private Member requireMember() {
@@ -255,9 +244,9 @@ public class StudyCafeFrame extends JFrame {
     private void doExtend() {
         Member member = requireLogin();
         Seat seat = requireSeat();
-        Member originalSession = session;
+        Member originalSession = sessionSubscription.member();
         String value = JOptionPane.showInputDialog(this, "연장할 시간을 분 단위로 입력하세요.");
-        if (value == null || session != originalSession || !isDisplayable()) return;
+        if (value == null || sessionSubscription.member() != originalSession || !isDisplayable()) return;
         int minutes;
         try {
             minutes = Integer.parseInt(value.trim());
@@ -329,8 +318,8 @@ public class StudyCafeFrame extends JFrame {
                 + " [" + selectedSeat.getTypeName() + " " + selectedSeat.getCapacity() + "인" + surcharge + "]"
                 + "  상태: " + selectedSeat.getStateName();
         String reservationText = " ";
-        if (session != null) {
-            Member member = session;
+        if (sessionSubscription.member() != null) {
+            Member member = sessionSubscription.member();
             reservationText = bookingService.find(selectedSeat)
                     .filter(r -> member.isAdmin() || r.memberId().equals(member.getMemberId()))
                     .map(r -> formatTime(r.period().start()) + " ~ " + formatTime(r.period().end())
@@ -343,11 +332,12 @@ public class StudyCafeFrame extends JFrame {
     private void refreshQuote() {
         BookingBar bar = seatActions.bookingBar();
         Integer hours = bar.hours().orElse(null);
-        if (hours == null || selectedSeat == null || session == null || session.isAdmin()) {
+        if (hours == null || selectedSeat == null || sessionSubscription.member() == null
+                || sessionSubscription.member().isAdmin()) {
             seatActions.showQuote("예상 요금: -");
             return;
         }
-        String memberId = session.getMemberId();
+        String memberId = sessionSubscription.member().getMemberId();
         try {
             TimeRange period = bar.period(hours);
             PricingQuote quote = bookingService.quote(memberId, selectedSeat, period,
@@ -360,19 +350,20 @@ public class StudyCafeFrame extends JFrame {
 
     private void onNotification(Member recipientSession, Notification notification) {
         SwingUtilities.invokeLater(() -> {
-            if (session != recipientSession || !isDisplayable()) return;
+            if (sessionSubscription.member() != recipientSession || !isDisplayable()) return;
             refreshNotifications(notification);
         });
     }
 
     private void refreshNotifications(Notification newAlert) {
-        if (session == null) {
+        if (sessionSubscription.member() == null) {
             notificationPanel.setNotifications(List.of());
             notificationPanel.setStatus("로그인하세요");
             return;
         }
-        List<Notification> notifications = session.isAdmin()
-                ? cafe.adminNotifications() : cafe.notificationsForMember(session.getMemberId());
+        Member member = sessionSubscription.member();
+        List<Notification> notifications = member.isAdmin()
+                ? cafe.adminNotifications() : cafe.notificationsForMember(member.getMemberId());
         notificationPanel.setNotifications(notifications);
         if (newAlert != null && notifications.contains(newAlert)) {
             notificationPanel.setStatus("새 알림: " + newAlert.message());

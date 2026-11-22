@@ -3,19 +3,17 @@ package cse.oom.team14.option;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
 import java.util.EnumSet;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class OrderOptionTest {
     @Test
-    void optionDecoratorsAddTheirOwnPrices() {
-        UsagePrice price = OptionPricing.decorate(7_000, "라떼 2잔",
-                EnumSet.of(OrderOption.MONITOR, OrderOption.UNLIMITED_DRINK));
+    void optionFeesAreSummed() {
+        long fee = EnumSet.of(OrderOption.MONITOR, OrderOption.UNLIMITED_DRINK).stream()
+                .mapToLong(OrderOption::priceWon).sum();
 
-        assertEquals(10_000, price.priceWon());
-        assertTrue(price.description().contains("라떼 2잔"));
-        assertTrue(price.description().contains("모니터"));
-        assertTrue(price.description().contains("음료 무제한"));
+        assertEquals(3_000, fee);
     }
 
     @Test
@@ -31,8 +29,9 @@ class OrderOptionTest {
 
     @Test
     void optionFeeIsZeroForNoOptions() {
-        assertEquals(7_000, OptionPricing.price(7_000, null));
-        assertEquals(7_000, OptionPricing.price(7_000, EnumSet.noneOf(OrderOption.class)));
-        assertEquals(0, OptionPricing.price(0, null));
+        Order plain = new Order(3, "m1", "회원", Drink.LATTE, 2, Set.of());
+
+        assertEquals(0, plain.getOptionFeeWon());
+        assertEquals(7_000, plain.getPrice());
     }
 }

@@ -11,7 +11,7 @@ public final class PeriodPassStrategy extends TicketTypeStrategy<TicketSelection
         this.prices = prices;
     }
 
-    @Override public String id() { return PassRedemptionStrategy.ID; }
+    @Override public String id() { return PricingIds.PERIOD_PASS; }
     @Override public String displayName() { return "정액권"; }
 
     @Override public SeatSurchargePolicy seatSurchargePolicy() { return SeatSurchargePolicy.none(); }

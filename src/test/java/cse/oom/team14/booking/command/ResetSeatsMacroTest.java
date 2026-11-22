@@ -1,6 +1,5 @@
 package cse.oom.team14.booking.command;
 
-import cse.oom.team14.seat.model.OpenSeatFactory;
 
 import cse.oom.team14.core.command.Command;
 import cse.oom.team14.core.command.CommandListener;
@@ -14,12 +13,13 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
+import cse.oom.team14.seat.model.SeatFactories;
 
 class ResetSeatsMacroTest {
     private List<Seat> busySeats() {
-        Seat a = new OpenSeatFactory().createSeat(1, 1, 1);
-        Seat b = new OpenSeatFactory().createSeat(2, 1, 1);
-        Seat c = new OpenSeatFactory().createSeat(3, 1, 1);
+        Seat a = SeatFactories.open().createSeat(1, 1, 1);
+        Seat b = SeatFactories.open().createSeat(2, 1, 1);
+        Seat c = SeatFactories.open().createSeat(3, 1, 1);
         a.reserve();
         b.reserve(); b.checkIn();
         c.reserve(); c.checkIn(); c.goOut();
@@ -79,7 +79,7 @@ class ResetSeatsMacroTest {
     void laterChangesToTheOriginalListDoNotAffectTheCommand() {
         List<Seat> seats = busySeats();
         Command reset = SeatCommands.resetAll(seats);
-        seats.add(new OpenSeatFactory().createSeat(9, 1, 1));
+        seats.add(SeatFactories.open().createSeat(9, 1, 1));
         reset.execute();
         assertSame(EmptyState.INSTANCE, seats.get(2).getState());
         assertEquals(4, seats.size());

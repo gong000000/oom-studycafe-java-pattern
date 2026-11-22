@@ -23,33 +23,26 @@ public final class SeatLayout {
     }
 
     public static SeatLayout standard() {
-        return new SeatLayout(List.of(
-                new Slot(1, 1, 1, 4, new OpenSeatFactory()),
-                new Slot(1, 1, 5, 6, new FocusRoomSeatFactory()),
-                new Slot(1, 2, 7, 8, new StudyRoomSeatFactory()),
-                new Slot(1, 2, 9, 12, new OpenSeatFactory()),
-                new Slot(2, 1, 1, 8, new OpenSeatFactory()),
-                new Slot(2, 2, 1, 4, new StudyRoomSeatFactory()),
-                new Slot(2, 3, 1, 4, new LoungeSeatFactory()),
-                new Slot(3, 1, 1, 2, new MeetingRoomSeatFactory()),
-                new Slot(3, 1, 3, 6, new FocusRoomSeatFactory()),
-                new Slot(3, 2, 1, 8, new OpenSeatFactory()),
-                new Slot(3, 3, 1, 4, new PhoneBoothSeatFactory())));
+        return layout(SeatFactories.open(), 6);
     }
 
     public static SeatLayout exam() {
+        return layout(SeatFactories.focusRoom(), 8);
+    }
+
+    private static SeatLayout layout(SeatFactory floor2First, int thirdFirstTo) {
         return new SeatLayout(List.of(
-                new Slot(1, 1, 1, 4, new OpenSeatFactory()),
-                new Slot(1, 1, 5, 6, new FocusRoomSeatFactory()),
-                new Slot(1, 2, 7, 8, new StudyRoomSeatFactory()),
-                new Slot(1, 2, 9, 12, new OpenSeatFactory()),
-                new Slot(2, 1, 1, 8, new FocusRoomSeatFactory()),
-                new Slot(2, 2, 1, 4, new StudyRoomSeatFactory()),
-                new Slot(2, 3, 1, 4, new LoungeSeatFactory()),
-                new Slot(3, 1, 1, 2, new MeetingRoomSeatFactory()),
-                new Slot(3, 1, 3, 8, new FocusRoomSeatFactory()),
-                new Slot(3, 2, 1, 8, new OpenSeatFactory()),
-                new Slot(3, 3, 1, 4, new PhoneBoothSeatFactory())));
+                new Slot(1, 1, 1, 4, SeatFactories.open()),
+                new Slot(1, 1, 5, 6, SeatFactories.focusRoom()),
+                new Slot(1, 2, 7, 8, SeatFactories.studyRoom()),
+                new Slot(1, 2, 9, 12, SeatFactories.open()),
+                new Slot(2, 1, 1, 8, floor2First),
+                new Slot(2, 2, 1, 4, SeatFactories.studyRoom()),
+                new Slot(2, 3, 1, 4, SeatFactories.lounge()),
+                new Slot(3, 1, 1, 2, SeatFactories.meetingRoom()),
+                new Slot(3, 1, 3, thirdFirstTo, SeatFactories.focusRoom()),
+                new Slot(3, 2, 1, 8, SeatFactories.open()),
+                new Slot(3, 3, 1, 4, SeatFactories.phoneBooth())));
     }
 
     public List<Seat> build() {

@@ -1,6 +1,6 @@
 package cse.oom.team14.seat.state;
 
-import cse.oom.team14.core.state.IllegalTransition;
+import cse.oom.team14.core.state.TableTransitions;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -31,19 +31,17 @@ public abstract class AbstractSeatState implements SeatState {
 
     @Override
     public SeatState reset(SeatTransitionContext context) {
+        SeatState next = next(SeatOperation.RESET);
         context.clearReadyAfterCleanKey();
-        return SeatStates.empty();
+        return next;
     }
 
     @Override
     public boolean allows(SeatOperation operation) {
-        if (operation == null) throw new IllegalArgumentException("operation must not be null");
-        return operation == SeatOperation.RESET || transitions().containsKey(operation);
+        return TableTransitions.allows(transitions(), operation);
     }
 
     private SeatState next(SeatOperation operation) {
-        Supplier<SeatState> next = transitions().get(operation);
-        if (next == null) throw IllegalTransition.of(status().label(), operation.label());
-        return next.get();
+        return TableTransitions.next(transitions(), operation, status().label());
     }
 }

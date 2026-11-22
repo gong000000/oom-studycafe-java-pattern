@@ -11,6 +11,11 @@ public abstract class TicketTypeStrategy<T extends TicketSelection> implements P
     }
 
     @Override
+    public final Class<T> ticketType() {
+        return ticketType;
+    }
+
+    @Override
     public boolean supports(TicketSelection selection) {
         return ticketType.isInstance(selection);
     }

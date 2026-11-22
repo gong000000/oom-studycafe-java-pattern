@@ -4,6 +4,11 @@ import cse.oom.team14.booking.BookingService;
 import cse.oom.team14.booking.ReservationLocks;
 import cse.oom.team14.booking.ReservationPolicy;
 import cse.oom.team14.common.CafeConfig;
+import cse.oom.team14.notification.DueNotificationRule;
+import cse.oom.team14.notification.LowStockRule;
+import cse.oom.team14.notification.NotificationContexts;
+import cse.oom.team14.notification.NotificationRule;
+import cse.oom.team14.notification.ReservationConfirmedRule;
 import cse.oom.team14.notification.NotificationCoordinator;
 import cse.oom.team14.common.DataStore;
 import cse.oom.team14.common.DataStoreRegistry;
@@ -17,7 +22,11 @@ import cse.oom.team14.notification.NotificationSubject;
 import cse.oom.team14.order.OrderService;
 import cse.oom.team14.order.StockService;
 import cse.oom.team14.pass.PeriodPassService;
+import cse.oom.team14.payment.CardPaymentProcessor;
+import cse.oom.team14.payment.CashPaymentProcessor;
+import cse.oom.team14.payment.PaymentProcessor;
 import cse.oom.team14.payment.PaymentService;
+import cse.oom.team14.payment.PointPaymentProcessor;
 import cse.oom.team14.payment.PointChargeService;
 import cse.oom.team14.pricing.HourlyStrategy;
 import cse.oom.team14.pricing.PassRedemptionStrategy;
@@ -34,9 +43,11 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.time.Clock;
+import java.nio.file.Path;
 import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Function;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -50,7 +61,7 @@ public class StudyCafeApp {
 
     public static void main(String[] args) {
         try {
-            start();
+            start(DataStoreRegistry.instance()::open);
         } catch (IOException | RuntimeException ex) {
             LOG.log(Level.SEVERE, "스터디카페 시작 실패", ex);
             SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(null, ex.getMessage(),
@@ -58,9 +69,9 @@ public class StudyCafeApp {
         }
     }
 
-    private static void start() throws IOException {
+    private static void start(Function<Path, DataStore> storeOpener) throws IOException {
         CafeConfig config = CafeConfig.load(System::getProperty);
-        DataStore store = DataStoreRegistry.instance().open(config.dataDir());
+        DataStore store = storeOpener.apply(config.dataDir());
         SeatLayout layout = config.seatLayout();
         int lowStockThreshold = config.lowStockThreshold();
         CafeSession cafe = CafeSession.open(store, layout, config.initialStock());
@@ -73,8 +84,17 @@ public class StudyCafeApp {
         PricingStrategy periodPass = new PeriodPassStrategy(prices);
         PricingService pricing = new PricingService(List.of(hourly, periodPass, new PassRedemptionStrategy()));
         NotificationSubject subject = new NotificationSubject();
-        NotificationCoordinator notifications = new NotificationCoordinator(cafe, subject, clock,
-                new NotificationService(zone), new StockLedger(lowStockThreshold));
+        NotificationService notificationService = new NotificationService(zone);
+        StockLedger stockLedger = new StockLedger(lowStockThreshold);
+        NotificationRule dueRule = new DueNotificationRule(notificationService);
+        List<NotificationRule> notificationRules = List.of(
+                new ReservationConfirmedRule(notificationService),
+                new LowStockRule(stockLedger),
+                dueRule);
+        NotificationCoordinator notifications = new NotificationCoordinator(cafe.notificationStore(),
+                () -> NotificationContexts.capture(cafe.reservations().all(), cafe.seats(),
+                        cafe.stock(), cafe::hasNotification),
+                subject, clock, notificationRules, dueRule);
         CommandManager commands = CommandManager.withCommit(notifications::beginCommand);
         commands.addListener(new CommandFileLogger(store));
         ReservationPolicy reservationPolicy = new ReservationPolicy(cafe.reservations(), clock);
@@ -83,12 +103,14 @@ public class StudyCafeApp {
         OrderService orders = new OrderService(cafe.orders(), commands, cafe.inventory(), lowStockThreshold);
         StockService stock = new StockService(cafe.inventory(), commands);
         MemberService memberService = new MemberService(cafe.members());
+        List<PaymentProcessor> paymentProcessors = List.of(
+                new CardPaymentProcessor(), new CashPaymentProcessor(), new PointPaymentProcessor());
         PaymentService payments = new PaymentService(cafe.reservations(), cafe.orders(), cafe.paymentBook(),
-                cafe.members(), commands, clock, zone);
+                cafe.members(), commands, clock, zone, paymentProcessors);
         PeriodPassService periodPasses = new PeriodPassService(cafe.periodPassBook(), payments, prices, commands, clock);
         PointChargeService pointCharges = new PointChargeService(payments, commands);
         SalesService sales = new SalesService(cafe.paymentBook(), cafe.orders(), cafe.reservations(),
-                cafe.seats(), zone);
+                cafe.building(), zone);
 
         SwingUtilities.invokeLater(() -> {
             StudyCafeFrame frame = new StudyCafeFrame(

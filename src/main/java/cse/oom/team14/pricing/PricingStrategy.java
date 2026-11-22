@@ -8,6 +8,10 @@ public interface PricingStrategy {
 
     boolean supports(TicketSelection selection);
 
+    default Class<? extends TicketSelection> ticketType() {
+        return null;
+    }
+
     PricingQuote calculate(PricingRequest request);
 
     default SeatSurchargePolicy seatSurchargePolicy() {

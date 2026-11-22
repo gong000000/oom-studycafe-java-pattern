@@ -7,16 +7,19 @@ import cse.oom.team14.member.model.Member;
 import cse.oom.team14.member.model.MemberRegistry;
 import cse.oom.team14.order.model.OrderBook;
 import cse.oom.team14.pass.PeriodPass;
+import cse.oom.team14.payment.CardPaymentProcessor;
+import cse.oom.team14.payment.CashPaymentProcessor;
 import cse.oom.team14.payment.PaymentBook;
 import cse.oom.team14.payment.PaymentMethod;
 import cse.oom.team14.payment.PaymentService;
+import cse.oom.team14.payment.PointPaymentProcessor;
 import cse.oom.team14.pricing.PassRedemptionStrategy;
+import cse.oom.team14.pricing.PricingIds;
 import cse.oom.team14.pricing.PricingQuote;
 import cse.oom.team14.pricing.StandardPriceList;
 import cse.oom.team14.pricing.TicketSelection;
 import cse.oom.team14.pricing.TimeRange;
 import cse.oom.team14.reservation.model.ReservationBook;
-import cse.oom.team14.seat.model.OpenSeatFactory;
 import cse.oom.team14.seat.model.Seat;
 import java.time.Clock;
 import java.time.Instant;
@@ -25,6 +28,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
+import cse.oom.team14.seat.model.SeatFactories;
 
 class PeriodPassServiceTest {
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
@@ -46,11 +50,12 @@ class PeriodPassServiceTest {
     @BeforeEach
     void setUp() {
         members.register(member);
-        paymentService = new PaymentService(reservations, orders, payments, members, commands, CLOCK, SEOUL);
+        paymentService = new PaymentService(reservations, orders, payments, members, commands, CLOCK, SEOUL,
+                List.of(new CardPaymentProcessor(), new CashPaymentProcessor(), new PointPaymentProcessor()));
         passService = new PeriodPassService(passBook, paymentService, StandardPriceList.standard(), commands, CLOCK);
         booking = new BookingService(request -> {
             if (request.selection() instanceof TicketSelection.PassRedemption) {
-                return PricingQuote.of(PassRedemptionStrategy.ID, PassRedemptionStrategy.DISPLAY_NAME, 0, request);
+                return PricingQuote.of(PricingIds.PASS_REDEMPTION, PassRedemptionStrategy.DISPLAY_NAME, 0, request);
             }
             return PricingQuote.of("HOURLY", "시간제", 3_000, request);
         }, commands, reservations, CLOCK, new ReservationPolicy(reservations, CLOCK), passBook);
@@ -86,7 +91,7 @@ class PeriodPassServiceTest {
     @Test
     void reservationUsesOnePassUseAndCancelRestoresIt() {
         PeriodPass pass = passService.purchase(member, 4, PaymentMethod.CARD);
-        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
+        Seat seat = SeatFactories.open().createSeat(1, 1, 1);
         TimeRange period = new TimeRange(NOW.plusSeconds(3_600), NOW.plusSeconds(10_800));
         TicketSelection.PeriodPass selection = new TicketSelection.PeriodPass(pass.id(), 4, period);
 
@@ -106,7 +111,7 @@ class PeriodPassServiceTest {
 
     @Test
     void reservationWithoutPassIsRejected() {
-        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
+        Seat seat = SeatFactories.open().createSeat(1, 1, 1);
         TimeRange period = new TimeRange(NOW.plusSeconds(3_600), NOW.plusSeconds(10_800));
         TicketSelection.PeriodPass selection = new TicketSelection.PeriodPass("missing", 4, period);
 
@@ -118,8 +123,8 @@ class PeriodPassServiceTest {
     @Test
     void resetSeatsRestoresEveryPassUsage() {
         PeriodPass pass = passService.purchase(member, 4, PaymentMethod.CARD);
-        Seat first = new OpenSeatFactory().createSeat(1, 1, 1);
-        Seat second = new OpenSeatFactory().createSeat(2, 1, 1);
+        Seat first = SeatFactories.open().createSeat(1, 1, 1);
+        Seat second = SeatFactories.open().createSeat(2, 1, 1);
         TimeRange period = new TimeRange(NOW.plusSeconds(3_600), NOW.plusSeconds(10_800));
         booking.reserve("m1", first, period, new TicketSelection.PeriodPass(pass.id(), 4, period));
         booking.reserve("m1", second, period, new TicketSelection.PeriodPass(pass.id(), 4, period));

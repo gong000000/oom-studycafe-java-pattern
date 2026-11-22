@@ -31,6 +31,18 @@ class SeatCompositeTest {
     }
 
     @Test
+    void childrenAreReadableThroughTheComponentContract() {
+        Building building = standardBuilding();
+
+        assertEquals(3, building.children().size());
+        assertEquals(building.getFloors(), building.children());
+        assertEquals(2, building.getFloors().get(0).children().size());
+        assertEquals(building.getFloors().get(0).getZones(), building.getFloors().get(0).children());
+        assertEquals(6, building.getFloors().get(0).getZones().get(0).children().size());
+        assertTrue(building.getFloors().get(0).getZones().get(0).children().stream().allMatch(Seat.class::isInstance));
+    }
+
+    @Test
     void rootAggregatesSeatCountsRecursively() {
         Building building = standardBuilding();
 
@@ -119,8 +131,22 @@ class SeatCompositeTest {
     }
 
     @Test
+    void uniformQueriesWorkForLeavesAndEveryCompositeLevel() {
+        Building building = standardBuilding();
+        Floor floor = building.getFloors().get(0);
+        Zone zone = floor.getZones().get(0);
+
+        assertEquals(6, zone.count(SeatStatus.EMPTY));
+        assertEquals(12, floor.count(SeatStatus.EMPTY));
+        assertEquals(46, building.count(SeatStatus.EMPTY));
+        assertTrue(zone.seatsMatching(seat -> seat.getSeatNumber() > 10).isEmpty());
+        assertEquals(2, floor.getZones().get(1).seatsMatching(seat -> seat.getSeatNumber() >= 11).size());
+        assertEquals(46, building.seatsMatching(seat -> true).size());
+    }
+
+    @Test
     void aSeatIsALeafThatAnswersTheSameQuestions() {
-        Seat seat = new FocusRoomSeatFactory().createSeat(5, 1, 1);
+        Seat seat = SeatFactories.focusRoom().createSeat(5, 1, 1);
 
         assertEquals(1, seat.seatCount());
         assertEquals(List.of(seat), seat.seats());
@@ -184,7 +210,7 @@ class SeatCompositeTest {
     void groupsRejectMembersThatBelongElsewhere() {
         Zone zone = new Zone(1, 1);
         Floor floor = new Floor(1);
-        Seat otherZoneSeat = new OpenSeatFactory().createSeat(1, 1, 2);
+        Seat otherZoneSeat = SeatFactories.open().createSeat(1, 1, 2);
 
         assertThrows(IllegalArgumentException.class, () -> zone.add(otherZoneSeat));
         assertThrows(IllegalArgumentException.class, () -> floor.add(new Zone(2, 1)));
@@ -198,8 +224,8 @@ class SeatCompositeTest {
 
     @Test
     void groupsRejectDuplicateMembers() {
-        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
-        Seat sameNumber = new OpenSeatFactory().createSeat(1, 1, 1);
+        Seat seat = SeatFactories.open().createSeat(1, 1, 1);
+        Seat sameNumber = SeatFactories.open().createSeat(1, 1, 1);
         Zone zone = new Zone(1, 1);
         zone.add(seat);
         Floor floor = new Floor(1);
@@ -218,7 +244,7 @@ class SeatCompositeTest {
 
     @Test
     void buildingFromRejectsAListThatRepeatsASeat() {
-        Seat seat = new OpenSeatFactory().createSeat(1, 1, 1);
+        Seat seat = SeatFactories.open().createSeat(1, 1, 1);
 
         assertThrows(IllegalArgumentException.class, () -> Building.from(List.of(seat, seat)));
     }
@@ -226,10 +252,10 @@ class SeatCompositeTest {
     @Test
     void aRejectedDuplicateLeavesTheTreeUnchanged() {
         Zone zone = new Zone(1, 1);
-        zone.add(new OpenSeatFactory().createSeat(1, 1, 1));
-        zone.add(new OpenSeatFactory().createSeat(2, 1, 1));
+        zone.add(SeatFactories.open().createSeat(1, 1, 1));
+        zone.add(SeatFactories.open().createSeat(2, 1, 1));
 
-        assertThrows(IllegalArgumentException.class, () -> zone.add(new OpenSeatFactory().createSeat(2, 1, 1)));
+        assertThrows(IllegalArgumentException.class, () -> zone.add(SeatFactories.open().createSeat(2, 1, 1)));
 
         assertEquals(2, zone.seatCount());
         assertEquals(List.of(1, 2), zone.seats().stream().map(Seat::getSeatNumber).toList());

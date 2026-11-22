@@ -93,7 +93,7 @@ public final class BookingService {
             try {
                 passes.requireActive(memberId, requested.weeks(), clock.instant(), period);
                 return pricing.quote(new PricingRequest(period, seat.getSeatKey(),
-                        new TicketSelection.PassRedemption(requested.passId(), requested.weeks()),
+                        new TicketSelection.PassRedemption(),
                         seat.getSurchargeWon()));
             } catch (IllegalStateException ignored) {
                 return quote(seat, period, selection);
@@ -126,18 +126,19 @@ public final class BookingService {
         if (selection instanceof TicketSelection.PeriodPass requested) {
             PeriodPass pass = passes.requireActive(memberId, requested.weeks(), clock.instant(), period);
             PricingQuote redemption = pricing.quote(new PricingRequest(period, seat.getSeatKey(),
-                    new TicketSelection.PassRedemption(requested.passId(), requested.weeks()),
+                    new TicketSelection.PassRedemption(),
                     seat.getSurchargeWon()));
             Reservation reservation = new Reservation(memberId, seat.getSeatKey(), period, redemption.charge());
             Command passUse = new UsePeriodPassCommand(passes, pass.id(), reservation.id(), clock.instant());
-            commands.execute(BookingCommands.reserve(seat, book, reservation, guard, passUse,
-                    historyCommand(reservation, ReservationAction.RESERVED)));
+            commands.execute(BookingCommands.reserve(seat, book, reservation, guard,
+                    Optional.of(passUse),
+                    Optional.of(historyCommand(reservation, ReservationAction.RESERVED))));
             return reservation;
         }
         PricingQuote quote = quote(seat, period, selection);
         Reservation reservation = new Reservation(memberId, seat.getSeatKey(), period, quote.charge());
-        commands.execute(BookingCommands.reserve(seat, book, reservation, guard,
-                null, historyCommand(reservation, ReservationAction.RESERVED)));
+        commands.execute(BookingCommands.reserve(seat, book, reservation, guard, Optional.empty(),
+                Optional.of(historyCommand(reservation, ReservationAction.RESERVED))));
         return reservation;
     }
 
@@ -149,30 +150,29 @@ public final class BookingService {
     }
 
     void cancel(Seat seat) {
-        commands.execute(BookingCommands.cancel(seat, book, CommandGuard.NONE));
+        commands.execute(BookingCommands.cancel(seat, book, CommandGuard.NONE,
+                Optional.empty(), Optional.empty()));
     }
 
     public void cancel(String memberId, Seat seat) {
         locks.withLock(seat.getSeatKey(), () -> {
             Reservation reservation = policy.requireOwned(memberId, seat);
             CommandGuard guard = policy.forCancel(seat, reservation);
-            Command passRestore = passes.usageFor(reservation.id()).isPresent()
-                    ? new RestorePeriodPassCommand(passes, reservation.id()) : null;
+            Optional<Command> passRestore = passes.usageFor(reservation.id())
+                    .map(value -> (Command) new RestorePeriodPassCommand(passes, reservation.id()));
             commands.execute(BookingCommands.cancel(seat, book, guard, passRestore,
-                    historyCommand(reservation, ReservationAction.CANCELED)));
+                    Optional.of(historyCommand(reservation, ReservationAction.CANCELED))));
         });
     }
 
     public void cancelAsAdmin(Seat seat) {
         locks.withLock(seat.getSeatKey(), () -> {
             Optional<Reservation> reservation = find(seat);
-            Command passRestore = reservation
+            Optional<Command> passRestore = reservation
                     .filter(value -> passes.usageFor(value.id()).isPresent())
-                    .map(value -> (Command) new RestorePeriodPassCommand(passes, value.id()))
-                    .orElse(null);
-            Command historyEntry = reservation
-                    .map(value -> historyCommand(value, ReservationAction.CANCELED))
-                    .orElse(null);
+                    .map(value -> (Command) new RestorePeriodPassCommand(passes, value.id()));
+            Optional<Command> historyEntry = reservation
+                    .map(value -> historyCommand(value, ReservationAction.CANCELED));
             commands.execute(BookingCommands.cancelAsAdmin(seat, book, reservation,
                     policy.forAdminCancel(reservation), passRestore, historyEntry));
         });
@@ -201,7 +201,7 @@ public final class BookingService {
     public void checkOut(String memberId, Seat seat) {
         Reservation reservation = policy.requireOwned(memberId, seat);
         commands.execute(BookingCommands.checkOut(seat, book,
-                historyCommand(reservation, ReservationAction.CHECKED_OUT)));
+                Optional.of(historyCommand(reservation, ReservationAction.CHECKED_OUT))));
     }
 
     public void extend(String memberId, Seat seat, int minutes) {
@@ -222,23 +222,22 @@ public final class BookingService {
             Reservation updated = new Reservation(current.memberId(), current.seatKey(), extended,
                     current.charge(), current.id());
             commands.execute(BookingCommands.extend(book, current, updated, guard,
-                    historyCommand(updated, ReservationAction.EXTENDED)));
+                    Optional.of(historyCommand(updated, ReservationAction.EXTENDED))));
         });
     }
 
     void goOut(Seat seat)    { commands.execute(BookingCommands.goOut(seat)); }
     void back(Seat seat)     { commands.execute(BookingCommands.back(seat)); }
     void checkOut(Seat seat) {
-        Command historyEntry = book.find(seat.getSeatKey())
-                .map(value -> historyCommand(value, ReservationAction.CHECKED_OUT))
-                .orElse(null);
+        Optional<Command> historyEntry = book.find(seat.getSeatKey())
+                .map(value -> historyCommand(value, ReservationAction.CHECKED_OUT));
         commands.execute(BookingCommands.checkOut(seat, book, historyEntry));
     }
     public void clean(Seat seat)    { commands.execute(BookingCommands.clean(seat)); }
 
     public void resetSeats(List<Seat> seats) {
         commands.execute(BookingCommands.resetSeats(seats, book,
-                new RestoreAllPeriodPassUsagesCommand(passes)));
+                Optional.of(new RestoreAllPeriodPassUsagesCommand(passes))));
     }
 
     public Optional<Reservation> find(Seat seat) {

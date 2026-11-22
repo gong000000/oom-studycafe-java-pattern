@@ -40,7 +40,8 @@ class PaymentServiceTest {
                 new TimeRange(START, START.plusSeconds(7_200)), new Charge("HOURLY", "시간제", 3_000)));
         orders.add(new Order(1, "m1", "회원", Drink.LATTE, 2));
         service = new PaymentService(reservations, orders, payments, members, commands,
-                Clock.fixed(START, SEOUL), SEOUL);
+                Clock.fixed(START, SEOUL), SEOUL,
+                List.of(new CardPaymentProcessor(), new CashPaymentProcessor(), new PointPaymentProcessor()));
     }
 
     @Test

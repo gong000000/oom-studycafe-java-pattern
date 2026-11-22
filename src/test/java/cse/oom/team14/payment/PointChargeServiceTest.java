@@ -59,7 +59,7 @@ class PointChargeServiceTest {
 
     @Test
     void pointChargeRefundDeductsPointsAndRespectsRemainingAmount() {
-        Payment payment = service.purchase(member, 10_000, PaymentMethod.CASH);
+        Payment payment = service.purchase(member, 10_000, PaymentMethod.CASH, 10_000);
 
         paymentService.refund(admin, payment, 4_000, "부분 취소");
         assertEquals(16_000, member.getPointBalanceWon());

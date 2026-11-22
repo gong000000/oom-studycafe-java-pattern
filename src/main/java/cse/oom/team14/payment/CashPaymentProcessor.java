@@ -14,6 +14,14 @@ public final class CashPaymentProcessor implements PaymentProcessor {
     }
 
     @Override
+    public void pay(Member member, long amountWon, long cashReceivedWon) {
+        requireAmount(amountWon);
+        if (cashReceivedWon < amountWon) {
+            throw new IllegalStateException("받은 현금이 결제 금액보다 부족합니다.");
+        }
+    }
+
+    @Override
     public void refund(Member member, long amountWon) {
         requireAmount(amountWon);
     }

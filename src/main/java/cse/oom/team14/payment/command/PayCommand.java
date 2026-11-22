@@ -16,6 +16,7 @@ public final class PayCommand extends AbstractCommand {
     private final Member member;
     private final Bill bill;
     private final Payment payment;
+    private final long cashReceivedWon;
 
     public PayCommand(PaymentBook payments, PaymentProcessor processor, Member member,
                       Bill bill, PaymentMethod method, Instant paidAt) {
@@ -26,6 +27,11 @@ public final class PayCommand extends AbstractCommand {
 
     public PayCommand(PaymentBook payments, PaymentProcessor processor, Member member,
                       Bill bill, Payment payment) {
+        this(payments, processor, member, bill, payment, 0);
+    }
+
+    public PayCommand(PaymentBook payments, PaymentProcessor processor, Member member,
+                      Bill bill, Payment payment, long cashReceivedWon) {
         if (payments == null) throw new IllegalArgumentException("결제 저장소가 필요합니다.");
         if (processor == null) throw new IllegalArgumentException("결제 처리기가 필요합니다.");
         if (member == null) throw new IllegalArgumentException("회원이 필요합니다.");
@@ -41,6 +47,7 @@ public final class PayCommand extends AbstractCommand {
         this.member = member;
         this.bill = bill;
         this.payment = payment;
+        this.cashReceivedWon = cashReceivedWon;
     }
 
     public Payment payment() {
@@ -64,7 +71,7 @@ public final class PayCommand extends AbstractCommand {
     protected void doExecute() {
         boolean paid = false;
         try {
-            processor.pay(member, payment.amountWon());
+            processor.pay(member, payment.amountWon(), cashReceivedWon);
             paid = true;
             payments.add(payment);
         } catch (RuntimeException failure) {

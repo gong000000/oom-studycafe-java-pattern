@@ -10,8 +10,8 @@
 
 저장은 `OperationalSnapshot` 단위로 `data/generation-*`에 원자 기록된다. 좌석은 추상 Product `Seat`와 `OpenSeat`·`FocusRoomSeat`·`StudyRoomSeat`·`MeetingRoomSeat`·`LoungeSeat`·`PhoneBoothSeat` ConcreteProduct로 저장된다. 결제·환불·정액권·정액권 사용 이력·예약 이력도 같은 스냅샷에 포함되며, 이전 저장본에 없는 파일은 빈 목록으로 읽는다.
 
-- Java 파일: main 210개, test 58개
-- 테스트: `mvn clean test` 기준 366개 통과
+- Java 파일: main 210개, test 61개
+- 테스트: `mvn clean test` 기준 392개 통과
 - 소스 주석: 0줄
 
 ## 주요 기능
@@ -53,6 +53,8 @@
 | Singleton | 좌석·주문 상태 10종은 private 생성자 + `public static final INSTANCE` + `readResolve()`를 갖춘 무상태 싱글턴이다. `*SeatFactory` 6종은 상태를 가지지 않아 싱글턴으로 공유하지 않고 필요할 때 생성해 쓴다. `DataStoreRegistry`는 `instance()`로 프로세스 단일 인스턴스를 보장해 경로별 `DataStore`와 락 캐시를 공유한다. `Recipient.Admin`은 enum 싱글턴이다. 동시에 같은 경로를 열어도 같은 Store와 락을 받는지 테스트로 고정했다. `CommandManager`·`CafeSession` 같은 상태 보유 객체는 싱글턴으로 만들지 않고 `StudyCafeApp`에서 주입한다 |
 
 결제 수단 선택은 `payment.PaymentProcessor` 전략(CARD·CASH·POINT)으로 분리했고, 결제·환불 실행은 `PayCommand`·`RefundCommand`로 Command 흐름에 연결했다. 매출 통계는 `sales.SalesService`가 결제·환불·예약·주문을 읽어 일별·월별 매출과 좌석 이용률을 계산하며, 결제/환불 스냅샷과 함께 저장된다. 정액권은 `pass.PeriodPassBook`이 구매·등록·잔여 횟수 차감·복원을 담당하고, 포인트 충전은 `payment.PointChargeService`가 `AddPointsCommand`와 결제 Command를 묶어 처리한다. 이용 옵션은 `option.OrderOption` 합산으로 요금을 계산하고, 동시 예약은 `booking.ReservationLocks`가 좌석별로 직렬화한다.
+
+현금 결제는 `PaymentPanel`에서 받은 현금을 입력받아 이용료 결제·정액권 구매·포인트 충전에 전달한다. `CashPaymentProcessor`는 청구 금액보다 수령액이 적으면 결제를 거부하며, 초과 수령해도 결제 기록에는 청구 금액만 저장한다. 현금 입력란은 현금 결제에서만 활성화하고, 빈칸·숫자가 아닌 입력은 거부한다. 결제 실패나 같은 결제 수단 재선택 시 입력값을 유지하고, 결제 성공·결제 수단 변경·회원 변경 시 초기화한다.
 
 카페 운영 프리셋(평상시·시험기간)은 패턴으로 포장하지 않고 `common.CafeSetup` record와 `common.CafeSetups` 레지스트리로 관리한다. `CafeConfig.load(...)`가 `-Dstudycafe.setup` 값을 받아 좌석 배치·요금표·초기 재고·할인 정책 목록을 한 번에 고르며, 설정은 `StudyCafeApp` 조립 지점에서 생성해 생성자 주입한다.
 

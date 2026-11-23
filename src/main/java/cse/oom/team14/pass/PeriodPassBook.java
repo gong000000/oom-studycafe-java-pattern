@@ -71,11 +71,15 @@ public final class PeriodPassBook implements Serializable {
                 .toList();
     }
 
-    public PeriodPass requireActive(String memberId, int weeks, Instant at, TimeRange period) {
+    public Optional<PeriodPass> findActive(String memberId, int weeks, Instant at, TimeRange period) {
         return activePasses(memberId, at).stream()
                 .filter(pass -> pass.weeks() == weeks)
                 .filter(pass -> pass.covers(period))
-                .findFirst()
+                .findFirst();
+    }
+
+    public PeriodPass requireActive(String memberId, int weeks, Instant at, TimeRange period) {
+        return findActive(memberId, weeks, at, period)
                 .orElseThrow(() -> new IllegalStateException(
                         "사용 가능한 " + weeks + "주 정액권이 없습니다. 먼저 정액권을 구매하세요."));
     }

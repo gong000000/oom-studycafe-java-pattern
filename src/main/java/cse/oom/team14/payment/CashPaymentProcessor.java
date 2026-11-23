@@ -9,12 +9,21 @@ public final class CashPaymentProcessor implements PaymentProcessor {
     }
 
     @Override
-    public void pay(Member member, long amountWon) {
-        requireAmount(amountWon);
+    public void pay(Member member, PaymentRequest request) {
+        if (request == null) throw new IllegalArgumentException("결제 요청이 필요합니다.");
+        requireAmount(request.amountWon());
+        if (request.cashReceivedWon() < request.amountWon()) {
+            throw new IllegalStateException("받은 현금이 결제 금액보다 부족합니다.");
+        }
     }
 
     @Override
     public void refund(Member member, long amountWon) {
+        requireAmount(amountWon);
+    }
+
+    @Override
+    public void restore(Member member, long amountWon) {
         requireAmount(amountWon);
     }
 

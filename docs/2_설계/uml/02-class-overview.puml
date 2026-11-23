@@ -1,0 +1,85 @@
+@startuml
+skinparam classAttributeIconSize 0
+package "UI" {
+  class StudyCafeFrame
+  class SessionSubscription
+  class SeatBoardPanel
+  class OrderPanel
+  class PaymentPanel
+  class HistoryPanel
+  class SalesPanel
+  class CafeUiServices
+}
+package "Application" {
+  class BookingService
+  class TicketResolver
+  class OrderService
+  class PaymentService
+  class BillCalculator
+  interface BillQuoter
+  class PeriodPassService
+  class PointChargeService
+  class SalesService
+  class StockService
+  class MemberService
+}
+package "Command Core" {
+  class CommandManager
+  class CommandTransaction
+  class MacroCommand
+  class CommandChain
+  class CommandAction
+  class TimeGuardedCommand
+}
+package "Domain" {
+  class Seat
+  class Building
+  class Reservation
+  class Order
+  class Payment
+  class PeriodPass
+  class Member
+}
+package "Pattern" {
+  interface SeatFactory
+  interface SeatState
+  interface PricingStrategy
+  class PricingDecorator
+  class DiscountDecorator
+  interface PaymentProcessor
+  class PaymentRequest
+  class NotificationSubject
+  class NotificationCoordinator
+}
+package "Infrastructure" {
+  class CafeSession
+  class DataStoreRegistry
+  class FileDataStore
+  class OperationalSnapshot
+}
+StudyCafeFrame --> CafeUiServices
+CafeUiServices --> BookingService
+CafeUiServices --> OrderService
+CafeUiServices --> PaymentService
+CafeUiServices --> SalesService
+BookingService --> CommandManager
+BookingService --> TicketResolver
+OrderService --> CommandManager
+PaymentService --> CommandManager
+PaymentService --> BillQuoter
+BillCalculator ..|> BillQuoter
+PaymentService --> PaymentProcessor
+PaymentProcessor ..> PaymentRequest
+BookingService --> Seat
+BookingService --> Reservation
+OrderService --> Order
+PaymentService --> Payment
+BookingService --> PricingStrategy
+PricingStrategy <|.. PricingDecorator
+PricingDecorator <|-- DiscountDecorator
+OrderService --> SeatFactory
+CafeSession --> DataStoreRegistry
+DataStoreRegistry --> FileDataStore
+CafeSession --> OperationalSnapshot
+NotificationCoordinator --> NotificationSubject
+@enduml

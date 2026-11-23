@@ -1,0 +1,48 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor #DEEAF6
+  BorderColor #2E75B6
+}
+actor "회원" as Member
+actor "관리자" as Admin
+actor "시스템 스케줄러" as Scheduler
+
+rectangle "스터디카페 관리 시스템" {
+  usecase "좌석 조회" as UC01
+  usecase "좌석 예약" as UC02
+  usecase "예약 취소·연장" as UC03
+  usecase "입실·퇴실·외출·복귀" as UC04
+  usecase "음료 주문·취소" as UC05
+  usecase "결제·환불" as UC06
+  usecase "정액권 구매·사용" as UC07
+  usecase "포인트 충전" as UC08
+  usecase "예약·결제 내역" as UC09
+  usecase "알림 조회·삭제" as UC10
+  usecase "로그인·회원가입" as UC11
+  usecase "전체 예약 조회" as UC12
+  usecase "강제 취소·연장" as UC13
+  usecase "재고 조정" as UC14
+  usecase "매출 조회" as UC15
+  usecase "저장·복원" as UC16
+  usecase "자동 알림" as UC17
+}
+Member --> UC01
+Member --> UC02
+Member --> UC03
+Member --> UC04
+Member --> UC05
+Member --> UC06
+Member --> UC07
+Member --> UC08
+Member --> UC09
+Member --> UC10
+Admin --> UC11
+Admin --> UC12
+Admin --> UC13
+Admin --> UC14
+Admin --> UC15
+Scheduler --> UC16
+Scheduler --> UC17
+@enduml

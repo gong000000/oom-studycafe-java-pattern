@@ -1,17 +1,25 @@
 package cse.oom.team14.core.command;
 
+import cse.oom.team14.core.persistence.CommitPhase;
+
 public enum CommandAction {
-    EXECUTE("실행"),
-    UNDO("되돌리기"),
-    REDO("다시 실행");
+    EXECUTE("실행", CommitPhase.EXECUTE),
+    UNDO("되돌리기", CommitPhase.UNDO),
+    REDO("다시 실행", CommitPhase.REDO);
 
     private final String label;
+    private final CommitPhase phase;
 
-    CommandAction(String label) {
+    CommandAction(String label, CommitPhase phase) {
         this.label = label;
+        this.phase = phase;
     }
 
     public String label() {
         return label;
+    }
+
+    public CommitPhase phase() {
+        return phase;
     }
 }

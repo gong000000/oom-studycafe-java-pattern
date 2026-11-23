@@ -1,0 +1,25 @@
+@startuml
+actor 회원
+participant StudyCafeFrame
+participant BookingService
+participant ReservationPolicy
+participant PricingService
+participant CommandManager
+participant "Booking Macro" as Macro
+participant "Seat / Book" as Domain
+participant CafeSession
+participant Notification
+회원 -> StudyCafeFrame: 좌석·시간·이용권 선택
+StudyCafeFrame -> BookingService: reserve(memberId, seat, period, ticket)
+BookingService -> ReservationPolicy: forReserve(period)
+ReservationPolicy --> BookingService: CommandGuard
+BookingService -> PricingService: quote(...)
+PricingService --> BookingService: PricingQuote
+BookingService -> CommandManager: execute(MacroCommand)
+CommandManager -> Macro: validate + execute
+Macro -> Domain: seat.reserve / put / history
+CommandManager -> CafeSession: save snapshot
+CafeSession -> Notification: commit rules
+Notification --> StudyCafeFrame: publish + refreshAll
+note over Macro: 실패 시 이미 실행한 part를 역순 undo
+@enduml

@@ -1,0 +1,19 @@
+@startuml
+actor 회원
+participant PeriodPassService
+participant PaymentService
+participant PeriodPassBook
+participant BookingService
+participant PassRedemptionStrategy
+participant CommandManager
+participant UsePassCommand
+회원 -> PeriodPassService: purchase(member, weeks, method, cashReceived)
+PeriodPassService -> PaymentService: 정액권 가격 결제·현금 검증
+PeriodPassService -> PeriodPassBook: register(pass)
+회원 -> BookingService: reserve(..., PeriodPass)
+BookingService -> PeriodPassBook: requireActive(...)
+BookingService -> PassRedemptionStrategy: quote(PassRedemption)
+BookingService -> CommandManager: execute(MacroCommand)
+CommandManager -> UsePassCommand: execute
+UsePassCommand -> PeriodPassBook: use(passId, reservationId)
+@enduml

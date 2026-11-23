@@ -4,7 +4,6 @@ import cse.oom.team14.booking.command.BookingCommands;
 import cse.oom.team14.core.command.Command;
 import cse.oom.team14.core.command.CommandGuard;
 import cse.oom.team14.core.command.CommandExecutor;
-import cse.oom.team14.pass.PeriodPass;
 import cse.oom.team14.pass.PeriodPassBook;
 import cse.oom.team14.pass.command.RestoreAllPeriodPassUsagesCommand;
 import cse.oom.team14.pass.command.RestorePeriodPassCommand;
@@ -37,21 +36,7 @@ public final class BookingService {
     private final PeriodPassBook passes;
     private final ReservationLocks locks;
     private final ReservationHistoryBook history;
-
-    public BookingService(PriceQuoter pricing, CommandExecutor commands, ReservationBook book, Clock clock,
-                          ReservationPolicy policy) {
-        this(pricing, commands, book, clock, policy, new PeriodPassBook());
-    }
-
-    public BookingService(PriceQuoter pricing, CommandExecutor commands, ReservationBook book, Clock clock,
-                          ReservationPolicy policy, PeriodPassBook passes) {
-        this(pricing, commands, book, clock, policy, passes, new ReservationLocks());
-    }
-
-    public BookingService(PriceQuoter pricing, CommandExecutor commands, ReservationBook book, Clock clock,
-                          ReservationPolicy policy, PeriodPassBook passes, ReservationLocks locks) {
-        this(pricing, commands, book, clock, policy, passes, locks, new ReservationHistoryBook());
-    }
+    private final TicketResolver tickets;
 
     public BookingService(PriceQuoter pricing, CommandExecutor commands, ReservationBook book, Clock clock,
                           ReservationPolicy policy, PeriodPassBook passes, ReservationLocks locks,
@@ -72,6 +57,7 @@ public final class BookingService {
         this.passes = passes;
         this.locks = locks;
         this.history = history;
+        this.tickets = new TicketResolver(passes, clock);
     }
 
     public TimeRange periodOf(int hours) {
@@ -89,17 +75,9 @@ public final class BookingService {
     }
 
     public PricingQuote quote(String memberId, Seat seat, TimeRange period, TicketSelection selection) {
-        if (selection instanceof TicketSelection.PeriodPass requested && memberId != null) {
-            try {
-                passes.requireActive(memberId, requested.weeks(), clock.instant(), period);
-                return pricing.quote(new PricingRequest(period, seat.getSeatKey(),
-                        new TicketSelection.PassRedemption(),
-                        seat.getSurchargeWon()));
-            } catch (IllegalStateException ignored) {
-                return quote(seat, period, selection);
-            }
-        }
-        return quote(seat, period, selection);
+        TicketResolver.Resolved resolved = tickets.resolveForQuote(memberId, selection, period);
+        return pricing.quote(new PricingRequest(period, seat.getSeatKey(),
+                resolved.forPricing(), seat.getSurchargeWon()));
     }
 
     public Reservation reserve(String memberId, Seat seat, int hours, TicketSelection selection) {
@@ -123,21 +101,13 @@ public final class BookingService {
                                                 TicketSelection selection) {
         seat.validateReservationMinutes(ChronoUnit.MINUTES.between(period.start(), period.end()));
         CommandGuard guard = policy.forReserve(period);
-        if (selection instanceof TicketSelection.PeriodPass requested) {
-            PeriodPass pass = passes.requireActive(memberId, requested.weeks(), clock.instant(), period);
-            PricingQuote redemption = pricing.quote(new PricingRequest(period, seat.getSeatKey(),
-                    new TicketSelection.PassRedemption(),
-                    seat.getSurchargeWon()));
-            Reservation reservation = new Reservation(memberId, seat.getSeatKey(), period, redemption.charge());
-            Command passUse = new UsePeriodPassCommand(passes, pass.id(), reservation.id(), clock.instant());
-            commands.execute(BookingCommands.reserve(seat, book, reservation, guard,
-                    Optional.of(passUse),
-                    Optional.of(historyCommand(reservation, ReservationAction.RESERVED))));
-            return reservation;
-        }
-        PricingQuote quote = quote(seat, period, selection);
+        TicketResolver.Resolved resolved = tickets.resolveForReserve(memberId, selection, period);
+        PricingQuote quote = pricing.quote(new PricingRequest(period, seat.getSeatKey(),
+                resolved.forPricing(), seat.getSurchargeWon()));
         Reservation reservation = new Reservation(memberId, seat.getSeatKey(), period, quote.charge());
-        commands.execute(BookingCommands.reserve(seat, book, reservation, guard, Optional.empty(),
+        Optional<Command> passUse = resolved.redeemedPass()
+                .map(pass -> new UsePeriodPassCommand(passes, pass.id(), reservation.id(), clock.instant()));
+        commands.execute(BookingCommands.reserve(seat, book, reservation, guard, passUse,
                 Optional.of(historyCommand(reservation, ReservationAction.RESERVED))));
         return reservation;
     }
@@ -145,7 +115,7 @@ public final class BookingService {
     private Command historyCommand(Reservation reservation, ReservationAction action) {
         ReservationHistoryEntry entry = new ReservationHistoryEntry(UUID.randomUUID().toString(),
                 reservation.memberId(), reservation.seatKey(), reservation.period(),
-                reservation.seatFeeWon(), reservation.policyName(), action, clock.instant());
+                reservation.seatFeeWon(), reservation.policyName(), action, clock.instant(), reservation.id());
         return new RecordReservationHistoryCommand(history, entry);
     }
 

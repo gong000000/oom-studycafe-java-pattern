@@ -1,0 +1,131 @@
+@startuml
+skinparam classAttributeIconSize 0
+interface SeatComponent {
+  +getName()
+  +seatCount()
+  +statusCounts()
+  +seats()
+  +children()
+}
+abstract class SeatGroup<C extends SeatComponent> {
+  -children : List<C>
+  +addChild(C)
+  +seatCount()
+  +statusCounts()
+  +seats()
+}
+class Building
+class Floor
+class Zone
+abstract class Seat {
+  -state : SeatState
+  -readiness : SeatReadiness
+  +reserve()
+  +cancel()
+  +checkIn()
+  +checkOut()
+  +clean()
+  +reset()
+}
+class OpenSeat
+class FocusRoomSeat
+class StudyRoomSeat
+class MeetingRoomSeat
+class LoungeSeat
+class PhoneBoothSeat
+class Reservation {
+  -id : String
+  -memberId : String
+  -seatKey : String
+  -period : TimeRange
+  -charge : Charge
+}
+class ReservationBook
+class ReservationHistoryBook
+class ReservationHistoryEntry {
+  -reservationId : String
+  -action : ReservationAction
+  -feeWon : long
+}
+class Order {
+  -orderId : int
+  -memberId : String
+  -drink : Drink
+  -quantity : int
+  -state : OrderState
+}
+class OrderBook
+class OrderMemento
+class Inventory
+class Payment {
+  -id : String
+  -memberId : String
+  -amountWon : long
+  -method : PaymentMethod
+  -kind : PaymentKind
+}
+class PaymentBook
+class Refund
+class PaymentService {
+  +bill(member)
+  +pay(member, method, cashReceived)
+  +refund(admin, payment, amount, reason)
+}
+interface BillQuoter {
+  +calculate(member)
+}
+class BillCalculator {
+  +calculate(member)
+}
+record PaymentRequest {
+  +amountWon : long
+  +cashReceivedWon : long
+}
+interface PaymentProcessor {
+  +method()
+  +pay(member, request)
+  +refund(member, amount)
+  +restore(member, amount)
+}
+class CardPaymentProcessor
+class CashPaymentProcessor
+class PointPaymentProcessor
+class PeriodPass
+class PeriodPassBook
+class Member
+class MemberRegistry
+SeatComponent <|.. Seat
+SeatComponent <|.. SeatGroup
+SeatGroup <|-- Building
+SeatGroup <|-- Floor
+SeatGroup <|-- Zone
+Seat <|-- OpenSeat
+Seat <|-- FocusRoomSeat
+Seat <|-- StudyRoomSeat
+Seat <|-- MeetingRoomSeat
+Seat <|-- LoungeSeat
+Seat <|-- PhoneBoothSeat
+Building o-- Floor
+Floor o-- Zone
+Zone o-- Seat
+ReservationBook o-- Reservation
+ReservationHistoryBook o-- ReservationHistoryEntry
+OrderBook o-- Order
+Order --> OrderMemento
+Inventory o-- Order
+PaymentBook o-- Payment
+PaymentBook o-- Refund
+PaymentService --> BillQuoter
+BillCalculator ..|> BillQuoter
+BillCalculator --> ReservationBook
+BillCalculator --> ReservationHistoryBook
+BillCalculator --> PaymentBook
+PaymentService --> PaymentBook
+PaymentService --> PaymentProcessor
+PaymentProcessor --> PaymentRequest
+PaymentProcessor <|.. CardPaymentProcessor
+PaymentProcessor <|.. CashPaymentProcessor
+PaymentProcessor <|.. PointPaymentProcessor
+PeriodPassBook o-- PeriodPass
+MemberRegistry o-- Member
+@enduml

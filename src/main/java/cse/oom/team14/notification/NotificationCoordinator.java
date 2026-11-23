@@ -1,8 +1,8 @@
 package cse.oom.team14.notification;
 
-import cse.oom.team14.common.DataStore;
 import cse.oom.team14.core.persistence.CommitHook;
 import cse.oom.team14.core.persistence.CommitPhase;
+import cse.oom.team14.core.persistence.StaleRevisionException;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
@@ -64,7 +64,7 @@ public final class NotificationCoordinator {
         try {
             return store.commit(candidates);
         } catch (IOException ex) {
-            String message = ex instanceof DataStore.StaleRevisionException
+            String message = ex instanceof StaleRevisionException
                     ? ex.getMessage()
                     : "저장에 실패하여 변경 사항을 취소했습니다.";
             throw new CommitHook.SaveFailure(message, ex);

@@ -5,6 +5,7 @@ import cse.oom.team14.core.persistence.CommitHook;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Order;
+import cse.oom.team14.payment.BillCalculator;
 import cse.oom.team14.payment.CardPaymentProcessor;
 import cse.oom.team14.payment.CashPaymentProcessor;
 import cse.oom.team14.payment.Payment;
@@ -49,8 +50,10 @@ class PaymentSessionTest {
             }
             return CommitHook.PostCommit.NOOP;
         });
-        PaymentService service = new PaymentService(cafe.reservations(), cafe.orders(), cafe.paymentBook(),
-                cafe.members(), commands, Clock.fixed(start, zone), zone,
+        BillCalculator bills = new BillCalculator(cafe.reservations(), cafe.reservationHistory(),
+                cafe.orders(), cafe.paymentBook(), zone);
+        PaymentService service = new PaymentService(bills, cafe.paymentBook(), cafe.members(), commands,
+                Clock.fixed(start, zone),
                 List.of(new CardPaymentProcessor(), new CashPaymentProcessor(), new PointPaymentProcessor()));
 
         Payment payment = service.pay(member, PaymentMethod.POINT);

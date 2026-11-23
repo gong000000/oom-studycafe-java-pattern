@@ -5,6 +5,7 @@ import cse.oom.team14.member.model.Member;
 import cse.oom.team14.member.model.MemberRegistry;
 import cse.oom.team14.order.model.OrderBook;
 import cse.oom.team14.reservation.model.ReservationBook;
+import cse.oom.team14.reservation.model.ReservationHistoryBook;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -30,8 +31,9 @@ class PointChargeServiceTest {
     void setUp() {
         members.register(member);
         admin = members.bootstrapAdministrator("admin", "admin-password".toCharArray()).orElseThrow();
-        paymentService = new PaymentService(new ReservationBook(), new OrderBook(), payments, members,
-                commands, Clock.fixed(NOW, SEOUL), SEOUL,
+        BillCalculator bills = new BillCalculator(new ReservationBook(), new ReservationHistoryBook(),
+                new OrderBook(), payments, SEOUL);
+        paymentService = new PaymentService(bills, payments, members, commands, Clock.fixed(NOW, SEOUL),
                 List.of(new CardPaymentProcessor(), new CashPaymentProcessor(), new PointPaymentProcessor()));
         service = new PointChargeService(paymentService, commands);
     }
@@ -57,7 +59,7 @@ class PointChargeServiceTest {
 
     @Test
     void pointChargeRefundDeductsPointsAndRespectsRemainingAmount() {
-        Payment payment = service.purchase(member, 10_000, PaymentMethod.CASH);
+        Payment payment = service.purchase(member, 10_000, PaymentMethod.CASH, 10_000);
 
         paymentService.refund(admin, payment, 4_000, "부분 취소");
         assertEquals(16_000, member.getPointBalanceWon());

@@ -62,7 +62,7 @@ public final class RefundCommand extends AbstractCommand {
                 && payer.getPointBalanceWon() < refund.amountWon()) {
             throw new IllegalStateException("환불 취소에 필요한 포인트가 부족합니다.");
         }
-        processor.pay(payer, refund.amountWon());
+        processor.restore(payer, refund.amountWon());
         payments.removeRefund(refund);
     }
 

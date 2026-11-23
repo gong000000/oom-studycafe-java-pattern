@@ -6,19 +6,11 @@ public interface PricingStrategy {
 
     String displayName();
 
-    boolean supports(TicketSelection selection);
-
-    default Class<? extends TicketSelection> ticketType() {
-        return null;
-    }
+    Class<? extends TicketSelection> ticketType();
 
     PricingQuote calculate(PricingRequest request);
 
     default SeatSurchargePolicy seatSurchargePolicy() {
         return SeatSurchargePolicy.full();
-    }
-
-    default PricingQuote calculateWithSurcharge(PricingRequest request) {
-        return calculate(request).plusSurcharge(seatSurchargePolicy().surcharge(request));
     }
 }

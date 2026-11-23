@@ -1,0 +1,19 @@
+@startuml
+participant CommandManager
+participant NotificationCoordinator
+participant Context
+participant Rule
+participant NotificationInbox
+participant NotificationSubject
+participant UI
+CommandManager -> NotificationCoordinator: beginCommand
+NotificationCoordinator -> Context: before = capture()
+CommandManager -> CommandManager: execute / save
+NotificationCoordinator -> Context: after = capture()
+NotificationCoordinator -> Rule: evaluate(before, after)
+Rule --> NotificationCoordinator: candidates
+NotificationCoordinator -> NotificationInbox: commit(candidates)
+NotificationInbox --> NotificationCoordinator: saved
+NotificationCoordinator -> NotificationSubject: publish(saved)
+NotificationSubject -> UI: onNotification
+@enduml

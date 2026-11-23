@@ -1,9 +1,11 @@
 package cse.oom.team14.booking;
 
 import cse.oom.team14.core.command.CommandManager;
+import cse.oom.team14.pass.PeriodPassBook;
 import cse.oom.team14.pricing.PricingQuote;
 import cse.oom.team14.pricing.TicketSelection;
 import cse.oom.team14.reservation.model.ReservationBook;
+import cse.oom.team14.reservation.model.ReservationHistoryBook;
 import cse.oom.team14.seat.model.Seat;
 import java.time.Clock;
 import java.time.Instant;
@@ -25,7 +27,8 @@ class ReservationConcurrencyTest {
         ReservationBook book = new ReservationBook();
         BookingService service = new BookingService(
                 request -> PricingQuote.of("HOURLY", "시간제", 3_000, request),
-                new CommandManager(), book, clock, new ReservationPolicy(book, clock));
+                new CommandManager(), book, clock, new ReservationPolicy(book, clock),
+                new PeriodPassBook(), new ReservationLocks(), new ReservationHistoryBook());
         Seat seat = SeatFactories.open().createSeat(1, 1, 1);
         CountDownLatch start = new CountDownLatch(1);
         AtomicInteger success = new AtomicInteger();

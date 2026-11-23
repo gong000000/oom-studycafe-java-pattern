@@ -1,0 +1,18 @@
+@startuml
+actor Client
+participant CommandManager
+participant CommandTransaction
+participant MacroCommand
+participant AbstractCommand
+participant CommitHook
+participant "History / Listener" as History
+Client -> CommandManager: execute(command)
+CommandManager -> CommandTransaction: transact(EXECUTE)
+CommandTransaction -> MacroCommand: validateExecute + execute
+MacroCommand -> AbstractCommand: each part execute
+CommandTransaction -> CommitHook: save(pending, EXECUTE)
+CommandTransaction -> History: history.executed
+History --> Client: onExecuted / refresh
+note over CommandTransaction: 실패 시 MacroCommand가 역순 undo
+저장 실패는 CommandTransaction rollback
+@enduml

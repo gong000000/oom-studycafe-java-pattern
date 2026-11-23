@@ -9,8 +9,9 @@ public final class CardPaymentProcessor implements PaymentProcessor {
     }
 
     @Override
-    public void pay(Member member, long amountWon) {
-        requireAmount(amountWon);
+    public void pay(Member member, PaymentRequest request) {
+        if (request == null) throw new IllegalArgumentException("결제 요청이 필요합니다.");
+        requireAmount(request.amountWon());
     }
 
     @Override

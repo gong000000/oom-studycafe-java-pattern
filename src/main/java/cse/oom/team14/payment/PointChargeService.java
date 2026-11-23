@@ -19,6 +19,10 @@ public final class PointChargeService {
     }
 
     public Payment purchase(Member member, long amountWon, PaymentMethod method) {
+        return purchase(member, amountWon, method, 0);
+    }
+
+    public Payment purchase(Member member, long amountWon, PaymentMethod method, long cashReceivedWon) {
         if (member == null) throw new IllegalArgumentException("회원이 필요합니다.");
         if (member.isAdmin()) throw new IllegalStateException("관리자 계정은 포인트를 충전할 수 없습니다.");
         if (amountWon <= 0) throw new IllegalArgumentException("충전 금액은 1원 이상이어야 합니다.");
@@ -27,7 +31,7 @@ public final class PointChargeService {
         }
         Bill bill = new Bill(member.getMemberId(), List.of(new BillLine(BillItemType.POINT_CHARGE,
                 "points-" + amountWon, "포인트 충전", amountWon)));
-        PayCommand pay = payments.preparePayment(member, method, bill, PaymentKind.POINT_CHARGE);
+        PayCommand pay = payments.preparePayment(member, method, bill, PaymentKind.POINT_CHARGE, cashReceivedWon);
         commands.execute(new MacroCommand("포인트 충전 " + String.format("%,d", amountWon) + "원",
                 List.of(new AddPointsCommand(member, amountWon), pay)));
         return pay.payment();

@@ -7,7 +7,6 @@ import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Inventory;
 import cse.oom.team14.order.model.Order;
 import cse.oom.team14.order.model.OrderBook;
-import cse.oom.team14.order.state.OrderState;
 import java.util.Objects;
 import java.util.Set;
 
@@ -19,7 +18,7 @@ public final class PlaceOrderCommand extends AbstractCommand {
     private final int quantity;
     private final Set<OrderOption> options;
     private Order order;
-    private OrderState afterExecute;
+    private Order.OrderMemento afterExecute;
 
     public PlaceOrderCommand(OrderBook orderBook, Inventory inventory, Member member, Drink drink) {
         this(orderBook, inventory, member, drink, 1, Set.of());

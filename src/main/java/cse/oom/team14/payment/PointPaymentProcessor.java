@@ -9,9 +9,10 @@ public final class PointPaymentProcessor implements PaymentProcessor {
     }
 
     @Override
-    public void pay(Member member, long amountWon) {
+    public void pay(Member member, PaymentRequest request) {
+        if (request == null) throw new IllegalArgumentException("결제 요청이 필요합니다.");
         if (member == null) throw new IllegalArgumentException("회원이 필요합니다.");
-        member.deductPointsWon(amountWon);
+        member.deductPointsWon(request.amountWon());
     }
 
     @Override

@@ -13,6 +13,7 @@ import cse.oom.team14.pricing.PriceList;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.awt.event.ItemEvent;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -47,6 +48,7 @@ final class PaymentPanel extends JPanel {
     private final JComboBox<PaymentMethod> method = new JComboBox<>(PaymentMethod.values());
     private final JComboBox<Integer> passWeeks = new JComboBox<>();
     private final JTextField pointAmount = new JTextField("10000", 8);
+    private final JTextField cashReceived = new JTextField(8);
     private final JButton pay = new JButton("결제");
     private final JButton refund = new JButton("환불");
     private final JButton buyPass = new JButton("정액권 구매");
@@ -79,6 +81,16 @@ final class PaymentPanel extends JPanel {
         paymentRow.add(points);
         paymentRow.add(new JLabel("결제 수단"));
         paymentRow.add(method);
+        JLabel cashLabel = new JLabel("받은 현금");
+        cashLabel.setLabelFor(cashReceived);
+        paymentRow.add(cashLabel);
+        paymentRow.add(cashReceived);
+        paymentRow.add(new JLabel("원"));
+        method.addItemListener(e -> {
+            if (e.getStateChange() != ItemEvent.SELECTED) return;
+            cashReceived.setText("");
+            syncButtons();
+        });
         pay.addActionListener(e -> guard.accept(this::payBill));
         refund.addActionListener(e -> guard.accept(this::refundPayment));
         paymentRow.add(pay);
@@ -120,6 +132,7 @@ final class PaymentPanel extends JPanel {
 
     void setUser(Member user) {
         this.user = user;
+        cashReceived.setText("");
         refresh();
     }
 
@@ -185,6 +198,7 @@ final class PaymentPanel extends JPanel {
         Bill bill = loggedIn ? payments.bill(user) : null;
         pay.setEnabled(loggedIn && !admin && bill != null && !bill.isEmpty());
         method.setEnabled(loggedIn && !admin);
+        cashReceived.setEnabled(loggedIn && !admin && method.getSelectedItem() == PaymentMethod.CASH);
         refund.setEnabled(admin && historyTable.getSelectedRow() >= 0);
         buyPass.setEnabled(loggedIn && !admin);
         passWeeks.setEnabled(loggedIn && !admin);
@@ -195,7 +209,8 @@ final class PaymentPanel extends JPanel {
     private void payBill() {
         if (user == null || user.isAdmin()) throw new IllegalStateException("회원으로 로그인하세요.");
         PaymentMethod selected = (PaymentMethod) method.getSelectedItem();
-        Payment payment = payments.pay(user, selected);
+        Payment payment = payments.pay(user, selected, cashReceivedWon());
+        cashReceived.setText("");
         status.setText("결제 완료: " + String.format("%,d", payment.amountWon()) + "원 ("
                 + payment.method().label() + ")");
         refresh();
@@ -236,7 +251,8 @@ final class PaymentPanel extends JPanel {
             throw new IllegalArgumentException("포인트 충전 금액은 숫자로 입력하세요.");
         }
         PaymentMethod selected = (PaymentMethod) method.getSelectedItem();
-        Payment payment = pointCharges.purchase(user, amount, selected);
+        Payment payment = pointCharges.purchase(user, amount, selected, cashReceivedWon());
+        cashReceived.setText("");
         status.setText("포인트 충전 완료: " + String.format("%,d", payment.amountWon()) + "원");
         refresh();
     }
@@ -246,10 +262,20 @@ final class PaymentPanel extends JPanel {
         Integer weeks = (Integer) passWeeks.getSelectedItem();
         if (weeks == null) throw new IllegalStateException("정액권 기간을 선택하세요.");
         PaymentMethod selected = (PaymentMethod) method.getSelectedItem();
-        PeriodPass pass = passes.purchase(user, weeks, selected);
+        PeriodPass pass = passes.purchase(user, weeks, selected, cashReceivedWon());
+        cashReceived.setText("");
         status.setText("정액권 구매 완료: " + pass.displayName() + " ("
                 + String.format("%,d", pass.priceWon()) + "원)");
         refresh();
+    }
+
+    private long cashReceivedWon() {
+        if (method.getSelectedItem() != PaymentMethod.CASH) return 0;
+        try {
+            return Long.parseLong(cashReceived.getText().trim());
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("받은 현금은 원 단위 숫자로 입력하세요.");
+        }
     }
 
     private static DefaultTableModel model(String... columns) {

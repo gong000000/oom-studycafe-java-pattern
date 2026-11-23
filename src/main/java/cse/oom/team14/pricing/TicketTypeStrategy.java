@@ -16,11 +16,6 @@ public abstract class TicketTypeStrategy<T extends TicketSelection> implements P
     }
 
     @Override
-    public boolean supports(TicketSelection selection) {
-        return ticketType.isInstance(selection);
-    }
-
-    @Override
     public final PricingQuote calculate(PricingRequest request) {
         if (request == null) throw new IllegalArgumentException("요금 견적 요청이 필요합니다.");
         TicketSelection selection = request.selection();

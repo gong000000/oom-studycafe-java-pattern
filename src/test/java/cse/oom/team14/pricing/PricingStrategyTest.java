@@ -168,7 +168,7 @@ class PricingStrategyTest {
         PricingStrategy flat = new PricingStrategy() {
             @Override public String id() { return "FLAT"; }
             @Override public String displayName() { return "정가"; }
-            @Override public boolean supports(TicketSelection selection) { return true; }
+            @Override public Class<? extends TicketSelection> ticketType() { return TicketSelection.SingleUse.class; }
             @Override public PricingQuote calculate(PricingRequest request) {
                 return PricingQuote.of(id(), displayName(), 7, request);
             }
@@ -317,9 +317,7 @@ class PricingStrategyTest {
         PricingStrategy flat = new PricingStrategy() {
             @Override public String id() { return "FLAT"; }
             @Override public String displayName() { return "정가"; }
-            @Override public boolean supports(TicketSelection selection) {
-                return selection instanceof TicketSelection.SingleUse;
-            }
+            @Override public Class<? extends TicketSelection> ticketType() { return TicketSelection.SingleUse.class; }
             @Override public PricingQuote calculate(PricingRequest r) {
                 return PricingQuote.of(id(), displayName(), 10_000, r);
             }
@@ -331,9 +329,7 @@ class PricingStrategyTest {
 
         assertEquals(7_000, quote.seatFeeWon());
         assertEquals("정가 + 심야할인", quote.policyName());
-        assertTrue(decorated.supports(new TicketSelection.SingleUse(2)));
-        assertFalse(decorated.supports(new TicketSelection.PeriodPass("p", 4,
-                range("2026-11-10T10:00", "2026-11-10T12:00"))));
+        assertEquals(TicketSelection.SingleUse.class, decorated.ticketType());
     }
 
     @Test

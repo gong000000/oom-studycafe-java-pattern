@@ -49,15 +49,15 @@ class TimeGuardedCommandTest {
     }
 
     @Test
-    void directExecuteValidatesWithoutManager() {
+    void compensationPathBypassesTheGuard() {
         RecordingCommand target = new RecordingCommand();
         Command guarded = new TimeGuardedCommand(target,
                 CommandGuard.of(() -> {
                     throw new IllegalStateException("아직 실행할 수 없습니다.");
                 }, () -> { }));
 
-        assertThrows(IllegalStateException.class, guarded::execute);
+        guarded.execute();
 
-        assertEquals(0, target.executions);
+        assertEquals(1, target.executions);
     }
 }

@@ -1,0 +1,29 @@
+@startuml
+actor "회원/관리자" as User
+participant PaymentPanel
+participant PaymentService
+participant "BillQuoter\n(BillCalculator)" as BillCalculator
+participant ReservationHistoryBook
+participant CommandManager
+participant PayCommand
+participant "PaymentProcessor\n(Card/Cash/Point)" as Processor
+participant PaymentBook
+participant Member
+User -> PaymentPanel: 결제 수단·받은 현금 입력
+PaymentPanel -> PaymentService: pay(member, method, cashReceived)
+PaymentService -> BillCalculator: BillQuoter.calculate(member)
+BillCalculator -> ReservationHistoryBook: CHECKED_OUT 이력 조회
+ReservationHistoryBook --> BillCalculator: 미결제 좌석 요금
+BillCalculator --> PaymentService: Bill(lines, total)
+PaymentService -> PaymentService: preparePayment(Payment 생성)
+PaymentService -> CommandManager: execute(PayCommand)
+CommandManager -> PayCommand: execute
+PayCommand -> Processor: pay(PaymentRequest)
+Processor --> PayCommand: 부족한 현금이면 거부
+PayCommand -> PaymentBook: add(payment)
+PayCommand -> Member: 포인트 차감
+CommandManager -> CommandManager: 저장 스냅샷 commit
+PaymentService --> PaymentPanel: Payment
+note over BillCalculator: 이미 결제된 예약은 PaymentBook.coversReservation()으로 제외하고 같은 예약 ID는 한 번만 청구
+note over PaymentBook: 환불은 RefundCommand가 환불 내역과 포인트를 함께 복원
+@enduml

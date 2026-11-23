@@ -1,6 +1,6 @@
 package cse.oom.team14.core.command;
 
-public record TimeGuardedCommand(Command command, CommandGuard guard) implements Command, RecoveryCommand {
+public record TimeGuardedCommand(Command command, CommandGuard guard) implements Command {
     public TimeGuardedCommand {
         if (command == null) throw new IllegalArgumentException("command must not be null");
         if (guard == null) throw new IllegalArgumentException("guard must not be null");
@@ -20,22 +20,12 @@ public record TimeGuardedCommand(Command command, CommandGuard guard) implements
 
     @Override
     public void execute() {
-        validateExecute();
-        Recovery.execute(command);
+        command.execute();
     }
 
     @Override
     public void undo() {
-        validateUndo();
-        Recovery.undo(command);
-    }
-
-    @Override public void executeUnchecked() {
-        Recovery.execute(command);
-    }
-
-    @Override public void undoUnchecked() {
-        Recovery.undo(command);
+        command.undo();
     }
 
     @Override

@@ -1,0 +1,20 @@
+@startuml
+actor 회원
+participant StudyCafeFrame
+participant OrderService
+participant CommandManager
+participant PlaceOrderCommand
+participant Order
+participant Inventory
+participant Notification
+회원 -> StudyCafeFrame: 음료·수량·옵션 선택
+StudyCafeFrame -> OrderService: place(member, drink, qty, options)
+OrderService -> OrderService: validate stock
+OrderService -> CommandManager: execute(PlaceOrderCommand)
+CommandManager -> PlaceOrderCommand: execute
+PlaceOrderCommand -> Order: add
+PlaceOrderCommand -> Inventory: take
+CommandManager -> Notification: save + LowStockRule
+Notification --> StudyCafeFrame: publish + refresh
+note over PlaceOrderCommand: 주문과 재고 차감은 한 Command로 원자 처리
+@enduml

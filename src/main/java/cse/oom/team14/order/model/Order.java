@@ -10,7 +10,7 @@ import java.io.Serializable;
 import java.util.Set;
 import java.util.UUID;
 
-public class Order implements Serializable, Restorable<OrderState> {
+public class Order implements Serializable, Restorable<Order.OrderMemento> {
     private static final long serialVersionUID = 1L;
     private final int orderId;
     private final String memberId;
@@ -52,15 +52,25 @@ public class Order implements Serializable, Restorable<OrderState> {
     public void pickUp()          { state = state.pickUp(); }
     public void cancel()          { state = state.cancel(); }
 
-    @Override
-    public OrderState snapshot() {
-        return state;
+    public sealed interface OrderMemento permits OrderSnapshot { }
+
+    private record OrderSnapshot(OrderState state) implements OrderMemento {
+        private OrderSnapshot {
+            if (state == null) throw new IllegalArgumentException("state must not be null");
+        }
     }
 
     @Override
-    public void restore(OrderState state) {
-        if (state == null) throw new IllegalArgumentException("snapshot must not be null");
-        this.state = state;
+    public OrderMemento snapshot() {
+        return new OrderSnapshot(state);
+    }
+
+    @Override
+    public void restore(OrderMemento memento) {
+        if (!(memento instanceof OrderSnapshot snapshot)) {
+            throw new IllegalArgumentException("유효하지 않은 주문 스냅샷입니다.");
+        }
+        this.state = snapshot.state();
     }
 
     public boolean isReceived() { return getStatus().isReceived(); }

@@ -1,6 +1,5 @@
 package cse.oom.team14.common;
 
-import java.lang.reflect.Modifier;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -17,7 +16,7 @@ class DataStoreRegistryTest {
 
     @Test
     void samePathReturnsTheSameStore() {
-        DataStoreRegistry registry = DataStoreRegistry.instance();
+        DataStoreRegistry registry = new DataStoreRegistry();
         Path directory = Path.of("build", "registry-test");
 
         DataStore first = registry.open(directory);
@@ -29,7 +28,7 @@ class DataStoreRegistryTest {
 
     @Test
     void differentPathsGetDifferentStores() {
-        DataStoreRegistry registry = DataStoreRegistry.instance();
+        DataStoreRegistry registry = new DataStoreRegistry();
         Path root = Path.of("build", "registry-test");
 
         DataStore a = registry.open(root.resolve("a"));
@@ -40,31 +39,36 @@ class DataStoreRegistryTest {
     }
 
     @Test
-    void closedPathGetsAFreshStore() {
-        DataStoreRegistry registry = DataStoreRegistry.instance();
-        Path directory = Path.of("build", "registry-close-test");
+    void releasedPathGetsAFreshStore() {
+        DataStoreRegistry registry = new DataStoreRegistry();
+        Path directory = Path.of("build", "registry-release-test");
 
         DataStore first = registry.open(directory);
-        registry.close(directory);
+        registry.release(directory);
         DataStore second = registry.open(directory);
 
         assertNotSame(first, second);
     }
 
     @Test
-    void constructorIsPrivateSoOnlyOneRegistryCanExist() {
-        assertTrue(Modifier.isPrivate(DataStoreRegistry.class.getDeclaredConstructors()[0].getModifiers()));
+    void packagePrivateConstructorAllowsIsolatedRegistries() {
+        DataStoreRegistry first = new DataStoreRegistry();
+        DataStoreRegistry second = new DataStoreRegistry();
+        Path directory = Path.of("build", "registry-isolated-test");
+
+        assertNotSame(first, second);
+        assertNotSame(first.open(directory), second.open(directory));
     }
 
     @Test
     void nullPathIsRejected() {
-        assertThrows(IllegalArgumentException.class, () -> DataStoreRegistry.instance().open(null));
-        assertThrows(IllegalArgumentException.class, () -> DataStoreRegistry.instance().close(null));
+        assertThrows(IllegalArgumentException.class, () -> new DataStoreRegistry().open(null));
+        assertThrows(IllegalArgumentException.class, () -> new DataStoreRegistry().release(null));
     }
 
     @Test
     void concurrentOpensOfTheSamePathShareOneStoreAndLock() throws Exception {
-        DataStoreRegistry registry = DataStoreRegistry.instance();
+        DataStoreRegistry registry = new DataStoreRegistry();
         Path directory = Path.of("build", "registry-concurrent-test");
         var start = new java.util.concurrent.CountDownLatch(1);
         var pool = java.util.concurrent.Executors.newFixedThreadPool(2);

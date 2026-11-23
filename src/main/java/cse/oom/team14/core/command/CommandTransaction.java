@@ -1,7 +1,6 @@
 package cse.oom.team14.core.command;
 
 import cse.oom.team14.core.persistence.CommitHook;
-import cse.oom.team14.core.persistence.CommitPhase;
 import java.util.function.Consumer;
 
 final class CommandTransaction {
@@ -19,10 +18,10 @@ final class CommandTransaction {
         transact(new Step(CommandAction.EXECUTE, command,
                 () -> {
                     command.validateExecute();
-                    Recovery.execute(command);
+                    command.execute();
                 },
                 () -> { },
-                () -> Recovery.undo(command),
+                command::undo,
                 () -> history.executed(command),
                 listener -> listener.onExecuted(command)));
     }
@@ -32,10 +31,10 @@ final class CommandTransaction {
         transact(new Step(CommandAction.UNDO, command,
                 () -> {
                     command.validateUndo();
-                    Recovery.undo(command);
+                    command.undo();
                 },
                 history::discardUndo,
-                () -> Recovery.execute(command),
+                command::execute,
                 () -> history.undoCompleted(command),
                 listener -> listener.onUndone(command)));
         return command;
@@ -46,10 +45,10 @@ final class CommandTransaction {
         transact(new Step(CommandAction.REDO, command,
                 () -> {
                     command.validateExecute();
-                    Recovery.execute(command);
+                    command.execute();
                 },
                 history::discardRedo,
-                () -> Recovery.undo(command),
+                command::undo,
                 () -> history.redoCompleted(command),
                 listener -> listener.onRedone(command)));
         return command;
@@ -82,7 +81,7 @@ final class CommandTransaction {
     private CommitHook.PostCommit save(CommandAction action, Command command, CommitHook.Pending pending,
                                        Runnable rollback) {
         try {
-            return commitHook.save(pending, CommitPhase.valueOf(action.name()), rollback);
+            return commitHook.save(pending, action.phase(), rollback);
         } catch (RuntimeException failure) {
             fail(action, command, failure);
             throw failure;

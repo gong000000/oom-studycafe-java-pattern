@@ -12,9 +12,11 @@ import cse.oom.team14.pricing.PricingService;
 import cse.oom.team14.pricing.StandardPriceList;
 import cse.oom.team14.pricing.TicketSelection;
 import cse.oom.team14.pricing.DiscountDecorator;
+import cse.oom.team14.pass.PeriodPassBook;
 import cse.oom.team14.pricing.TimeRange;
 import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.reservation.model.ReservationBook;
+import cse.oom.team14.reservation.model.ReservationHistoryBook;
 import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.state.OccupiedState;
 import java.io.IOException;
@@ -51,7 +53,8 @@ class BookingServiceTest {
             new DiscountDecorator(new HourlyStrategy(PRICES),
                     new NightDiscountPolicy(ZoneId.of("Asia/Seoul"), LocalTime.of(22, 0), LocalTime.of(6, 0), 20)),
             new PeriodPassStrategy(PRICES))), commandManager, book, time.withZone(CLOCK.getZone()),
-            new ReservationPolicy(book, time.withZone(CLOCK.getZone())));
+            new ReservationPolicy(book, time.withZone(CLOCK.getZone())),
+            new PeriodPassBook(), new ReservationLocks(), new ReservationHistoryBook());
 
     private static TicketSelection single(int hours) {
         return new TicketSelection.SingleUse(hours);
@@ -249,7 +252,8 @@ class BookingServiceTest {
         ReservationBook reloaded = new ReservationBook();
         reloaded.putAll(service.reservations());
         BookingService restarted = new BookingService(service2(), new CommandManager(), reloaded, CLOCK,
-                new ReservationPolicy(reloaded, CLOCK));
+                new ReservationPolicy(reloaded, CLOCK), new PeriodPassBook(), new ReservationLocks(),
+                new ReservationHistoryBook());
 
         assertEquals(made, restarted.find(seat).orElseThrow());
     }
@@ -326,7 +330,8 @@ class BookingServiceTest {
         service.reserve("m1", seat, service.periodOf(2), single(2));
         BookingService later = new BookingService(service2(), commandManager, book,
                 Clock.offset(CLOCK, Duration.ofHours(2)),
-                new ReservationPolicy(book, Clock.offset(CLOCK, Duration.ofHours(2))));
+                new ReservationPolicy(book, Clock.offset(CLOCK, Duration.ofHours(2))),
+                new PeriodPassBook(), new ReservationLocks(), new ReservationHistoryBook());
 
         assertThrows(IllegalStateException.class, () -> later.checkIn("m1", seat));
         assertThrows(IllegalStateException.class, () -> later.cancel("m1", seat));
@@ -498,7 +503,8 @@ class BookingServiceTest {
             return CommitHook.PostCommit.NOOP;
         });
         BookingService failingService = new BookingService(service2(), failingManager, book, time.withZone(CLOCK.getZone()),
-                new ReservationPolicy(book, time.withZone(CLOCK.getZone())));
+                new ReservationPolicy(book, time.withZone(CLOCK.getZone())),
+            new PeriodPassBook(), new ReservationLocks(), new ReservationHistoryBook());
         Seat seat = SeatFactories.open().createSeat(4, 1, 1);
         failingService.reserve("m1", seat, period, single(2));
         failingService.checkIn("m1", seat);

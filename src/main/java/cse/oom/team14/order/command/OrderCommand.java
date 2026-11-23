@@ -2,9 +2,8 @@ package cse.oom.team14.order.command;
 
 import cse.oom.team14.core.command.SnapshotCommand;
 import cse.oom.team14.order.model.Order;
-import cse.oom.team14.order.state.OrderState;
 
-public abstract class OrderCommand extends SnapshotCommand<OrderState> {
+public abstract class OrderCommand extends SnapshotCommand<Order.OrderMemento> {
     protected final Order order;
 
     protected OrderCommand(Order order, String label) {
@@ -13,7 +12,7 @@ public abstract class OrderCommand extends SnapshotCommand<OrderState> {
         this.order = order;
     }
 
-    @Override protected OrderState currentState() { return order.snapshot(); }
-    @Override protected void restoreState(OrderState snapshot) { order.restore(snapshot); }
+    @Override protected Order.OrderMemento currentState() { return order.snapshot(); }
+    @Override protected void restoreState(Order.OrderMemento snapshot) { order.restore(snapshot); }
     @Override protected String subject() { return order.getDisplayName(); }
 }

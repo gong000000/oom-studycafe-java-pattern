@@ -3,40 +3,34 @@ package cse.oom.team14.payment;
 import cse.oom.team14.core.command.CommandExecutor;
 import cse.oom.team14.member.model.Member;
 import cse.oom.team14.member.model.MemberRegistry;
-import cse.oom.team14.order.model.OrderBook;
 import cse.oom.team14.payment.command.PayCommand;
 import cse.oom.team14.payment.command.PointChargeRefundCommand;
 import cse.oom.team14.payment.command.RefundCommand;
-import cse.oom.team14.reservation.model.ReservationBook;
 import java.time.Clock;
-import java.time.ZoneId;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 public final class PaymentService {
-    private final BillCalculator bills;
+    private final BillQuoter bills;
     private final PaymentBook payments;
     private final MemberRegistry members;
     private final CommandExecutor commands;
     private final Clock clock;
     private final Map<PaymentMethod, PaymentProcessor> processors;
 
-    public PaymentService(ReservationBook reservations, OrderBook orders, PaymentBook payments,
-                          MemberRegistry members, CommandExecutor commands, Clock clock, ZoneId zone,
-                          List<PaymentProcessor> processors) {
-        if (reservations == null) throw new IllegalArgumentException("예약 저장소가 필요합니다.");
-        if (orders == null) throw new IllegalArgumentException("주문 저장소가 필요합니다.");
+    public PaymentService(BillQuoter bills, PaymentBook payments, MemberRegistry members,
+                          CommandExecutor commands, Clock clock, List<PaymentProcessor> processors) {
+        if (bills == null) throw new IllegalArgumentException("청구서 계산기가 필요합니다.");
         if (payments == null) throw new IllegalArgumentException("결제 저장소가 필요합니다.");
         if (members == null) throw new IllegalArgumentException("회원 저장소가 필요합니다.");
         if (commands == null) throw new IllegalArgumentException("명령 실행기가 필요합니다.");
         if (clock == null) throw new IllegalArgumentException("시계가 필요합니다.");
-        if (zone == null) throw new IllegalArgumentException("시간대가 필요합니다.");
         if (processors == null || processors.isEmpty() || processors.stream().anyMatch(p -> p == null)) {
             throw new IllegalArgumentException("결제 전략이 하나 이상 필요합니다.");
         }
-        this.bills = new BillCalculator(reservations, orders, payments, zone);
+        this.bills = bills;
         this.payments = payments;
         this.members = members;
         this.commands = commands;
@@ -54,21 +48,22 @@ public final class PaymentService {
     }
 
     public Payment pay(Member member, PaymentMethod method) {
+        return pay(member, method, 0);
+    }
+
+    public Payment pay(Member member, PaymentMethod method, long cashReceivedWon) {
         if (member == null) throw new IllegalArgumentException("회원이 필요합니다.");
         if (member.isAdmin()) throw new IllegalStateException("관리자 계정으로 결제할 수 없습니다.");
         if (method == null) throw new IllegalArgumentException("결제 수단이 필요합니다.");
         Bill bill = bill(member);
         if (bill.isEmpty()) throw new IllegalStateException("결제할 항목이 없습니다.");
-        PayCommand command = preparePayment(member, method, bill);
+        PayCommand command = preparePayment(member, method, bill, PaymentKind.SERVICE, cashReceivedWon);
         commands.execute(command);
         return command.payment();
     }
 
-    public PayCommand preparePayment(Member member, PaymentMethod method, Bill bill) {
-        return preparePayment(member, method, bill, PaymentKind.SERVICE);
-    }
-
-    public PayCommand preparePayment(Member member, PaymentMethod method, Bill bill, PaymentKind kind) {
+    public PayCommand preparePayment(Member member, PaymentMethod method, Bill bill, PaymentKind kind,
+                                     long cashReceivedWon) {
         if (member == null) throw new IllegalArgumentException("회원이 필요합니다.");
         if (member.isAdmin()) throw new IllegalStateException("관리자 계정으로 결제할 수 없습니다.");
         if (method == null) throw new IllegalArgumentException("결제 수단이 필요합니다.");
@@ -79,7 +74,7 @@ public final class PaymentService {
         if (processor == null) throw new IllegalArgumentException("지원하지 않는 결제 수단입니다: " + method);
         Payment payment = new Payment(UUID.randomUUID().toString(), member.getMemberId(), bill.totalWon(),
                 method, clock.instant(), bill.summary(), bill.reservationIds(), bill.orderIds(), kind);
-        return new PayCommand(payments, processor, member, bill, payment);
+        return new PayCommand(payments, processor, member, bill, payment, cashReceivedWon);
     }
 
     public Refund refund(Member admin, Payment payment, long amountWon, String reason) {

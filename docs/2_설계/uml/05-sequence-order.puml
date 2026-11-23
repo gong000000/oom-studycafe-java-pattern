@@ -1,20 +1,68 @@
 @startuml
-actor 회원
-participant StudyCafeFrame
-participant OrderService
-participant CommandManager
-participant PlaceOrderCommand
-participant Order
-participant Inventory
-participant Notification
-회원 -> StudyCafeFrame: 음료·수량·옵션 선택
-StudyCafeFrame -> OrderService: place(member, drink, qty, options)
-OrderService -> OrderService: validate stock
-OrderService -> CommandManager: execute(PlaceOrderCommand)
-CommandManager -> PlaceOrderCommand: execute
-PlaceOrderCommand -> Order: add
-PlaceOrderCommand -> Inventory: take
-CommandManager -> Notification: save + LowStockRule
-Notification --> StudyCafeFrame: publish + refresh
-note over PlaceOrderCommand: 주문과 재고 차감은 한 Command로 원자 처리
+skinparam defaultFontName "Arial"
+skinparam titleFontSize 26
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+autonumber
+title 음료 주문 — 주문·재고·저재고 알림
+
+actor "회원" as User
+participant "OrderPanel\n(UI)" as UI
+participant "OrderService" as Service
+participant "CommandManager" as Manager
+participant "CommandTransaction" as Tx
+participant "PlaceOrderCommand" as Command
+participant "OrderBook" as Book
+participant "Order" as Order
+participant "Inventory" as Inventory
+participant "CommitHook\n(NotificationCoordinator)" as Hook
+participant "LowStockRule" as Rule
+participant "CafeSession\n+ FileDataStore" as Store
+
+User -> UI : 음료·수량·옵션 선택
+UI -> Service : place(member, drink, quantity, options)
+Service -> Service : lowStockThreshold 확인
+Service -> Manager : execute(PlaceOrderCommand)
+Manager -> Tx : transact(EXECUTE)
+activate Tx
+Tx -> Command : validateExecute()
+Tx -> Command : execute()
+activate Command
+Command -> Command : orderBook.createOrder(...)
+Command -> Book : add(order)
+Command -> Inventory : take(drink, quantity)
+alt 재고 부족
+  Inventory --> Command : IllegalArgumentException
+  Command -> Book : remove(order)
+  Command --> Tx : 실패 전파
+  Tx -> Hook : rollback
+  Tx -> UI : onFailed(...)
+else 재고 충분
+  Command -> Command : order.snapshot() 보관
+  Command --> Tx : 성공
+  Tx -> Hook : save(pending, EXECUTE)
+  activate Hook
+  Hook -> Hook : before/after NotificationContext 비교
+  Hook -> Rule : evaluate(before, after, now)
+  Rule --> Hook : LOW_STOCK 후보(관리자)
+  Hook -> Store : commit(candidates)
+  Store --> Hook : saved notifications
+  Hook --> Tx : PostCommit(publish)
+  deactivate Hook
+  Tx -> Manager : history.executed(command)
+  Tx -> UI : onExecuted → 주문·재고·알림 갱신
+  deactivate Command
+end
+deactivate Tx
+
+note over Order,Inventory
+  Order 가격 = Drink 가격 × 수량 + OrderOption 합계.
+  주문 취소는 OrderCommands.cancel이
+  상태 전이와 재고 복원을 Macro로 묶는다.
+end note
+
+note over Rule
+  StockLedger가 before/after 재고를 비교해
+  기준치 이하로 내려간 음료만 관리자 후보로 만든다.
+end note
 @enduml

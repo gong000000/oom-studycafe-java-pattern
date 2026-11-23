@@ -1,19 +1,85 @@
 @startuml
-participant CommandManager
-participant NotificationCoordinator
-participant Context
-participant Rule
-participant NotificationInbox
-participant NotificationSubject
-participant UI
-CommandManager -> NotificationCoordinator: beginCommand
-NotificationCoordinator -> Context: before = capture()
-CommandManager -> CommandManager: execute / save
-NotificationCoordinator -> Context: after = capture()
-NotificationCoordinator -> Rule: evaluate(before, after)
-Rule --> NotificationCoordinator: candidates
-NotificationCoordinator -> NotificationInbox: commit(candidates)
-NotificationInbox --> NotificationCoordinator: saved
-NotificationCoordinator -> NotificationSubject: publish(saved)
-NotificationSubject -> UI: onNotification
+skinparam defaultFontName "Arial"
+skinparam titleFontSize 26
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+autonumber
+title 알림 — Context 비교, 저장 후 발행, 수신자 라우팅
+
+participant "CommandManager" as Manager
+participant "CommandTransaction" as Tx
+participant "NotificationCoordinator\n(CommitHook)" as Coordinator
+participant "NotificationRule" as Rule
+participant "NotificationStore\n(CafeSession adapter)" as Store
+participant "CafeSession\n+ FileDataStore" as Session
+participant "NotificationSubject" as Subject
+participant "NotificationObserver\n(Member/Admin UI)" as Observer
+participant "NotificationInbox" as Inbox
+participant "Scheduler\n(1s polling)" as Scheduler
+
+Manager -> Coordinator : beginCommand()
+activate Coordinator
+Coordinator -> Coordinator : before = capture Context
+deactivate Coordinator
+
+Manager -> Tx : transact(EXECUTE)
+Tx -> Tx : validate → execute
+Tx -> Coordinator : save(pending, EXECUTE)
+activate Coordinator
+Coordinator -> Coordinator : after = capture Context
+alt EXECUTE phase
+  Coordinator -> Rule : evaluate(before, after, now)
+  Rule --> Coordinator : candidates
+else UNDO / REDO phase
+  Coordinator -> Rule : dueRule.evaluate(...)
+end
+Coordinator -> Store : commit(candidates)
+activate Store
+Store -> Session : saveOperationalSnapshot(revision+1)
+Session -> Session : write generation-N + prune old
+Session --> Store : saved
+Store --> Coordinator : added notifications
+deactivate Store
+Coordinator --> Tx : PostCommit(publish)
+deactivate Coordinator
+Tx -> Tx : history.executed / notifier.fire
+Tx -> Subject : PostCommit.run() → publish(saved)
+activate Subject
+Subject -> Observer : publish(notification)
+Observer -> Inbox : add/refresh notification
+Inbox --> Observer : unread/cleared state
+deactivate Subject
+
+Scheduler -> Coordinator : notifyDue()
+activate Coordinator
+Coordinator -> Coordinator : current Context
+Coordinator -> Rule : dueRule.evaluate(before=empty, after=current)
+Rule --> Coordinator : due candidates
+Coordinator -> Store : commit(due)
+Store -> Session : saveOperationalSnapshot
+Store --> Coordinator : saved
+Coordinator -> Subject : publish(saved)
+deactivate Coordinator
+
+alt 저장 실패
+  Session --> Store : IOException / StaleRevisionException
+  Store --> Coordinator : CommitHook.SaveFailure
+  Coordinator --> Tx : failure
+  note right
+    저장이 실패하면 PostCommit이 만들어지지 않으므로
+    알림은 절대 발행되지 않는다.
+  end note
+end
+
+note over Subject,Observer
+  Subject는 Recipient(member/admin)가 일치하는
+  Subscription만 선택해 onNotification을 호출한다.
+  옵저버 예외는 ListenerList에서 격리한다.
+end note
+
+note over Coordinator,Rule
+  Coordinator는 Observer 참여자가 아니라
+  저장 시점의 알림 후보 생성기다.
+  NotificationRule 목록이 어떤 알림을 만들지 결정한다.
+end note
 @enduml

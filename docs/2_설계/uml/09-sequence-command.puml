@@ -1,18 +1,84 @@
 @startuml
-actor Client
-participant CommandManager
-participant CommandTransaction
-participant MacroCommand
-participant AbstractCommand
-participant CommitHook
-participant "History / Listener" as History
-Client -> CommandManager: execute(command)
-CommandManager -> CommandTransaction: transact(EXECUTE)
-CommandTransaction -> MacroCommand: validateExecute + execute
-MacroCommand -> AbstractCommand: each part execute
-CommandTransaction -> CommitHook: save(pending, EXECUTE)
-CommandTransaction -> History: history.executed
-History --> Client: onExecuted / refresh
-note over CommandTransaction: 실패 시 MacroCommand가 역순 undo
-저장 실패는 CommandTransaction rollback
+skinparam defaultFontName "Arial"
+skinparam titleFontSize 26
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+autonumber
+title Command 트랜잭션 — 실행·Undo·Redo·롤백
+
+actor "Client\n(Service/UI)" as Client
+participant "CommandManager\n(Invoker)" as Manager
+participant "CommandTransaction" as Tx
+participant "Command\n(TimeGuarded/Macro)" as Command
+participant "Receiver\n(Seat/Order/Book)" as Receiver
+participant "CommitHook\n(NotificationCoordinator)" as Hook
+participant "CommandHistory" as History
+participant "CommandNotifier" as Notifier
+participant "CommandListener" as Listener
+
+Client -> Manager : execute(command)
+Manager -> Tx : transact(EXECUTE)
+activate Tx
+Tx -> Command : validateExecute()
+Command -> Command : guard/validate parts
+Tx -> Command : execute()
+activate Command
+Command -> Receiver : doExecute / part.execute
+Receiver --> Command : 변경 완료
+Command --> Tx : 성공
+deactivate Command
+Tx -> Hook : save(pending, action.phase())
+Hook -> Hook : commit notification candidates
+Hook --> Tx : PostCommit
+Tx -> History : history.executed(command)
+Tx -> Notifier : fire(onExecuted)
+Notifier -> Listener : onExecuted(command)
+Tx -> Client : complete
+deactivate Tx
+
+Client -> Manager : undo()
+Manager -> Tx : transact(UNDO)
+activate Tx
+Tx -> Command : validateUndo()
+Tx -> Command : undo()
+Command -> Receiver : doUndo / part.undo
+Tx -> Hook : save(pending, UNDO)
+Hook --> Tx : PostCommit
+Tx -> History : history.undoCompleted(command)
+Tx -> Notifier : fire(onUndone)
+deactivate Tx
+
+Client -> Manager : redo()
+Manager -> Tx : transact(REDO)
+activate Tx
+Tx -> Command : validateExecute()
+Tx -> Command : execute()
+Tx -> Hook : save(pending, REDO)
+Tx -> History : history.redoCompleted(command)
+Tx -> Notifier : fire(onRedone)
+deactivate Tx
+
+alt 실행 중 예외
+  Command --> Tx : RuntimeException
+  Tx -> Command : 이미 실행한 part 역순 undo
+  Tx -> Hook : rollback
+  Hook -> Hook : 저장 취소
+  Tx -> Notifier : onFailed(action, command, failure)
+  note right
+    검증 실패는 실행 전에 중단되고,
+    Macro 실행 중 실패는 완료된 part만 역순 복구한다.
+  end note
+end
+
+note over Command
+  Command는 execute/undo와
+  validateExecute/validateUndo 훅만 가진다.
+  TimeGuardedCommand는 검증 단계에서 guard를 호출하고
+  보상 경로에서는 execute/undo만 위임한다.
+end note
+
+note over Tx,Hook
+  CommandAction이 CommitPhase를 직접 보유하므로
+  action.name() 문자열 변환 없이 phase를 전달한다.
+end note
 @enduml

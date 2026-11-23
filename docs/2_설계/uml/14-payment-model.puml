@@ -1,0 +1,154 @@
+@startuml
+skinparam defaultFontName "Arial"
+skinparam titleFontSize 26
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #FBFCFD
+skinparam classBorderColor #2D3748
+skinparam packageStyle rectangle
+skinparam arrowColor #4A5568
+hide empty members
+title 결제 모델 — Bill, PaymentRequest, Strategy, 환불
+
+package "결제 응용" {
+  class PaymentService {
+    -bills : BillQuoter
+    -payments : PaymentBook
+    -members : MemberRegistry
+    -commands : CommandExecutor
+    -processors : EnumMap<PaymentMethod, PaymentProcessor>
+    +bill(member) : Bill
+    +pay(member, method, cashReceivedWon) : Payment
+    +preparePayment(...) : PayCommand
+    +refund(admin, payment, amount, reason) : Refund
+  }
+
+  interface BillQuoter {
+    +calculate(member) : Bill
+  }
+  class BillCalculator {
+    -reservations : ReservationBook
+    -history : ReservationHistoryBook
+    -orders : OrderBook
+    -payments : PaymentBook
+    +calculate(member) : Bill
+  }
+
+  record Bill {
+    +memberId : String
+    +lines : List<BillLine>
+    +totalWon() : long
+    +reservationIds() : List
+    +orderIds() : List
+  }
+  record BillLine {
+    +type : BillItemType
+    +referenceId : String
+    +description : String
+    +amountWon : long
+  }
+  enum BillItemType {
+    SEAT
+    DRINK
+    PASS
+    POINT_CHARGE
+  }
+}
+
+package "결제 Strategy" {
+  interface PaymentProcessor {
+    +method() : PaymentMethod
+    +pay(member, PaymentRequest)
+    +refund(member, amountWon)
+    +restore(member, amountWon)
+  }
+  record PaymentRequest {
+    +amountWon : long
+    +cashReceivedWon : long
+  }
+  class CardPaymentProcessor
+  class CashPaymentProcessor
+  class PointPaymentProcessor
+}
+
+package "결제 도메인" {
+  record Payment {
+    +id : String
+    +memberId : String
+    +amountWon : long
+    +method : PaymentMethod
+    +kind : PaymentKind
+    +paidAt : Instant
+    +reservationIds : List
+    +orderIds : List
+  }
+  record Refund {
+    +id : String
+    +paymentId : String
+    +amountWon : long
+    +refundedAt : Instant
+    +reason : String
+  }
+  class PaymentBook {
+    -payments : List<Payment>
+    -refunds : List<Refund>
+    +add(Payment)
+    +addRefund(Refund)
+    +coversReservation(id) : boolean
+    +coversOrder(id) : boolean
+    +remainingWon(payment) : long
+  }
+  enum PaymentMethod {
+    CARD
+    CASH
+    POINT
+  }
+  enum PaymentKind {
+    SERVICE
+    PASS
+    POINT_CHARGE
+  }
+}
+
+package "결제 Command" {
+  class PayCommand
+  class RefundCommand
+}
+
+PaymentService --> BillQuoter
+BillCalculator ..|> BillQuoter
+BillCalculator --> Bill
+PaymentService --> PaymentProcessor
+PaymentService --> PaymentBook
+PaymentProcessor <|.. CardPaymentProcessor
+PaymentProcessor <|.. CashPaymentProcessor
+PaymentProcessor <|.. PointPaymentProcessor
+PaymentProcessor --> PaymentRequest
+PaymentService --> PayCommand
+PaymentService --> RefundCommand
+PayCommand --> PaymentBook
+PayCommand --> Payment
+RefundCommand --> PaymentBook
+RefundCommand --> Refund
+PaymentBook o-- Payment
+PaymentBook o-- Refund
+Payment --> PaymentMethod
+Payment --> PaymentKind
+
+note right of CashPaymentProcessor
+  cashReceivedWon < amountWon이면
+  IllegalStateException으로 결제를 거부한다.
+  restore()는 현금 재입력 없이 원결제를 복원한다.
+end note
+
+note right of BillCalculator
+  ReservationBook·HistoryBook·OrderBook·
+  PaymentBook을 조회해 Bill을 만든다.
+  coversReservation/coversOrder로 중복 결제를 제외한다.
+end note
+
+note bottom of PaymentService
+  모든 결제 수단은 동일한
+  pay(Member, PaymentRequest) 계약을 사용한다.
+end note
+@enduml

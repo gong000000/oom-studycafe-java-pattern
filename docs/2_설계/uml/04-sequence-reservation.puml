@@ -1,25 +1,112 @@
 @startuml
-actor 회원
-participant StudyCafeFrame
-participant BookingService
-participant ReservationPolicy
-participant PricingService
-participant CommandManager
-participant "Booking Macro" as Macro
-participant "Seat / Book" as Domain
-participant CafeSession
-participant Notification
-회원 -> StudyCafeFrame: 좌석·시간·이용권 선택
-StudyCafeFrame -> BookingService: reserve(memberId, seat, period, ticket)
-BookingService -> ReservationPolicy: forReserve(period)
-ReservationPolicy --> BookingService: CommandGuard
-BookingService -> PricingService: quote(...)
-PricingService --> BookingService: PricingQuote
-BookingService -> CommandManager: execute(MacroCommand)
-CommandManager -> Macro: validate + execute
-Macro -> Domain: seat.reserve / put / history
-CommandManager -> CafeSession: save snapshot
-CafeSession -> Notification: commit rules
-Notification --> StudyCafeFrame: publish + refreshAll
-note over Macro: 실패 시 이미 실행한 part를 역순 undo
+skinparam defaultFontName "Arial"
+skinparam titleFontSize 26
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+autonumber
+title 좌석 예약 — 가격 계산에서 저장·알림까지
+
+actor "회원" as User
+participant "SeatBoardPanel\n(UI)" as UI
+participant "BookingService" as Booking
+participant "ReservationLocks" as Locks
+participant "ReservationPolicy" as Policy
+participant "TicketResolver" as Tickets
+participant "PeriodPassBook" as PassBook
+participant "PricingService" as Pricing
+participant "PricingStrategy" as Strategy
+participant "CommandManager" as Manager
+participant "TimeGuardedCommand" as Guarded
+participant "CommandTransaction" as Tx
+participant "MacroCommand" as Macro
+participant "Seat" as Seat
+participant "ReservationBook" as Book
+participant "ReservationHistoryBook" as History
+participant "CommitHook\n(NotificationCoordinator)" as Hook
+participant "CafeSession\n+ FileDataStore" as Store
+
+User -> UI : 좌석·시간·이용권 선택
+UI -> Booking : reserve(memberId, seat, period, ticket)
+Booking -> Locks : withLock(seatKey)
+activate Booking
+Booking -> Seat : validateReservationMinutes(minutes)
+Booking -> Policy : forReserve(period)
+Policy --> Booking : CommandGuard
+Booking -> Tickets : resolveForReserve(memberId, ticket, period)
+
+alt 정액권 이용권
+  Tickets -> PassBook : requireActive(memberId, weeks, now, period)
+  PassBook --> Tickets : PeriodPass
+  Tickets --> Booking : Resolved(PassRedemption, pass)
+else 일반 이용권
+  Tickets --> Booking : Resolved(ticket, empty)
+end
+
+Booking -> Pricing : quote(PricingRequest)
+activate Pricing
+Pricing -> Strategy : resolve(selection) + calculate(request)
+Strategy --> Pricing : PricingQuote(charge)
+Pricing --> Booking : PricingQuote
+deactivate Pricing
+
+Booking -> Booking : new Reservation(memberId, seatKey, period, charge)
+Booking -> Manager : execute(TimeGuarded(MacroCommand))
+deactivate Booking
+
+Manager -> Tx : transact(EXECUTE)
+activate Tx
+Tx -> Guarded : validateExecute()
+Guarded -> Policy : guard.beforeExecute()
+Guarded -> Macro : validateExecute()
+Tx -> Guarded : execute()
+Guarded -> Macro : execute()
+activate Macro
+
+opt 정액권 사용 단계
+  Macro -> PassBook : use(passId, reservationId, now)
+end
+Macro -> Seat : reserve()
+Seat --> Macro : ReservedState
+Macro -> Book : put(reservation)
+Macro -> History : add(RESERVED entry)
+deactivate Macro
+
+Tx -> Hook : save(pending, EXECUTE)
+activate Hook
+Hook -> Hook : before/after NotificationContext 비교
+Hook -> Store : commit(candidates)
+activate Store
+Store -> Store : saveOperationalSnapshot(nextRevision, expectedRevision)
+Store --> Hook : saved notifications
+deactivate Store
+Hook --> Tx : PostCommit(publish)
+deactivate Hook
+
+Tx -> Manager : history.executed(command)
+Tx -> UI : onExecuted(command) → refresh
+deactivate Tx
+
+alt 실행 또는 저장 실패
+  Macro -> Macro : 이미 실행한 part를 역순 undo
+  Tx -> Hook : rollback
+  Hook -> Store : 저장 취소 / CommitHook.SaveFailure
+  Tx -> UI : onFailed(action, command, failure)
+  note right
+    저장 실패 시 알림은 발행되지 않고,
+    MacroCommand가 앞 단계를 역순으로 복구한다.
+  end note
+end
+
+note over Booking,Policy
+  ReservationPolicy의 guard는
+  지난 시간·중복 예약·연장 가능 여부를
+  실행 전에 검증한다.
+end note
+
+note over Tx,Hook
+  CommandTransaction은
+  검증 → 실행 → 저장 → 이력 → 통지 → 발행
+  순서를 모든 명령에 동일하게 적용한다.
+end note
 @enduml

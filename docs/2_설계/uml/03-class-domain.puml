@@ -1,99 +1,218 @@
 @startuml
+skinparam defaultFontName "Arial"
+skinparam titleFontSize 26
+skinparam shadowing false
 skinparam classAttributeIconSize 0
-interface SeatComponent {
-  +getName()
-  +seatCount()
-  +statusCounts()
-  +seats()
-  +children()
+skinparam classBackgroundColor #FBFCFD
+skinparam classBorderColor #2D3748
+skinparam packageStyle rectangle
+skinparam arrowColor #4A5568
+hide empty members
+title 도메인 모델 — 좌석·예약·주문·회원·결제
+
+package "seat.model" {
+  interface SeatComponent {
+    +getName() : String
+    +seatCount() : int
+    +statusCounts() : Map
+    +seats() : List
+  }
+
+  abstract class SeatGroup<C extends SeatComponent> {
+    -name : String
+    -children : List<C>
+    +addChild(C)
+    +getChildren() : List<C>
+    +seatCount() : int
+    +statusCounts() : Map
+    +seats() : List
+  }
+
+  abstract class Seat {
+    -seatNumber : int
+    -floor : int
+    -zone : int
+    -state : SeatState
+    -readiness : SeatReadiness
+    +reserve()
+    +cancel()
+    +checkIn()
+    +checkOut()
+    +goOut()
+    +back()
+    +clean(readyKey)
+    +reset()
+    +snapshot() : SeatMemento
+    +restore(SeatMemento)
+    +getSeatKey() : String
+    +getDisplayName() : String
+  }
+
+  class Building
+  class Floor
+  class Zone
+  class OpenSeat
+  class FocusRoomSeat
+  class StudyRoomSeat
+  class MeetingRoomSeat
+  class LoungeSeat
+  class PhoneBoothSeat
+  class SeatReadiness
 }
-abstract class SeatGroup<C extends SeatComponent> {
-  -children : List<C>
-  +addChild(C)
-  +seatCount()
-  +statusCounts()
-  +seats()
+
+package "reservation.model" {
+  class Reservation {
+    -id : String
+    -memberId : String
+    -seatKey : String
+    -period : TimeRange
+    -charge : Charge
+    +seatFeeWon() : long
+    +policyName() : String
+  }
+  class ReservationBook {
+    -reservations : Map<String, Reservation>
+    +find(seatKey)
+    +put(Reservation)
+    +remove(seatKey)
+    +all() : List
+  }
+  class ReservationHistoryBook {
+    -entries : List<ReservationHistoryEntry>
+    +add(entry)
+    +forMember(memberId) : List
+  }
+  record ReservationHistoryEntry {
+    +id : String
+    +memberId : String
+    +seatKey : String
+    +period : TimeRange
+    +feeWon : long
+    +policyName : String
+    +action : ReservationAction
+    +reservationId : String
+  }
+  enum ReservationAction {
+    RESERVED
+    CANCELED
+    EXTENDED
+    CHECKED_OUT
+  }
 }
-class Building
-class Floor
-class Zone
-abstract class Seat {
-  -state : SeatState
-  -readiness : SeatReadiness
-  +reserve()
-  +cancel()
-  +checkIn()
-  +checkOut()
-  +clean()
-  +reset()
+
+package "order.model" {
+  class Order {
+    -orderId : int
+    -memberId : String
+    -drink : Drink
+    -quantity : int
+    -options : Set<OrderOption>
+    -state : OrderState
+    -stockEventKey : String
+    +startPreparing()
+    +finishPreparing()
+    +pickUp()
+    +cancel()
+    +snapshot() : OrderMemento
+    +restore(OrderMemento)
+    +getPrice() : int
+  }
+  class OrderBook {
+    +createOrder(...)
+    +add(Order)
+    +getOrders() : List
+  }
+  class Inventory {
+    -stock : EnumMap<Drink,Integer>
+    +take(drink, qty)
+    +add(drink, qty)
+    +snapshot() : Map
+  }
+  enum Drink {
+    AMERICANO
+    LATTE
+    ...
+  }
+  enum OrderOption {
+    MONITOR
+    SILENT_KEYBOARD
+    UNLIMITED_DRINK
+  }
+  enum OrderStatus {
+    RECEIVED
+    PREPARING
+    READY
+    PICKED_UP
+    CANCELED
+  }
 }
-class OpenSeat
-class FocusRoomSeat
-class StudyRoomSeat
-class MeetingRoomSeat
-class LoungeSeat
-class PhoneBoothSeat
-class Reservation {
-  -id : String
-  -memberId : String
-  -seatKey : String
-  -period : TimeRange
-  -charge : Charge
+
+package "member.model" {
+  class Member {
+    -memberId : String
+    -name : String
+    -pointBalanceWon : long
+    -admin : boolean
+    +addPointsWon(long)
+    +deductPointsWon(long)
+    +isAdmin() : boolean
+  }
+  class MemberRegistry {
+    -members : List<Member>
+    +register(Member)
+    +find(id) : Optional
+    +authenticate(...)
+  }
 }
-class ReservationBook
-class ReservationHistoryBook
-class ReservationHistoryEntry {
-  -reservationId : String
-  -action : ReservationAction
-  -feeWon : long
+
+package "payment · pass" {
+  class Payment {
+    -id : String
+    -memberId : String
+    -amountWon : long
+    -method : PaymentMethod
+    -kind : PaymentKind
+    -reservationIds : List
+    -orderIds : List
+  }
+  class PaymentBook {
+    -payments : List<Payment>
+    -refunds : List<Refund>
+    +add(Payment)
+    +addRefund(Refund)
+    +coversReservation(id) : boolean
+    +coversOrder(id) : boolean
+    +remainingWon(payment) : long
+  }
+  class Refund {
+    -id : String
+    -paymentId : String
+    -amountWon : long
+  }
+  class PeriodPass {
+    -id : String
+    -memberId : String
+    -weeks : int
+    -remainingUses : int
+    -validUntil : Instant
+    +use()
+    +restore()
+    +covers(period) : boolean
+  }
+  class PassUsage {
+    -id : String
+    -passId : String
+    -reservationId : String
+  }
+  class PeriodPassBook {
+    +register(pass)
+    +findActive(...)
+    +requireActive(...)
+    +use(passId, reservationId, at)
+    +restore(reservationId)
+  }
 }
-class Order {
-  -orderId : int
-  -memberId : String
-  -drink : Drink
-  -quantity : int
-  -state : OrderState
-}
-class OrderBook
-class OrderMemento
-class Inventory
-class Payment {
-  -id : String
-  -memberId : String
-  -amountWon : long
-  -method : PaymentMethod
-  -kind : PaymentKind
-}
-class PaymentBook
-class Refund
-class PaymentService {
-  +bill(member)
-  +pay(member, method, cashReceived)
-  +refund(admin, payment, amount, reason)
-}
-interface BillQuoter {
-  +calculate(member)
-}
-class BillCalculator {
-  +calculate(member)
-}
-record PaymentRequest {
-  +amountWon : long
-  +cashReceivedWon : long
-}
-interface PaymentProcessor {
-  +method()
-  +pay(member, request)
-  +refund(member, amount)
-  +restore(member, amount)
-}
-class CardPaymentProcessor
-class CashPaymentProcessor
-class PointPaymentProcessor
-class PeriodPass
-class PeriodPassBook
-class Member
-class MemberRegistry
+
 SeatComponent <|.. Seat
 SeatComponent <|.. SeatGroup
 SeatGroup <|-- Building
@@ -108,24 +227,44 @@ Seat <|-- PhoneBoothSeat
 Building o-- Floor
 Floor o-- Zone
 Zone o-- Seat
+
 ReservationBook o-- Reservation
 ReservationHistoryBook o-- ReservationHistoryEntry
+Reservation --> TimeRange
+Reservation --> Charge
 OrderBook o-- Order
-Order --> OrderMemento
-Inventory o-- Order
+Order --> Drink
+Order *-- OrderOption
+Order --> OrderStatus
+Inventory --> Drink
+MemberRegistry o-- Member
+
 PaymentBook o-- Payment
 PaymentBook o-- Refund
-PaymentService --> BillQuoter
-BillCalculator ..|> BillQuoter
-BillCalculator --> ReservationBook
-BillCalculator --> ReservationHistoryBook
-BillCalculator --> PaymentBook
-PaymentService --> PaymentBook
-PaymentService --> PaymentProcessor
-PaymentProcessor --> PaymentRequest
-PaymentProcessor <|.. CardPaymentProcessor
-PaymentProcessor <|.. CashPaymentProcessor
-PaymentProcessor <|.. PointPaymentProcessor
 PeriodPassBook o-- PeriodPass
-MemberRegistry o-- Member
+PeriodPassBook o-- PassUsage
+PeriodPass --> Member
+Payment --> Member
+
+note right of Seat
+  State Context + Memento Originator.
+  상태 변경은 SeatState에 위임하고
+  스냅샷은 sealed SeatMemento로 은닉한다.
+end note
+
+note right of Order
+  전이 규칙은 OrderState가 소유하고
+  스냅샷은 sealed OrderMemento로 은닉한다.
+end note
+
+note bottom of ReservationHistoryEntry
+  CHECKED_OUT 이력의 reservationId와 feeWon을
+  BillCalculator가 읽어 퇴실 후 미결제 좌석 요금을 청구한다.
+end note
+
+note bottom of PaymentBook
+  coversReservation/coversOrder가
+  중복 결제를 막고, remainingWon이
+  부분 환불 가능 금액을 계산한다.
+end note
 @enduml

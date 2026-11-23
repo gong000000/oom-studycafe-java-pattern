@@ -1,0 +1,144 @@
+@startuml
+skinparam defaultFontName "Arial"
+skinparam titleFontSize 26
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #FBFCFD
+skinparam classBorderColor #2D3748
+skinparam packageStyle rectangle
+skinparam arrowColor #4A5568
+hide empty members
+title 저장·복구 아키텍처 — Snapshot Generation과 파일 잠금
+
+package "Composition Root" {
+  class StudyCafeApp
+}
+
+package "Session Aggregate" {
+  class CafeSession {
+    -store : DataStore
+    -seats : List<Seat>
+    -members : MemberRegistry
+    -orders : OrderBook
+    -reservations : ReservationBook
+    -history : ReservationHistoryBook
+    -inbox : NotificationInbox
+    -inventory : Inventory
+    -payments : PaymentBook
+    -periodPasses : PeriodPassBook
+    -revision : long
+    +open(store, layout, stock) : CafeSession
+    +save()
+    +notificationStore() : NotificationStore
+    +commandLog() : List<String>
+  }
+  record OperationalSnapshot {
+    +revision : long
+    +seats : List<Seat>
+    +members : List<Member>
+    +orders : List<Order>
+    +reservations : List<Reservation>
+    +notifications : List<Notification>
+    +stock : Map<Drink,Integer>
+    +payments : List<Payment>
+    +refunds : List<Refund>
+    +periodPasses : List<PeriodPass>
+    +passUsages : List<PassUsage>
+  }
+}
+
+package "DataStore Port" {
+  interface DataStore {
+    +loadOperationalSnapshot() : Optional
+    +saveOperationalSnapshot(snapshot, expectedRevision)
+    +appendCommandLog(line)
+    +readCommandLog() : List
+  }
+  interface LegacyDataLoader
+  interface OperationalSnapshotStore
+  interface CommandLogStore
+  interface NotificationStore
+}
+
+package "File Adapter" {
+  class FileDataStore {
+    -dataDir : Path
+    -lock : Object
+    +loadOperationalSnapshot()
+    +saveOperationalSnapshot(snapshot, expectedRevision)
+    +appendCommandLog(line)
+    +readCommandLog()
+    -withFileLock(operation)
+    -generations() : List<Generation>
+    -readSnapshot(generation)
+  }
+  class DataStoreRegistry {
+    -entries : Map<Path,Entry>
+    +instance() : DataStoreRegistry
+    +open(directory) : DataStore
+    +release(directory)
+  }
+  class Entry {
+    -lock : Object
+    -store : DataStore
+  }
+}
+
+package "File System" {
+  class "data/generation-N/" as GenerationDir <<directory>>
+  class "seats.dat\nmembers.dat\norders.dat\nreservations.dat" as DomainFiles <<files>>
+  class "notifications.dat\ncleared-notifications.dat" as NoticeFiles <<files>>
+  class "payments.dat\nrefunds.dat\nperiod-passes.dat\npass-usages.dat" as FinanceFiles <<files>>
+  class "reservation-history.dat\nstock.dat" as HistoryFiles <<files>>
+  class "command.log" as CommandLog <<file>>
+  class ".operational.lock" as LockFile <<file>>
+  class ".pending-*/" as StagingDir <<directory>>
+}
+
+StudyCafeApp --> DataStoreRegistry
+StudyCafeApp --> CafeSession
+CafeSession --> OperationalSnapshot
+CafeSession --> DataStore
+CafeSession --> NotificationStore
+DataStoreRegistry o-- Entry
+Entry --> FileDataStore
+FileDataStore ..|> DataStore
+FileDataStore ..|> LegacyDataLoader
+FileDataStore ..|> OperationalSnapshotStore
+FileDataStore ..|> CommandLogStore
+FileDataStore --> GenerationDir
+FileDataStore --> LockFile
+FileDataStore --> CommandLog
+FileDataStore ..> StagingDir : atomic staging
+GenerationDir *-- DomainFiles
+GenerationDir *-- NoticeFiles
+GenerationDir *-- FinanceFiles
+GenerationDir *-- HistoryFiles
+
+note right of CafeSession
+  저장 성공 시 revision 증가
+  inbox·inventory 교체
+  같은 경로 = 같은 lock
+end note
+
+note right of FileDataStore
+  saveOperationalSnapshot:
+  1) 파일 잠금 획득
+  2) latestRevision == expectedRevision 검증
+  3) 최신 generation 읽기 검증
+  4) .pending-*에 전체 스냅샷 기록
+  5) ATOMIC_MOVE로 generation-N 공개
+  6) 이전 generation 정리
+end note
+
+note bottom of StagingDir
+  저장 중간 디렉터리.
+  실패하면 삭제하고 기존 generation은 보존한다.
+end note
+
+note bottom of DataStoreRegistry
+  경로를 absolute/normalize해
+  Entry(lock, store)를 공유한다.
+  release는 store 참조만 비우고 lock은 유지한다.
+end note
+@enduml

@@ -1,85 +1,119 @@
 @startuml
+skinparam defaultFontName "Arial"
+skinparam titleFontSize 26
+skinparam shadowing false
 skinparam classAttributeIconSize 0
-package "UI" {
+skinparam classBackgroundColor #FBFCFD
+skinparam classBorderColor #4A5568
+skinparam packageStyle rectangle
+skinparam nodesep 30
+skinparam ranksep 35
+skinparam arrowColor #4A5568
+hide empty members
+top to bottom direction
+title 전체 시스템 아키텍처 — 계층·포트·조립
+
+package "Presentation · Swing" {
   class StudyCafeFrame
-  class SessionSubscription
-  class SeatBoardPanel
-  class OrderPanel
-  class PaymentPanel
-  class HistoryPanel
-  class SalesPanel
   class CafeUiServices
+  class "SeatBoardPanel · OrderPanel · PaymentPanel\nHistoryPanel · NotificationPanel · SalesPanel" as Panels
+  class SessionSubscription
 }
-package "Application" {
-  class BookingService
-  class TicketResolver
-  class OrderService
-  class PaymentService
-  class BillCalculator
+
+package "Application Service" {
+  class "BookingService\n+ TicketResolver" as Booking
+  class "OrderService\n+ StockService" as OrderingService
+  class "PaymentService\n+ PeriodPassService\n+ PointChargeService" as Commerce
+  class "SalesService\n+ MemberService" as Support
+}
+
+package "Application Ports" {
+  interface CommandBus
+  interface PriceQuoter
   interface BillQuoter
-  class PeriodPassService
-  class PointChargeService
-  class SalesService
-  class StockService
-  class MemberService
+  interface NotificationRegistry
 }
+
 package "Command Core" {
   class CommandManager
   class CommandTransaction
-  class MacroCommand
-  class CommandChain
-  class CommandAction
-  class TimeGuardedCommand
+  class "MacroCommand\nTimeGuardedCommand" as CommandComposite
+  interface CommitHook
 }
-package "Domain" {
-  class Seat
-  class Building
-  class Reservation
-  class Order
-  class Payment
-  class PeriodPass
-  class Member
+
+package "Domain Model" {
+  class "Seat · Building\nZone · Floor\nReservation · History" as Seating
+  class "Order · Inventory\nDrink · OrderOption" as Ordering
+  class "Payment · Refund\nPeriodPass · Member" as Billing
 }
-package "Pattern" {
-  interface SeatFactory
-  interface SeatState
+
+package "Policy · Strategy" {
   interface PricingStrategy
-  class PricingDecorator
-  class DiscountDecorator
   interface PaymentProcessor
-  class PaymentRequest
-  class NotificationSubject
-  class NotificationCoordinator
+  interface NotificationRule
 }
+
 package "Infrastructure" {
   class CafeSession
-  class DataStoreRegistry
-  class FileDataStore
-  class OperationalSnapshot
+  class "DataStoreRegistry\nFileDataStore" as Storage
+  class "OperationalSnapshot\nGeneration" as Snapshot
+  class "NotificationSubject\nNotificationObserver" as Notifications
+  class NotificationCoordinator
+  class StudyCafeApp <<Composition Root>>
 }
+
 StudyCafeFrame --> CafeUiServices
-CafeUiServices --> BookingService
-CafeUiServices --> OrderService
-CafeUiServices --> PaymentService
-CafeUiServices --> SalesService
-BookingService --> CommandManager
-BookingService --> TicketResolver
-OrderService --> CommandManager
-PaymentService --> CommandManager
-PaymentService --> BillQuoter
-BillCalculator ..|> BillQuoter
-PaymentService --> PaymentProcessor
-PaymentProcessor ..> PaymentRequest
-BookingService --> Seat
-BookingService --> Reservation
-OrderService --> Order
-PaymentService --> Payment
-BookingService --> PricingStrategy
-PricingStrategy <|.. PricingDecorator
-PricingDecorator <|-- DiscountDecorator
-OrderService --> SeatFactory
-CafeSession --> DataStoreRegistry
-DataStoreRegistry --> FileDataStore
-CafeSession --> OperationalSnapshot
-NotificationCoordinator --> NotificationSubject
+StudyCafeFrame o-- Panels
+StudyCafeFrame --> SessionSubscription
+CafeUiServices --> Booking
+CafeUiServices --> OrderingService
+CafeUiServices --> Commerce
+CafeUiServices --> Support
+
+Booking --> CommandBus
+Booking --> PriceQuoter
+OrderingService --> CommandBus
+Commerce --> CommandBus
+Commerce --> BillQuoter
+Commerce --> PaymentProcessor
+Support --> NotificationRegistry
+
+CommandBus <|.. CommandManager
+CommandManager --> CommandTransaction
+CommandTransaction --> CommitHook
+CommandManager --> CommandComposite
+CommitHook <|.. NotificationCoordinator
+
+Booking --> Seating
+OrderingService --> Ordering
+Commerce --> Billing
+Commerce --> PricingStrategy
+Commerce --> NotificationRule
+Support --> Billing
+
+StudyCafeApp --> CafeSession
+StudyCafeApp --> CommandManager
+StudyCafeApp --> Storage
+StudyCafeApp --> NotificationCoordinator
+StudyCafeApp --> CafeUiServices
+CafeSession --> Storage
+CafeSession --> Snapshot
+CafeSession --> Notifications
+NotificationCoordinator --> Notifications
+NotificationCoordinator --> NotificationRule
+
+note right of StudyCafeApp
+  서비스·Command·전략·알림 규칙을
+  생성자 주입으로 조립하는 Composition Root.
+end note
+
+note right of CommandTransaction
+  validate → execute → save →
+  history → notify 순서를 고정한다.
+end note
+
+note bottom of CafeSession
+  좌석·회원·주문·예약·알림·재고·결제·
+  정액권·이력을 하나의 스냅샷 단위로 묶는다.
+end note
 @enduml

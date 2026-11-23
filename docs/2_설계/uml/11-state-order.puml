@@ -1,0 +1,42 @@
+@startuml
+skinparam defaultFontName "Arial"
+skinparam titleFontSize 26
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #F4F8FC
+  BorderColor #548235
+  ArrowColor #548235
+}
+!pragma layout smetana
+title 주문 상태 기계
+
+state "ReceivedState\n접수" as Received
+state "PreparingState\n제조 중" as Preparing
+state "ReadyState\n제조 완료" as Ready
+state "PickedUpState\n수령 완료" as PickedUp
+state "CanceledState\n취소됨" as Canceled
+
+[*] --> Received
+Received --> Preparing : START_PREPARING
+Preparing --> Ready : FINISH_PREPARING
+Ready --> PickedUp : PICK_UP
+Received --> Canceled : CANCEL
+PickedUp --> [*]
+Canceled --> [*]
+
+note right of Received
+  접수에서만 취소
+  재고 복원 포함
+end note
+
+note right of Preparing
+  제조 시작 후
+  수령만 가능
+end note
+
+note bottom of Received
+  표 기반 State
+  status() + transitions()
+  sealed Order.OrderMemento
+end note
+@enduml

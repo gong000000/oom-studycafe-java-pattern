@@ -1,0 +1,191 @@
+@startuml
+skinparam defaultFontName "Arial"
+skinparam titleFontSize 26
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #FBFCFD
+skinparam classBorderColor #2D3748
+skinparam packageStyle rectangle
+skinparam arrowColor #4A5568
+hide empty members
+title Command 아키텍처 — 요청 객체·트랜잭션·복구
+
+package "Command Core" {
+  interface Command {
+    +execute()
+    +undo()
+    +getDescription() : String
+    +validateExecute()
+    +validateUndo()
+  }
+
+  abstract class AbstractCommand {
+    -executed : boolean
+    +execute()
+    +undo()
+    #doExecute()
+    #doUndo()
+  }
+
+  abstract class SnapshotCommand<S> {
+    -stateBefore : S
+    -stateAfter : S
+    #currentState() : S
+    #restoreState(S)
+    #perform()
+  }
+
+  class MacroCommand {
+    -parts : List<Command>
+    +validateExecute()
+    +validateUndo()
+  }
+
+  record TimeGuardedCommand {
+    +command : Command
+    +guard : CommandGuard
+    +validateExecute()
+    +validateUndo()
+    +execute()
+    +undo()
+  }
+
+  class CommandChain {
+    -steps : List<Command>
+    +add(Command)
+    +build(description) : Command
+  }
+
+  interface CommandExecutor {
+    +execute(Command)
+  }
+  interface CommandBus {
+    +undo() : Command
+    +redo() : Command
+    +canUndo() : boolean
+    +canRedo() : boolean
+    +addListener(CommandListener)
+  }
+  interface CommandListener {
+    +onExecuted(Command)
+    +onUndone(Command)
+    +onRedone(Command)
+    +onFailed(CommandAction, Command, RuntimeException)
+  }
+}
+
+package "Invoker · Transaction" {
+  class CommandManager {
+    -history : CommandHistory
+    -notifier : CommandNotifier
+    -transaction : CommandTransaction
+    +execute(Command)
+    +undo() : Command
+    +redo() : Command
+  }
+  class CommandTransaction {
+    +execute(Command)
+    +undo() : Command
+    +redo() : Command
+  }
+  record Step {
+    +action : CommandAction
+    +command : Command
+    +operation : Runnable
+    +rollback : Runnable
+    +recordHistory : Runnable
+    +notifyListeners : Consumer
+  }
+  enum CommandAction {
+    EXECUTE
+    UNDO
+    REDO
+    +phase() : CommitPhase
+  }
+  class CommandHistory {
+    +executed(Command)
+    +undoCompleted(Command)
+    +redoCompleted(Command)
+    +peekUndo() : Command
+    +peekRedo() : Command
+  }
+  class CommandNotifier {
+    +add(CommandListener)
+    +remove(CommandListener)
+    +fire(Consumer<CommandListener>)
+  }
+}
+
+package "Persistence Hook" {
+  interface CommitHook {
+    +begin() : Pending
+    +save(Pending, CommitPhase, Runnable) : PostCommit
+  }
+  class CommitGuard
+  enum CommitPhase {
+    EXECUTE
+    UNDO
+    REDO
+  }
+  class NotificationCoordinator
+}
+
+
+Command <|.. AbstractCommand
+AbstractCommand <|-- SnapshotCommand
+AbstractCommand <|-- MacroCommand
+Command <|.. TimeGuardedCommand
+CommandChain ..> MacroCommand : build
+TimeGuardedCommand o-- Command
+TimeGuardedCommand --> CommandGuard
+CommandManager ..|> CommandBus
+CommandBus --|> CommandExecutor
+CommandManager --> CommandTransaction
+CommandManager --> CommandHistory
+CommandManager --> CommandNotifier
+CommandTransaction --> CommitHook
+CommandTransaction --> CommandAction
+CommandTransaction ..> Step
+CommandNotifier --> CommandListener
+NotificationCoordinator ..|> CommitHook
+CommitGuard ..|> CommitHook
+CommandTransaction ..> NotificationCoordinator : hook.save
+
+BookingCommands ..> CommandChain
+BookingCommands ..> TimeGuardedCommand
+SeatCommands ..> SeatTransitionCommand : create
+OrderCommands ..> MacroCommand
+PutReservationCommand --|> AbstractCommand
+RecordReservationHistoryCommand --|> AbstractCommand
+PlaceOrderCommand --|> AbstractCommand
+PayCommand --|> AbstractCommand
+RefundCommand --|> AbstractCommand
+
+note right of Command
+  핵심 계약은 execute/undo와
+  validate 훅만 가진다.
+end note
+
+note right of TimeGuardedCommand
+  validate 단계에서만 guard를 호출하고,
+  보상 경로는 execute/undo만 위임한다.
+end note
+
+note bottom of CommandTransaction
+  validate → execute → save →
+  history → notify 순서를 고정하고,
+  실패 시 rollback과 onFailed를 실행한다.
+end note
+
+note bottom of CommandChain
+  Optional 단계를 걸러
+  1개면 그대로, 여러 개면
+  MacroCommand로 조립한다.
+end note
+
+note bottom of Command
+  ConcreteCommand: SeatTransition, PutReservation,
+  RecordReservationHistory, PlaceOrder, Pay, Refund.
+  CommandChain/BookingCommands/OrderCommands가 조립한다.
+end note
+@enduml

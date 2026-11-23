@@ -1,0 +1,139 @@
+@startuml
+skinparam defaultFontName "Arial"
+skinparam titleFontSize 26
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #FBFCFD
+skinparam classBorderColor #2D3748
+skinparam packageStyle rectangle
+skinparam arrowColor #4A5568
+hide empty members
+title 요금 Strategy·Decorator — 이용권과 할인 조합
+
+package "Strategy" {
+  interface PricingStrategy {
+    +id() : String
+    +displayName() : String
+    +ticketType() : Class
+    +calculate(PricingRequest) : PricingQuote
+    +seatSurchargePolicy() : SeatSurchargePolicy
+  }
+
+  abstract class TicketTypeStrategy<T extends TicketSelection> {
+    +ticketType() : Class<T>
+    +calculate(PricingRequest) : PricingQuote
+    #calculate(PricingRequest, T) : PricingQuote
+  }
+
+  class HourlyStrategy
+  class PeriodPassStrategy
+  class PassRedemptionStrategy
+
+  abstract class PricingDecorator {
+    #base : PricingStrategy
+    +id() / displayName() / ticketType()
+    +seatSurchargePolicy()
+  }
+  class DiscountDecorator {
+    -policy : DiscountPolicy
+    +calculate(PricingRequest)
+  }
+
+  class PricingService {
+    +quote(PricingRequest) : PricingQuote
+  }
+  class PricingStrategyResolver {
+    -byTicketType : Map
+    +resolve(TicketSelection) : PricingStrategy
+  }
+  class PricingStrategies {
+    +withStackedDiscounts(base, policies) : PricingStrategy
+  }
+}
+
+package "Ticket · Quote" {
+  interface TicketSelection {
+    +SingleUse
+    +PeriodPass
+    +PassRedemption
+  }
+  record PricingRequest {
+    +period : TimeRange
+    +seatKey : String
+    +selection : TicketSelection
+    +seatSurchargeWon : long
+  }
+  record PricingQuote {
+    +charge : Charge
+    +originalFeeWon : long
+    +seatFeeWon() : long
+    +policyName() : String
+    +plusSurcharge(long)
+    +withDiscountedFee(fee, label)
+  }
+  record Charge {
+    +strategyId : String
+    +policyName : String
+    +feeWon : long
+  }
+  interface SeatSurchargePolicy {
+    +full()
+    +none()
+    +surcharge(PricingRequest) : long
+  }
+}
+
+package "Discount Policy" {
+  interface DiscountPolicy {
+    +appliesTo(TimeRange) : boolean
+    +percent() : int
+    +label() : String
+    +applyDiscount(original, current) : long
+  }
+  class NightDiscountPolicy
+  class WeekendDiscountPolicy
+  class HappyHourDiscountPolicy
+  record WeekdayOnlyDiscountDecorator {
+    +base : DiscountPolicy
+    +appliesTo(TimeRange)
+  }
+}
+
+PricingStrategy <|.. TicketTypeStrategy
+TicketTypeStrategy <|-- HourlyStrategy
+TicketTypeStrategy <|-- PeriodPassStrategy
+TicketTypeStrategy <|-- PassRedemptionStrategy
+PricingStrategy <|.. PricingDecorator
+PricingDecorator <|-- DiscountDecorator
+DiscountDecorator --> DiscountPolicy
+PricingStrategies --> DiscountDecorator
+PricingService --> PricingStrategyResolver
+PricingService --> PricingStrategy
+PricingStrategyResolver --> PricingStrategy
+PricingStrategy --> PricingRequest
+PricingStrategy --> PricingQuote
+PricingQuote --> Charge
+PricingRequest --> TicketSelection
+PricingStrategy --> SeatSurchargePolicy
+DiscountPolicy <|.. NightDiscountPolicy
+DiscountPolicy <|.. WeekendDiscountPolicy
+DiscountPolicy <|.. HappyHourDiscountPolicy
+DiscountPolicy <|.. WeekdayOnlyDiscountDecorator
+WeekdayOnlyDiscountDecorator --> DiscountPolicy
+
+note right of PricingStrategyResolver
+  전략 선택은 ticketType() 인덱스로만 수행한다.
+  누락·중복 타입은 생성 시점에 거부한다.
+end note
+
+note right of PricingService
+  calculate()로 기본 요금을 계산한 뒤
+  seatSurchargePolicy()의 추가 요금을
+  최외곽에서 한 번만 더한다.
+end note
+
+note bottom of DiscountDecorator
+  base.calculate()의 originalFeeWon을 기준으로
+  각 할인율을 합산하므로 적용 순서와 무관하다.
+end note
+@enduml

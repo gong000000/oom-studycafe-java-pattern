@@ -1,0 +1,52 @@
+@startuml
+skinparam defaultFontName "Arial"
+skinparam titleFontSize 26
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #F4F8FC
+  BorderColor #2E75B6
+  ArrowColor #2E75B6
+}
+!pragma layout smetana
+title 좌석 State Machine — 상태·전이·준비 키
+
+state "EmptyState\n빈 좌석" as Empty
+state "ReservedState\n예약됨" as Reserved
+state "OccupiedState\n사용 중" as Occupied
+state "AwayState\n외출" as Away
+state "CleaningState\n정리 중" as Cleaning
+
+[*] --> Empty
+Empty --> Reserved : RESERVE / 예약
+Reserved --> Occupied : CHECK_IN / 입실
+Reserved --> Empty : CANCEL / 예약취소
+Occupied --> Away : GO_OUT / 외출
+Away --> Occupied : BACK / 복귀
+Occupied --> Cleaning : CHECK_OUT / 퇴실
+Cleaning --> Empty : CLEAN
+
+
+note right of Reserved
+  dueNotice = CHECK_IN_AVAILABLE
+  allowsExtension = false
+end note
+note right of Occupied
+  dueNotice = CHECK_OUT_REMINDER
+  allowsExtension = true
+end note
+note right of Away
+  dueNotice = CHECK_OUT_REMINDER
+  allowsExtension = false
+end note
+
+note bottom of Cleaning
+  CLEAN 완료 후
+  SeatReadiness.ready(readyKey) 기록
+  다음 예약자에게 READY 전달
+end note
+
+legend right
+  RESET → Empty
+  allows = transitions
+endlegend
+@enduml

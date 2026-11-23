@@ -1,19 +1,77 @@
 @startuml
-actor 회원
-participant PeriodPassService
-participant PaymentService
-participant PeriodPassBook
-participant BookingService
-participant PassRedemptionStrategy
-participant CommandManager
-participant UsePassCommand
-회원 -> PeriodPassService: purchase(member, weeks, method, cashReceived)
-PeriodPassService -> PaymentService: 정액권 가격 결제·현금 검증
-PeriodPassService -> PeriodPassBook: register(pass)
-회원 -> BookingService: reserve(..., PeriodPass)
-BookingService -> PeriodPassBook: requireActive(...)
-BookingService -> PassRedemptionStrategy: quote(PassRedemption)
-BookingService -> CommandManager: execute(MacroCommand)
-CommandManager -> UsePassCommand: execute
-UsePassCommand -> PeriodPassBook: use(passId, reservationId)
+skinparam defaultFontName "Arial"
+skinparam titleFontSize 26
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+autonumber
+title 정액권 — 구매·등록·예약 사용·복원
+
+actor "회원" as User
+participant "PeriodPassService" as PassService
+participant "PriceList" as Prices
+participant "PaymentService" as Payment
+participant "CommandManager" as Manager
+participant "CommandTransaction" as Tx
+participant "MacroCommand" as Macro
+participant "AddPeriodPassCommand" as AddPass
+participant "PayCommand" as Pay
+participant "PeriodPassBook" as PassBook
+participant "BookingService" as Booking
+participant "TicketResolver" as Tickets
+participant "UsePeriodPassCommand" as UsePass
+participant "CommitHook" as Hook
+participant "CafeSession\n+ FileDataStore" as Store
+
+User -> PassService : purchase(member, weeks, method, cash)
+PassService -> Prices : periodPassPrice(weeks)
+Prices --> PassService : priceWon
+PassService -> Payment : preparePayment(kind=PASS, cash)
+Payment --> PassService : PayCommand
+PassService -> PassService : new PeriodPass(...)
+PassService -> Manager : execute(MacroCommand[AddPeriodPass, Pay])
+Manager -> Tx : transact(EXECUTE)
+activate Tx
+Tx -> Macro : validateExecute
+Tx -> Macro : execute
+activate Macro
+Macro -> AddPass : execute → PassBook.register(pass)
+Macro -> Pay : execute → PaymentProcessor.pay(PaymentRequest)
+Macro --> Tx : 성공
+Tx -> Hook : save(pending, EXECUTE)
+Hook -> Store : saveOperationalSnapshot
+Store --> Hook : saved
+Hook --> Tx : publish
+Tx -> PassBook : pass 조회 가능
+deactivate Macro
+deactivate Tx
+
+User -> Booking : reserve(member, seat, period, PeriodPass)
+Booking -> Tickets : resolveForReserve(...)
+Tickets -> PassBook : requireActive(memberId, weeks, now, period)
+PassBook --> Tickets : PeriodPass
+Tickets --> Booking : Resolved(PassRedemption, pass)
+Booking -> Manager : execute(TimeGuarded Macro)
+Manager -> Tx : transact(EXECUTE)
+Tx -> UsePass : execute
+UsePass -> PassBook : use(passId, reservationId, now)
+PassBook --> UsePass : remainingUses - 1
+
+group 예약 취소 / 전체 초기화
+  User -> Booking : cancel(...)
+  Booking -> PassBook : usageFor(reservationId)
+  Booking -> Manager : execute(RestorePeriodPassCommand)
+  Manager -> Tx : execute
+  Tx -> PassBook : restore(reservationId)
+  PassBook --> Tx : remainingUses + 1
+end
+
+note over PassBook
+  PeriodPass는 weeks·validUntil·remainingUses를 보관한다.
+  requireActive()는 회원·기간·잔여 횟수·예약 구간 포함 여부를 확인한다.
+end note
+
+note over AddPass,Pay
+  구매는 정액권 등록과 결제를 하나의 MacroCommand로 묶어
+  저장 실패 시 둘 다 롤백한다.
+end note
 @enduml

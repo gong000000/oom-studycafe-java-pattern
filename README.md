@@ -10,8 +10,8 @@
 
 저장은 `OperationalSnapshot` 단위로 `data/generation-*`에 원자 기록된다. 좌석은 추상 Product `Seat`와 `OpenSeat`·`FocusRoomSeat`·`StudyRoomSeat`·`MeetingRoomSeat`·`LoungeSeat`·`PhoneBoothSeat` ConcreteProduct로 저장된다. 결제·환불·정액권·정액권 사용 이력·예약 이력도 같은 스냅샷에 포함되며, 이전 저장본에 없는 파일은 빈 목록으로 읽는다.
 
-- Java 파일: main 213개, test 61개
-- 테스트: `mvn clean test` 기준 392개 통과
+- Java 파일: main 214개, test 61개
+- 테스트: `mvn clean test` 기준 398개 통과
 - 소스 주석: 0줄
 
 ## 주요 기능
@@ -25,7 +25,7 @@
 - 예약 내역 조회 (회원 본인 예약, 관리자 전체 예약, 예약 취소·연장)
 - 관리자 재고 변경, 부족 재고 표시와 변경 결과 안내 (재고 변경도 Command로 기록·되돌리기)
 - 요금 정책 선택과 좌석 요금 계산·견적 (시간제 + 심야·주말·해피아워 할인 Decorator, 정액권은 고정가)
-- 결제·환불 (카드·현금·포인트, 신규 회원 웰컴 포인트 10,000원, 관리자 부분·전액 환불)
+- 결제·환불 (카드·현금·포인트, 신규 회원 웰컴 포인트 10,000원, 관리자 부분·전액 환불·영수증 발급)
 - 정액권 상품 (4·8·12주 구매·회원 등록, 예약 시 1회 차감, 취소·전체 초기화 시 복원)
 - 포인트 충전 상품 (카드·현금 충전, 충전 취소 시 포인트 회수)
 - 관리자 매출 통계 (일별·월별 매출, 결제 수단별 매출, 음료별 판매, 좌석 이용률)
@@ -56,7 +56,7 @@
 
 필수 8개 패턴 외에 `Seat.SeatMemento`·`Order.OrderMemento`(Memento), `AbstractCommand.execute()`→`doExecute()`와 `TicketTypeStrategy.calculate()`(Template Method), `CommandChain`(Builder), `CommandGuard.NONE`·`CommitHook.NONE`(Null Object)을 사용한다. `MacroCommand`는 매크로 안에 매크로를 넣을 수 있는 재귀 Composite이고, `TimeGuardedCommand`는 Command를 감싸 실행 전 검사를 더하는 Decorator다.
 
-현금 결제는 `PaymentPanel`에서 받은 현금을 입력받아 서비스 결제·정액권 구매·포인트 충전에 전달한다. `CashPaymentProcessor`는 받은 금액이 결제 금액보다 적으면 결제를 거부하고, 초과 금액은 결제 기록의 실제 결제 금액만 남긴다. 현금 입력은 현금 결제에서만 활성화하고, 결제 성공·결제 수단 변경·회원 변경 시 초기화한다. 퇴실 후에는 `ReservationHistoryEntry.reservationId()`와 `BillCalculator`가 `CHECKED_OUT` 이력을 읽어 미결제 좌석 요금을 한 번만 청구한다. 매출 통계는 `sales.SalesService`가 결제·환불·예약·주문을 읽어 일별·월별 매출과 좌석 이용률을 계산하며, 결제/환불 스냅샷과 함께 저장된다. 정액권은 `pass.PeriodPassBook`이 구매·등록·잔여 횟수 차감·복원을 담당하고, 포인트 충전은 `payment.PointChargeService`가 `AddPointsCommand`와 결제 Command를 묶어 처리한다. 이용 옵션은 `option.OrderOption` 합산으로 요금을 계산하고, 동시 예약은 `booking.ReservationLocks`가 좌석별로 직렬화한다.
+현금 결제는 `PaymentPanel`에서 받은 현금을 입력받아 서비스 결제·정액권 구매·포인트 충전에 전달한다. `CashPaymentProcessor`는 받은 금액이 결제 금액보다 적으면 결제를 거부하고, 초과 금액은 결제 기록의 실제 결제 금액만 남긴다. 현금 입력은 현금 결제에서만 활성화하고, 결제 성공·결제 수단 변경·회원 변경 시 초기화한다. 퇴실 후에는 `ReservationHistoryEntry.reservationId()`와 `BillCalculator`가 `CHECKED_OUT` 이력을 읽어 미결제 좌석 요금을 한 번만 청구한다. 매출 통계는 `sales.SalesService`가 결제·환불·예약·주문을 읽어 일별·월별 매출과 좌석 이용률을 계산하며, 결제/환불 스냅샷과 함께 저장된다. 정액권은 `pass.PeriodPassBook`이 구매·등록·잔여 횟수 차감·복원을 담당하고, 포인트 충전은 `payment.PointChargeService`가 `AddPointsCommand`와 결제 Command를 묶어 처리한다. 이용 옵션은 `option.OrderOption` 합산으로 요금을 계산하고, 동시 예약은 `booking.ReservationLocks`가 좌석별로 직렬화한다. `PaymentService.payWithReceipt()`는 실제 결제에 사용한 청구서와 결제 정보를 `PaymentReceipt`로 반환한다. `PaymentPanel`은 결제·정액권 구매·포인트 충전 성공 후 영수증을 표시한다. 영수증에는 결제 번호·회원·시각·수단·항목별 금액·합계를 표시하고, 현금 결제에는 수령액과 거스름돈을 함께 표시한다. 결제나 저장이 실패하면 영수증을 표시하지 않는다.
 
 카페 운영 프리셋(평상시·시험기간)은 패턴으로 포장하지 않고 `common.CafeSetup` record와 `common.CafeSetups` 레지스트리로 관리한다. `CafeConfig.load(...)`가 `-Dstudycafe.setup` 값을 받아 좌석 배치·요금표·초기 재고·할인 정책 목록을 한 번에 고르며, 설정은 `StudyCafeApp` 조립 지점에서 생성해 생성자 주입한다.
 

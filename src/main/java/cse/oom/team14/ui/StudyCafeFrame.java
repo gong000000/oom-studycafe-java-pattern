@@ -30,7 +30,9 @@ import java.util.List;
 import java.util.Objects;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
+import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 
 public class StudyCafeFrame extends JFrame {
@@ -75,7 +77,15 @@ public class StudyCafeFrame extends JFrame {
         this.sessionSubscription = new SessionSubscription(subject);
         this.orderPanel = new OrderPanel(orderService, this::guarded);
         this.paymentPanel = new PaymentPanel(services.payments(), services.passes(), services.pointCharges(),
-                services.prices(), zone, this::guarded);
+                services.prices(), zone, this::guarded, text -> {
+                    JTextArea receipt = new JTextArea(text, 18, 60);
+                    receipt.setEditable(false);
+                    receipt.setLineWrap(true);
+                    receipt.setWrapStyleWord(true);
+                    receipt.setCaretPosition(0);
+                    JOptionPane.showMessageDialog(this, new JScrollPane(receipt),
+                            "결제 영수증", JOptionPane.INFORMATION_MESSAGE);
+                });
         this.salesPanel = new SalesPanel(services.sales(), zone);
         this.historyPanel = new HistoryPanel(services.booking(), services.payments(), cafe.reservationHistory(),
                 cafe.seats(), zone);

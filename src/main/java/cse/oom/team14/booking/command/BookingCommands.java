@@ -10,6 +10,7 @@ import cse.oom.team14.seat.model.Seat;
 import java.util.List;
 import java.util.Optional;
 
+/** 예약·취소·연장·퇴실 명령을 CommandChain으로 조립한다. */
 public final class BookingCommands {
     private BookingCommands() { }
 
@@ -50,18 +51,8 @@ public final class BookingCommands {
     public static Command cancelAsAdmin(Seat seat, ReservationBook book, Optional<Reservation> reservation,
                                         CommandGuard guard, Optional<Command> passRestore,
                                         Optional<Command> history) {
-        requireSeat(seat);
-        requireBook(book);
         if (reservation == null) throw new IllegalArgumentException("reservation must not be null");
-        if (guard == null) throw new IllegalArgumentException("guard must not be null");
-        requireOptional(passRestore, "passRestore");
-        requireOptional(history, "history");
-        Command body = CommandChain.create()
-                .add(passRestore)
-                .add(withRecordRemoval(seat, book, "예약취소", SeatCommands.cancel(seat)))
-                .add(history)
-                .build(seat.getDisplayName() + " — 예약취소");
-        return reservation.isEmpty() ? body : new TimeGuardedCommand(body, guard);
+        return cancel(seat, book, guard, passRestore, history);
     }
 
     public static Command checkIn(Seat seat, CommandGuard guard) {

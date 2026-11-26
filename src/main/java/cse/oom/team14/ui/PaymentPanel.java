@@ -7,6 +7,7 @@ import cse.oom.team14.payment.Bill;
 import cse.oom.team14.payment.BillLine;
 import cse.oom.team14.payment.Payment;
 import cse.oom.team14.payment.PaymentMethod;
+import cse.oom.team14.payment.PaymentReceipt;
 import cse.oom.team14.payment.PaymentService;
 import cse.oom.team14.payment.PointChargeService;
 import cse.oom.team14.pricing.PriceList;
@@ -32,6 +33,7 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 
+/** 결제·환불·정액권·포인트 충전과 영수증을 처리한다. */
 final class PaymentPanel extends JPanel {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
@@ -41,6 +43,7 @@ final class PaymentPanel extends JPanel {
     private final PriceList prices;
     private final ZoneId zone;
     private final Consumer<Runnable> guard;
+    private final Consumer<String> receiptDisplay;
     private final JLabel points = new JLabel(" ");
     private final JLabel total = new JLabel(" ");
     private final JLabel status = new JLabel(" ");
@@ -61,7 +64,7 @@ final class PaymentPanel extends JPanel {
     private Member user;
 
     PaymentPanel(PaymentService payments, PeriodPassService passes, PointChargeService pointCharges,
-                 PriceList prices, ZoneId zone, Consumer<Runnable> guard) {
+                 PriceList prices, ZoneId zone, Consumer<Runnable> guard, Consumer<String> receiptDisplay) {
         super(new BorderLayout(6, 6));
         if (payments == null) throw new IllegalArgumentException("결제 서비스가 필요합니다.");
         if (passes == null) throw new IllegalArgumentException("정액권 서비스가 필요합니다.");
@@ -69,11 +72,13 @@ final class PaymentPanel extends JPanel {
         if (prices == null) throw new IllegalArgumentException("가격표가 필요합니다.");
         if (zone == null) throw new IllegalArgumentException("시간대가 필요합니다.");
         if (guard == null) throw new IllegalArgumentException("예외 처리기가 필요합니다.");
+        if (receiptDisplay == null) throw new IllegalArgumentException("영수증 표시기가 필요합니다.");
         this.payments = payments;
         this.passes = passes;
         this.pointCharges = pointCharges;
         this.zone = zone;
         this.guard = guard;
+        this.receiptDisplay = receiptDisplay;
         this.prices = prices;
         setBorder(BorderFactory.createTitledBorder("결제"));
 
@@ -209,11 +214,14 @@ final class PaymentPanel extends JPanel {
     private void payBill() {
         if (user == null || user.isAdmin()) throw new IllegalStateException("회원으로 로그인하세요.");
         PaymentMethod selected = (PaymentMethod) method.getSelectedItem();
-        Payment payment = payments.pay(user, selected, cashReceivedWon());
+        long received = cashReceivedWon();
+        PaymentReceipt receipt = payments.payWithReceipt(user, selected, received);
+        Payment payment = receipt.payment();
         cashReceived.setText("");
         status.setText("결제 완료: " + String.format("%,d", payment.amountWon()) + "원 ("
                 + payment.method().label() + ")");
         refresh();
+        showReceipt(payment, receipt.bill().lines(), received);
     }
 
     private void refundPayment() {
@@ -251,10 +259,12 @@ final class PaymentPanel extends JPanel {
             throw new IllegalArgumentException("포인트 충전 금액은 숫자로 입력하세요.");
         }
         PaymentMethod selected = (PaymentMethod) method.getSelectedItem();
-        Payment payment = pointCharges.purchase(user, amount, selected, cashReceivedWon());
+        long received = cashReceivedWon();
+        Payment payment = pointCharges.purchase(user, amount, selected, received);
         cashReceived.setText("");
         status.setText("포인트 충전 완료: " + String.format("%,d", payment.amountWon()) + "원");
         refresh();
+        showReceipt(payment, List.of(), received);
     }
 
     private void buyPeriodPass() {
@@ -262,11 +272,34 @@ final class PaymentPanel extends JPanel {
         Integer weeks = (Integer) passWeeks.getSelectedItem();
         if (weeks == null) throw new IllegalStateException("정액권 기간을 선택하세요.");
         PaymentMethod selected = (PaymentMethod) method.getSelectedItem();
-        PeriodPass pass = passes.purchase(user, weeks, selected, cashReceivedWon());
+        long received = cashReceivedWon();
+        PeriodPass pass = passes.purchase(user, weeks, selected, received);
         cashReceived.setText("");
         status.setText("정액권 구매 완료: " + pass.displayName() + " ("
                 + String.format("%,d", pass.priceWon()) + "원)");
         refresh();
+        showReceipt(payments.book().require(pass.paymentId()), List.of(), received);
+    }
+
+    private void showReceipt(Payment payment, List<BillLine> lines, long received) {
+        StringBuilder text = new StringBuilder("스터디카페 영수증\n\n")
+                .append("결제 번호: ").append(payment.id())
+                .append("\n회원: ").append(payment.memberId())
+                .append("\n결제 시각: ").append(TIME.format(payment.paidAt().atZone(zone)))
+                .append("\n결제 수단: ").append(payment.method().label()).append("\n\n");
+        if (lines.isEmpty()) {
+            text.append(String.format("%s  %,d원\n", payment.description(), payment.amountWon()));
+        }
+        for (BillLine line : lines) {
+            text.append(String.format("%s · %s  %,d원\n",
+                    line.type().label(), line.description(), line.amountWon()));
+        }
+        text.append(String.format("\n결제 합계: %,d원\n", payment.amountWon()));
+        if (payment.method() == PaymentMethod.CASH) {
+            text.append(String.format("받은 현금: %,d원\n거스름돈: %,d원\n",
+                    received, received - payment.amountWon()));
+        }
+        receiptDisplay.accept(text.toString());
     }
 
     private long cashReceivedWon() {

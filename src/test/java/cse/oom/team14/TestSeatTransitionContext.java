@@ -9,5 +9,5 @@ public final class TestSeatTransitionContext implements SeatTransitionContext {
 
     @Override public void clearReadyAfterCleanKey() { }
 
-    @Override public void markReadyAfterCleanKey(String readyKey) { }
+    @Override public void markReadyAfterCleanKey() { }
 }

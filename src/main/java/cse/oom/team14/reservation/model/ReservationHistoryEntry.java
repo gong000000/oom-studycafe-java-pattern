@@ -4,6 +4,7 @@ import cse.oom.team14.pricing.TimeRange;
 import java.io.Serializable;
 import java.time.Instant;
 
+/** 예약 이력 한 건을 표현한다. */
 public record ReservationHistoryEntry(String id, String memberId, String seatKey, TimeRange period,
                                       long feeWon, String policyName, ReservationAction action,
                                       Instant recordedAt, String reservationId) implements Serializable {

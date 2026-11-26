@@ -171,12 +171,7 @@ class OrderStateTest {
 
     private boolean tryAction(OrderState state, int action) {
         try {
-            switch (action) {
-                case 0 -> state.startPreparing();
-                case 1 -> state.finishPreparing();
-                case 2 -> state.pickUp();
-                default -> state.cancel();
-            }
+            state.next(OrderOperation.values()[action]);
             return true;
         } catch (IllegalStateException e) {
             return false;

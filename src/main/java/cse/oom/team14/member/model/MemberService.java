@@ -1,5 +1,6 @@
 package cse.oom.team14.member.model;
 
+/** 회원 인증·등록·등록 롤백을 제공한다. */
 public final class MemberService {
     private final MemberRegistry members;
 

@@ -2,6 +2,7 @@ package cse.oom.team14.core.persistence;
 
 import java.io.IOException;
 
+/** 다른 실행이 저장본을 변경했을 때 발생하는 예외다. */
 public class StaleRevisionException extends IOException {
     private static final long serialVersionUID = 1L;
 

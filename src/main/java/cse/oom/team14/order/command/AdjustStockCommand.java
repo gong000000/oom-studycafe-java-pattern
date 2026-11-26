@@ -6,6 +6,7 @@ import cse.oom.team14.order.model.Inventory;
 import java.util.EnumMap;
 import java.util.Map;
 
+/** 재고 수량을 지정 값으로 변경한다. */
 public final class AdjustStockCommand extends SnapshotCommand<Map<Drink, Integer>> {
     private final Inventory inventory;
     private final Drink drink;

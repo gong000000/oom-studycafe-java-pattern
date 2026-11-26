@@ -3,6 +3,7 @@ package cse.oom.team14.sales;
 import java.time.LocalDate;
 import java.util.List;
 
+/** 기간별 매출 통계 묶음이다. */
 public record SalesReport(LocalDate from, LocalDate to, int paymentCount, long revenueWon,
                           long refundWon, long netRevenueWon, double averageUtilizationPercent,
                           List<DailySales> daily, List<MonthlySales> monthly,

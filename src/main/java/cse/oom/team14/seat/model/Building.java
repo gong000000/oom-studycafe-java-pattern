@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/** 층을 묶는 최상위 Composite다. */
 public final class Building extends SeatGroup<Floor> {
     public Building() {
         super("전체");

@@ -1,0 +1,57 @@
+@startuml
+skinparam defaultFontName "Malgun Gothic"
+skinparam titleFontSize 24
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam participantBackgroundColor #E8EEF9
+skinparam participantBorderColor #2E75B6
+skinparam sequenceLifeLineBorderColor #A0AEC0
+skinparam arrowColor #4A5568
+skinparam sequenceGroupBorderColor #2D3748
+skinparam sequenceGroupBackgroundColor #F7FAFC
+autonumber
+title 결제 — Bill 계산, PaymentReceipt, 저장·복구
+
+actor "회원/관리자" as User
+participant "PaymentPanel" as UI
+participant "PaymentService" as Service
+participant "CommandManager" as Manager
+participant "PaymentProcessor" as Processor
+
+User -> UI : 결제 요청
+UI -> Service : bill(member)
+Service -> Service : 미결제·CHECKED_OUT 청구서 계산
+Service --> UI : Bill
+User -> UI : 결제 수단·받은 현금 입력
+UI -> Service : payWithReceipt(member, method, cash)
+Service -> Manager : execute(PayCommand)
+Manager -> Processor : pay(PaymentRequest)
+Processor -> Processor : 포인트 차감·현금 검증
+Processor --> Manager : 승인
+Manager -> Manager : 결제 저장·이력 기록
+Manager --> Service : 저장 완료
+Service --> UI : PaymentReceipt(payment, bill)
+UI -> UI : 영수증 다이얼로그 표시
+
+group 관리자 환불
+  User -> UI : 환불 요청
+  UI -> Service : refund(payment, amount, reason)
+  Service -> Manager : execute(RefundCommand)
+  Manager -> Manager : 환불 저장·포인트 복원
+  Manager --> Service : 환불 완료
+  Service --> UI : 환불 결과
+end
+
+note over Service,UI
+  PaymentReceipt는 결제(Payment)와
+  결제 시점의 Bill 스냅샷을 함께 반환한다.
+  저장 실패·포인트 부족 시에는 표시하지 않는다.
+end note
+
+note over Manager
+  결제·환불은 저장 성공 후에만
+  이력과 알림을 확정한다.
+end note
+
+scale 1.5
+@enduml

@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
+/** Command 커밋과 주기 실행에서 알림 규칙을 평가·저장·발행한다. */
 public final class NotificationCoordinator {
     private final NotificationStore store;
     private final Supplier<NotificationContext> contexts;
@@ -37,6 +38,7 @@ public final class NotificationCoordinator {
         this.dueRule = dueRule;
     }
 
+/** Command 전후 상태를 비교할 저장 훅을 만든다. */
     public CommitHook.Pending beginCommand() {
         NotificationContext before = contexts.get();
         return action -> {
@@ -53,6 +55,7 @@ public final class NotificationCoordinator {
         };
     }
 
+/** 주기 실행에서 시간 기반 알림을 평가하고 발행한다. */
     public void notifyDue() {
         NotificationContext current = contexts.get();
         List<Notification> due = dueRule.evaluate(

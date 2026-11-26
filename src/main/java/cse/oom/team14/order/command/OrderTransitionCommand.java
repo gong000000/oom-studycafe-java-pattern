@@ -3,6 +3,7 @@ package cse.oom.team14.order.command;
 import cse.oom.team14.order.model.Order;
 import java.util.function.Consumer;
 
+/** 주문의 단일 상태 전이를 Command로 캡슐화한다. */
 public final class OrderTransitionCommand extends OrderCommand {
     private final Consumer<Order> action;
 

@@ -5,6 +5,7 @@ import cse.oom.team14.core.command.MacroCommand;
 import cse.oom.team14.seat.model.Seat;
 import java.util.List;
 
+/** 좌석 상태 전이 명령을 생성하는 팩토리 역할을 한다. */
 public final class SeatCommands {
     private SeatCommands() { }
 

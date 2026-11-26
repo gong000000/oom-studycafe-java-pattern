@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+/** 결제·환불 목록과 중복 결제·환불 가능 금액을 관리한다. */
 public final class PaymentBook implements Serializable {
     private static final long serialVersionUID = 1L;
     private final List<Payment> payments = new ArrayList<>();

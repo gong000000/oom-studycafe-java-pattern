@@ -2,6 +2,7 @@ package cse.oom.team14.sales;
 
 import java.time.LocalDate;
 
+/** 일별 매출·환불·예약·이용률을 표현한다. */
 public record DailySales(LocalDate date, int paymentCount, long revenueWon, long refundWon,
                          long netRevenueWon, int reservationCount, double utilizationPercent) {
     public DailySales {

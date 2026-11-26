@@ -1,5 +1,7 @@
 package cse.oom.team14;
 
+import cse.oom.team14.common.CafeSetup;
+import cse.oom.team14.common.CafeSetups;
 import cse.oom.team14.core.command.AbstractCommand;
 import cse.oom.team14.core.command.CommandManager;
 import cse.oom.team14.core.command.MacroCommand;
@@ -8,6 +10,7 @@ import cse.oom.team14.notification.NotificationSubject;
 import cse.oom.team14.notification.NotificationType;
 import cse.oom.team14.notification.Recipient;
 import cse.oom.team14.notification.Subscription;
+import cse.oom.team14.order.state.OrderStates;
 import cse.oom.team14.pricing.HourlyStrategy;
 import cse.oom.team14.pricing.PassRedemptionStrategy;
 import cse.oom.team14.pricing.PeriodPassStrategy;
@@ -25,7 +28,12 @@ import cse.oom.team14.seat.model.SeatLayout;
 import cse.oom.team14.seat.model.Zone;
 import cse.oom.team14.seat.state.EmptyState;
 import cse.oom.team14.seat.state.SeatOperation;
+import cse.oom.team14.seat.state.SeatStates;
 import cse.oom.team14.seat.state.SeatStatus;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -189,6 +197,33 @@ class PatternContractTest {
         assertEquals(6, meeting.getCapacity());
         assertThrows(IllegalArgumentException.class, () -> lounge.validateReservationMinutes(60));
         assertDoesNotThrow(() -> lounge.validateReservationMinutes(120));
+    }
+
+    @Test
+    void factoryPatternCreatesDifferentPresetProductFamilies() {
+        CafeSetup standard = CafeSetups.of("standard", SEOUL);
+        CafeSetup exam = CafeSetups.of("exam", SEOUL);
+
+        assertEquals("standard", standard.name());
+        assertEquals("exam", exam.name());
+        assertNotEquals(standard.priceList().periodPassPrice(4), exam.priceList().periodPassPrice(4));
+        assertNotEquals(standard.seatLayout().build().size(), exam.seatLayout().build().size());
+    }
+
+    @Test
+    void singletonStatesSurviveSerialization() throws Exception {
+        List<Object> states = new ArrayList<>();
+        states.addAll(SeatStates.all());
+        states.addAll(OrderStates.all());
+        for (Object state : states) {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+                out.writeObject(state);
+            }
+            try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+                assertSame(state, in.readObject());
+            }
+        }
     }
 
     @Test

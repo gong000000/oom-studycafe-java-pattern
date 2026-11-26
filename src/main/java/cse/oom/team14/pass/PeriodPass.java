@@ -4,6 +4,7 @@ import cse.oom.team14.pricing.TimeRange;
 import java.io.Serializable;
 import java.time.Instant;
 
+/** 정액권 상품과 잔여 사용 횟수를 표현한다. */
 public record PeriodPass(String id, String memberId, int weeks, Instant purchasedAt,
                          Instant validFrom, Instant validUntil, long priceWon, String paymentId,
                          int totalUses, int remainingUses) implements Serializable {

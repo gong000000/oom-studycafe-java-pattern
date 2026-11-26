@@ -3,6 +3,7 @@ package cse.oom.team14.pass;
 import java.io.Serializable;
 import java.time.Instant;
 
+/** 정액권 사용 이력을 표현한다. */
 public record PassUsage(String id, String passId, String reservationId, Instant usedAt)
         implements Serializable {
     private static final long serialVersionUID = 1L;

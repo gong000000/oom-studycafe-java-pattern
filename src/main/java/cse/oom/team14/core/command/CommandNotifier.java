@@ -5,6 +5,7 @@ import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+/** CommandListener에게 실행 결과를 통지한다. */
 final class CommandNotifier {
     private static final Logger LOG = Logger.getLogger(CommandNotifier.class.getName());
 

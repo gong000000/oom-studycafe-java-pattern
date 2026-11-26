@@ -23,6 +23,7 @@ import javax.swing.JTextField;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
+/** 건물 좌석 배치와 상태를 표시한다. */
 final class SeatBoardPanel extends JPanel {
     private enum Filter {
         ALL(null),
@@ -56,6 +57,7 @@ final class SeatBoardPanel extends JPanel {
     private final JLabel count = new JLabel();
     private final JPanel board = new JPanel(new GridLayout(0, 2, 12, 6));
     private final Map<Seat, SeatButton> buttons = new LinkedHashMap<>();
+    private final Map<Zone, JPanel> zonePanels = new LinkedHashMap<>();
     private Seat selected;
 
     SeatBoardPanel(Building building, Consumer<Seat> onSelect) {
@@ -97,8 +99,18 @@ final class SeatBoardPanel extends JPanel {
         rebuild();
     }
 
+/** 전체 필터에서는 버튼만 갱신하고, 필터 변경 시에만 재구성한다. */
     void refresh() {
-        rebuild();
+        if (filter.getSelectedItem() != Filter.ALL) {
+            rebuild();
+            return;
+        }
+        buttons.values().forEach(SeatButton::refresh);
+        zonePanels.forEach((zone, panel) -> panel.setBorder(BorderFactory.createTitledBorder(
+                zone.getName() + "  (" + emptyRatio(zone) + ")")));
+        updateCount(buttons.size());
+        board.revalidate();
+        board.repaint();
     }
 
     void select(Seat seat) {
@@ -106,31 +118,38 @@ final class SeatBoardPanel extends JPanel {
         buttons.forEach((candidate, button) -> button.setSelected(candidate == seat));
     }
 
+/** 현재 필터와 검색 조건에 맞는 좌석 버튼을 다시 만든다. */
     private void rebuild() {
         board.removeAll();
         buttons.clear();
+        zonePanels.clear();
         int shown = 0;
         for (Floor floor : building.getFloors()) {
             for (Zone zone : floor.getZones()) {
                 List<Seat> visible = zone.seatsMatching(this::matches);
                 if (visible.isEmpty()) continue;
-                board.add(zonePanel(zone.getName() + "  (" + emptyRatio(zone) + ")", visible));
+                board.add(zonePanel(zone, visible));
                 shown += visible.size();
             }
         }
         if (shown == 0) board.add(new JLabel("조건에 맞는 좌석이 없습니다."));
-        count.setText("표시 " + shown + " / 전체 " + building.seatCount() + "  ·  " + emptyRatio(building));
+        updateCount(shown);
         board.revalidate();
         board.repaint();
+    }
+
+    private void updateCount(int shown) {
+        count.setText("표시 " + shown + " / 전체 " + building.seatCount() + "  ·  " + emptyRatio(building));
     }
 
     private static String emptyRatio(SeatComponent component) {
         return "빈좌석 " + component.count(SeatStatus.EMPTY) + "/" + component.seatCount();
     }
 
-    private JPanel zonePanel(String title, List<Seat> visible) {
+    private JPanel zonePanel(Zone zone, List<Seat> visible) {
         JPanel panel = new JPanel(new BorderLayout());
-        panel.setBorder(BorderFactory.createTitledBorder(title));
+        panel.setBorder(BorderFactory.createTitledBorder(
+                zone.getName() + "  (" + emptyRatio(zone) + ")"));
         JPanel grid = new JPanel(new GridLayout(0, 2, 6, 6));
         for (Seat seat : visible) {
             SeatButton button = new SeatButton(seat);
@@ -145,6 +164,7 @@ final class SeatBoardPanel extends JPanel {
             grid.add(button);
         }
         panel.add(grid, BorderLayout.CENTER);
+        zonePanels.put(zone, panel);
         return panel;
     }
 

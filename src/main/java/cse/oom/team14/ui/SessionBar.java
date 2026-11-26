@@ -6,6 +6,7 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 
+/** 로그인·회원 등록·로그아웃 세션 바다. */
 final class SessionBar extends JPanel {
     interface Actions {
         void login();

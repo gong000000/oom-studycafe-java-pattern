@@ -3,6 +3,7 @@ package cse.oom.team14.booking.command;
 import cse.oom.team14.seat.model.Seat;
 import java.util.function.Consumer;
 
+/** 좌석의 단일 상태 전이를 Command로 캡슐화한다. */
 public final class SeatTransitionCommand extends SeatCommand {
     private final Consumer<Seat> action;
 

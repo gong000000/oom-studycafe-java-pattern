@@ -7,6 +7,7 @@ import cse.oom.team14.notification.Recipient;
 import cse.oom.team14.notification.Subscription;
 import java.util.function.Consumer;
 
+/** 현재 로그인 회원의 알림 구독을 관리한다. */
 final class SessionSubscription {
     private final NotificationRegistry registry;
     private Member member;

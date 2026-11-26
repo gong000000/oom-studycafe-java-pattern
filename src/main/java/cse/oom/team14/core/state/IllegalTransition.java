@@ -1,5 +1,6 @@
 package cse.oom.team14.core.state;
 
+/** 허용되지 않은 상태 전이 예외를 만든다. */
 public final class IllegalTransition {
     private IllegalTransition() { }
 

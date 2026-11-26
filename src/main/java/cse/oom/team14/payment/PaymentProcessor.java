@@ -2,6 +2,7 @@ package cse.oom.team14.payment;
 
 import cse.oom.team14.member.model.Member;
 
+/** 결제 수단별 결제·환불·복원 전략 계약이다. */
 public interface PaymentProcessor {
     PaymentMethod method();
 
@@ -9,7 +10,5 @@ public interface PaymentProcessor {
 
     void refund(Member member, long amountWon);
 
-    default void restore(Member member, long amountWon) {
-        pay(member, new PaymentRequest(amountWon, 0));
-    }
+    void restore(Member member, long amountWon);
 }

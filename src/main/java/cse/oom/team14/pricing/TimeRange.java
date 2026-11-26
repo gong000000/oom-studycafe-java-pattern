@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.time.Duration;
 import java.time.Instant;
 
+/** 시작·종료 시각으로 예약 구간을 표현한다. */
 public record TimeRange(Instant start, Instant end) implements Serializable {
     private static final long serialVersionUID = 1L;
 

@@ -57,6 +57,7 @@ import java.util.logging.Logger;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
+/** 애플리케이션 진입점. 설정·저장소·도메인 서비스·Swing UI를 조립한다. */
 public class StudyCafeApp {
     private static final Logger LOG = Logger.getLogger(StudyCafeApp.class.getName());
 
@@ -113,7 +114,7 @@ public class StudyCafeApp {
         PeriodPassService periodPasses = new PeriodPassService(cafe.periodPassBook(), payments, prices, commands, clock);
         PointChargeService pointCharges = new PointChargeService(payments, commands);
         SalesService sales = new SalesService(cafe.paymentBook(), cafe.orders(), cafe.reservations(),
-                cafe.building(), zone);
+                cafe.reservationHistory(), cafe.building(), zone);
 
         SwingUtilities.invokeLater(() -> {
             StudyCafeFrame frame = new StudyCafeFrame(

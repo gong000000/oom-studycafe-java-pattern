@@ -22,6 +22,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 
+/** 예약 시작 시각·이용권·이용 시간 입력을 담당한다. */
 final class BookingBar extends JPanel {
     private static final long serialVersionUID = 1L;
     static final DateTimeFormatter STORE_TIME = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm")

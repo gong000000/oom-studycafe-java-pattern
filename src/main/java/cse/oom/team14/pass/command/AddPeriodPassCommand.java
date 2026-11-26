@@ -4,6 +4,7 @@ import cse.oom.team14.core.command.AbstractCommand;
 import cse.oom.team14.pass.PeriodPass;
 import cse.oom.team14.pass.PeriodPassBook;
 
+/** 정액권 등록과 Undo 제거를 처리한다. */
 public final class AddPeriodPassCommand extends AbstractCommand {
     private final PeriodPassBook passes;
     private final PeriodPass pass;

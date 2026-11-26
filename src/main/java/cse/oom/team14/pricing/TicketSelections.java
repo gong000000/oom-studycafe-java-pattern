@@ -2,6 +2,7 @@ package cse.oom.team14.pricing;
 
 import java.time.Duration;
 
+/** 이용권 선택 객체를 생성한다. */
 public final class TicketSelections {
     private TicketSelections() {
     }

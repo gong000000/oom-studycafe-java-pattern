@@ -12,6 +12,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 
+/** 좌석 상태 범례를 표시한다. */
 final class SeatLegendPanel extends JPanel {
     private static final long serialVersionUID = 1L;
 

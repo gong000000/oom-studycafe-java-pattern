@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+/** 회원 목록과 인증·관리자 생성을 담당한다. */
 public final class MemberRegistry {
     private final List<Member> members = new ArrayList<>();
 

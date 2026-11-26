@@ -16,10 +16,11 @@ import javax.swing.JSpinner;
 import javax.swing.JTextArea;
 import javax.swing.SpinnerNumberModel;
 
+/** 관리자 재고 현황과 재고 변경 화면이다. */
 final class StockPanel extends JPanel {
     private final JTextArea area = textArea();
     private final JComboBox<Drink> drink = new JComboBox<>(Drink.values());
-    private final JSpinner quantity = new JSpinner(new SpinnerNumberModel(0, 0, 999, 1));
+    private final JSpinner quantity = new JSpinner(new SpinnerNumberModel(0, 0, Integer.MAX_VALUE, 1));
     private final JLabel status = new JLabel(" ");
     private final BiConsumer<Drink, Integer> onAdjust;
     private Map<Drink, Integer> current = new EnumMap<>(Drink.class);
@@ -38,7 +39,15 @@ final class StockPanel extends JPanel {
         controls.add(new JLabel("수량"));
         controls.add(quantity);
         JButton apply = new JButton("재고 변경");
-        apply.addActionListener(e -> onAdjust.accept((Drink) drink.getSelectedItem(), (Integer) quantity.getValue()));
+        apply.addActionListener(e -> {
+            try {
+                quantity.commitEdit();
+            } catch (java.text.ParseException ex) {
+                setStatus("수량은 0 이상의 정수로 입력하세요.");
+                return;
+            }
+            onAdjust.accept((Drink) drink.getSelectedItem(), (Integer) quantity.getValue());
+        });
         controls.add(apply);
         add(controls, BorderLayout.NORTH);
         add(new JScrollPane(area), BorderLayout.CENTER);

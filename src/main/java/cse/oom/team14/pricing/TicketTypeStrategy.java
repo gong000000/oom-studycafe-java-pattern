@@ -2,6 +2,7 @@ package cse.oom.team14.pricing;
 
 import static cse.oom.team14.pricing.PricingRejectedException.Reason.UNSUPPORTED_TICKET;
 
+/** 이용권 타입 검증과 계산을 연결하는 Strategy 골격이다. */
 public abstract class TicketTypeStrategy<T extends TicketSelection> implements PricingStrategy {
     private final Class<T> ticketType;
 

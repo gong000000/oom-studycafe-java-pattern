@@ -4,6 +4,7 @@ import cse.oom.team14.core.command.AbstractCommand;
 import cse.oom.team14.pass.PassUsage;
 import cse.oom.team14.pass.PeriodPassBook;
 
+/** 예약 취소 시 정액권 사용 이력을 복원한다. */
 public final class RestorePeriodPassCommand extends AbstractCommand {
     private final PeriodPassBook passes;
     private final String reservationId;

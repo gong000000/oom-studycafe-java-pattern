@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/** 예약·취소·입실·연장·퇴실 흐름을 조정하고 좌석별 락과 Command 실행을 연결한다. */
 public final class BookingService {
     private final PriceQuoter pricing;
     private final CommandExecutor commands;
@@ -60,9 +61,14 @@ public final class BookingService {
         this.tickets = new TicketResolver(passes, clock);
     }
 
+/** 현재 시각을 분 단위로 내림해 이용 시간 구간을 만든다. */
     public TimeRange periodOf(int hours) {
+        return periodOf(hours, clock.instant());
+    }
+
+    private static TimeRange periodOf(int hours, Instant now) {
         if (hours <= 0) throw new IllegalArgumentException("이용 시간은 1시간 이상이어야 합니다.");
-        Instant start = clock.instant().truncatedTo(ChronoUnit.HOURS);
+        Instant start = now.truncatedTo(ChronoUnit.MINUTES);
         return new TimeRange(start, start.plus(hours, ChronoUnit.HOURS));
     }
 
@@ -71,22 +77,36 @@ public final class BookingService {
     }
 
     public PricingQuote quote(Seat seat, TimeRange period, TicketSelection selection) {
+        requireSeat(seat);
+        if (period == null) throw new IllegalArgumentException("예약 시간이 필요합니다.");
+        if (selection == null) throw new IllegalArgumentException("이용권이 필요합니다.");
         return pricing.quote(new PricingRequest(period, seat.getSeatKey(), selection, seat.getSurchargeWon()));
     }
 
     public PricingQuote quote(String memberId, Seat seat, TimeRange period, TicketSelection selection) {
+        requireMemberId(memberId);
+        requireSeat(seat);
+        if (period == null) throw new IllegalArgumentException("예약 시간이 필요합니다.");
+        if (selection == null) throw new IllegalArgumentException("이용권이 필요합니다.");
         TicketResolver.Resolved resolved = tickets.resolveForQuote(memberId, selection, period);
         return pricing.quote(new PricingRequest(period, seat.getSeatKey(),
                 resolved.forPricing(), seat.getSurchargeWon()));
     }
 
+/** 현재 시각 기준 기간을 만들고 예약 생성을 위임한다. */
     public Reservation reserve(String memberId, Seat seat, int hours, TicketSelection selection) {
-        return createReservation(memberId, seat, periodOf(hours), selection);
+        Instant now = clock.instant();
+        return reserve(memberId, seat, periodOf(hours, now), selection, now);
     }
 
+/** 과거 시작 시각을 거부한 뒤 좌석 락 안에서 예약을 생성한다. */
     public Reservation reserve(String memberId, Seat seat, TimeRange period, TicketSelection selection) {
+        return reserve(memberId, seat, period, selection, clock.instant());
+    }
+
+    private Reservation reserve(String memberId, Seat seat, TimeRange period,
+                                TicketSelection selection, Instant now) {
         if (period == null) throw new IllegalArgumentException("예약 시간이 필요합니다.");
-        Instant now = clock.instant();
         if (period.start().isBefore(now.truncatedTo(ChronoUnit.MINUTES)) || !now.isBefore(period.end())) {
             throw new IllegalStateException("지난 시간은 예약할 수 없습니다.");
         }
@@ -94,6 +114,10 @@ public final class BookingService {
     }
 
     private Reservation createReservation(String memberId, Seat seat, TimeRange period, TicketSelection selection) {
+        requireMemberId(memberId);
+        requireSeat(seat);
+        if (period == null) throw new IllegalArgumentException("예약 시간이 필요합니다.");
+        if (selection == null) throw new IllegalArgumentException("이용권이 필요합니다.");
         return locks.withLock(seat.getSeatKey(), () -> createReservationLocked(memberId, seat, period, selection));
     }
 
@@ -124,7 +148,10 @@ public final class BookingService {
                 Optional.empty(), Optional.empty()));
     }
 
+/** 본인 예약만 취소하고 정액권 사용 이력을 복원한다. */
     public void cancel(String memberId, Seat seat) {
+        requireMemberId(memberId);
+        requireSeat(seat);
         locks.withLock(seat.getSeatKey(), () -> {
             Reservation reservation = policy.requireOwned(memberId, seat);
             CommandGuard guard = policy.forCancel(seat, reservation);
@@ -136,6 +163,7 @@ public final class BookingService {
     }
 
     public void cancelAsAdmin(Seat seat) {
+        requireSeat(seat);
         locks.withLock(seat.getSeatKey(), () -> {
             Optional<Reservation> reservation = find(seat);
             Optional<Command> passRestore = reservation
@@ -153,35 +181,47 @@ public final class BookingService {
     }
 
     public void checkIn(String memberId, Seat seat) {
+        requireMemberId(memberId);
+        requireSeat(seat);
         Reservation reservation = policy.requireOwned(memberId, seat);
         CommandGuard guard = policy.forCheckIn(seat, reservation);
         commands.execute(BookingCommands.checkIn(seat, guard));
     }
 
     public void goOut(String memberId, Seat seat) {
+        requireMemberId(memberId);
+        requireSeat(seat);
         policy.requireOwned(memberId, seat);
         goOut(seat);
     }
 
     public void back(String memberId, Seat seat) {
+        requireMemberId(memberId);
+        requireSeat(seat);
         policy.requireOwned(memberId, seat);
         back(seat);
     }
 
     public void checkOut(String memberId, Seat seat) {
+        requireMemberId(memberId);
+        requireSeat(seat);
         Reservation reservation = policy.requireOwned(memberId, seat);
         commands.execute(BookingCommands.checkOut(seat, book,
                 Optional.of(historyCommand(reservation, ReservationAction.CHECKED_OUT))));
     }
 
     public void extend(String memberId, Seat seat, int minutes) {
+        requireMemberId(memberId);
+        requireSeat(seat);
         extend(seat, policy.requireOwned(memberId, seat), minutes);
     }
 
     public void extendAsAdmin(Seat seat, int minutes) {
+        requireSeat(seat);
         extend(seat, policy.require(seat), minutes);
     }
 
+/** 좌석 시간 한도와 예약 소유권을 확인한 뒤 이용 시간을 연장한다. */
     private void extend(Seat seat, Reservation current, int minutes) {
         locks.withLock(seat.getSeatKey(), () -> {
             if (minutes <= 0) throw new IllegalArgumentException("연장 시간은 1분 이상이어야 합니다.");
@@ -203,14 +243,31 @@ public final class BookingService {
                 .map(value -> historyCommand(value, ReservationAction.CHECKED_OUT));
         commands.execute(BookingCommands.checkOut(seat, book, historyEntry));
     }
-    public void clean(Seat seat)    { commands.execute(BookingCommands.clean(seat)); }
+    public void clean(Seat seat) {
+        requireSeat(seat);
+        commands.execute(BookingCommands.clean(seat));
+    }
 
     public void resetSeats(List<Seat> seats) {
+        if (seats == null || seats.isEmpty()) {
+            throw new IllegalArgumentException("초기화할 좌석이 없습니다.");
+        }
         commands.execute(BookingCommands.resetSeats(seats, book,
                 Optional.of(new RestoreAllPeriodPassUsagesCommand(passes))));
     }
 
+    private static void requireMemberId(String memberId) {
+        if (memberId == null || memberId.isBlank()) {
+            throw new IllegalArgumentException("회원 ID가 필요합니다.");
+        }
+    }
+
+    private static void requireSeat(Seat seat) {
+        if (seat == null) throw new IllegalArgumentException("좌석이 필요합니다.");
+    }
+
     public Optional<Reservation> find(Seat seat) {
+        requireSeat(seat);
         return policy.find(seat);
     }
 

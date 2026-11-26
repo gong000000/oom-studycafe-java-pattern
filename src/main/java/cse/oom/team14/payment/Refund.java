@@ -3,6 +3,7 @@ package cse.oom.team14.payment;
 import java.io.Serializable;
 import java.time.Instant;
 
+/** 한 건의 환불 정보를 표현한다. */
 public record Refund(String id, String paymentId, long amountWon, Instant refundedAt, String reason)
         implements Serializable {
     private static final long serialVersionUID = 1L;

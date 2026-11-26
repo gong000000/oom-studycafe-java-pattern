@@ -3,6 +3,7 @@ package cse.oom.team14.seat.state;
 import java.util.Map;
 import java.util.function.Supplier;
 
+/** 빈 좌석 상태다. */
 public final class EmptyState extends AbstractSeatState {
     private static final long serialVersionUID = 1L;
     private static final Map<SeatOperation, Supplier<SeatState>> TRANSITIONS = Map.of(

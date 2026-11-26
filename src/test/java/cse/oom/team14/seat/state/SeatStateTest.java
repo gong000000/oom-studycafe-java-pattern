@@ -234,21 +234,13 @@ class SeatStateTest {
                 AwayState.INSTANCE, CleaningState.INSTANCE};
         for (SeatState state : states) {
             assertTrue(state.allows(SeatOperation.RESET));
-            assertSame(EmptyState.INSTANCE, state.reset(CONTEXT));
+            assertSame(EmptyState.INSTANCE, state.next(SeatOperation.RESET, CONTEXT));
         }
     }
 
     private boolean tryAction(SeatState state, int action) {
         try {
-            switch (action) {
-                case 0 -> state.reserve(CONTEXT);
-                case 1 -> state.cancel(CONTEXT);
-                case 2 -> state.checkIn(CONTEXT);
-                case 3 -> state.checkOut(CONTEXT);
-                case 4 -> state.goOut(CONTEXT);
-                case 5 -> state.back(CONTEXT);
-                default -> state.clean(CONTEXT, "test-key");
-            }
+            state.next(SeatOperation.values()[action], CONTEXT);
             return true;
         } catch (IllegalStateException e) {
             return false;

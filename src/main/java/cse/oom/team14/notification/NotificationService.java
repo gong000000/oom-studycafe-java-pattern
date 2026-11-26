@@ -6,9 +6,8 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
+/** 알림 메시지와 시각 표시를 생성한다. */
 public final class NotificationService {
-    private static final Duration REMINDER_LEAD = Duration.ofMinutes(10);
-
     private final DateTimeFormatter localTime;
 
     public NotificationService(ZoneId zone) {
@@ -47,11 +46,6 @@ public final class NotificationService {
         return forMember(reservation, NotificationType.CHECK_OUT_REMINDER, now,
                 "퇴실 예정 · " + reservation.seatKey() + " · 남은 시간 "
                         + (seconds / 60) + "분 " + (seconds % 60) + "초", ":" + end);
-    }
-
-    public boolean checkOutDue(Instant now, Instant end) {
-        if (now == null || end == null) throw new IllegalArgumentException("시각이 필요합니다.");
-        return !now.isBefore(end.minus(REMINDER_LEAD));
     }
 
     private Notification forMember(Reservation reservation, NotificationType type, Instant now,

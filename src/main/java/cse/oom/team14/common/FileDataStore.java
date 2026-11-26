@@ -34,12 +34,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 import static java.nio.file.StandardOpenOption.CREATE;
 import static java.nio.file.StandardOpenOption.WRITE;
 
+/** 세대별 운영 스냅샷을 원자적으로 저장하고 복원한다. */
 public class FileDataStore implements DataStore {
+    private static final Logger LOG = Logger.getLogger(FileDataStore.class.getName());
     private static final String SEATS_FILE = "seats.dat";
     private static final String MEMBERS_FILE = "members.dat";
     private static final String ORDERS_FILE = "orders.dat";
@@ -95,6 +99,7 @@ public class FileDataStore implements DataStore {
     }
 
     @Override
+/** 가장 최신 세대의 운영 스냅샷을 읽는다. */
     public Optional<OperationalSnapshot> loadOperationalSnapshot() throws IOException {
         if (Files.notExists(dataDir)) {
             return Optional.empty();
@@ -106,6 +111,7 @@ public class FileDataStore implements DataStore {
     }
 
     @Override
+/** 임시 디렉터리에 스냅샷을 쓴 뒤 원자적으로 세대 디렉터리로 교체한다. */
     public void saveOperationalSnapshot(OperationalSnapshot snapshot, long expectedRevision) throws IOException {
         if (snapshot == null || expectedRevision < 0 || snapshot.revision() - 1 != expectedRevision) {
             throw new IllegalArgumentException("이전 저장본과 다음 저장본 번호가 이어져야 합니다.");
@@ -236,6 +242,7 @@ public class FileDataStore implements DataStore {
         return new IOException("저장 파일을 복원할 수 없습니다: " + file);
     }
 
+/** 세대 디렉터리의 파일을 검증하며 OperationalSnapshot으로 복원한다. */
     private static OperationalSnapshot readSnapshot(Generation generation) throws IOException {
         Path directory = generation.directory();
         try {
@@ -287,7 +294,7 @@ public class FileDataStore implements DataStore {
             }
             Files.deleteIfExists(directory);
         } catch (IOException | SecurityException e) {
-            System.err.println("임시 또는 이전 저장본 정리 실패: " + e.getMessage());
+            LOG.log(Level.WARNING, "임시 또는 이전 저장본 정리 실패", e);
         }
     }
 
@@ -309,7 +316,7 @@ public class FileDataStore implements DataStore {
                 if (!completed) {
                     throw e;
                 }
-                System.err.println("데이터 파일 잠금 해제 실패: " + e.getMessage());
+                LOG.log(Level.WARNING, "데이터 파일 잠금 해제 실패", e);
             }
             return result;
         }

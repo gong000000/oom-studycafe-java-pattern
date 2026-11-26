@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
+/** 한 건의 결제 정보를 표현한다. */
 public final class Payment implements Serializable {
     private static final long serialVersionUID = 1L;
     private final String id;

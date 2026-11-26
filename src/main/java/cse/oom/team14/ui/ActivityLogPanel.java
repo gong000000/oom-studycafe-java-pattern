@@ -6,6 +6,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
+/** Command 실행 기록을 보여 주는 패널이다. */
 final class ActivityLogPanel extends JPanel {
     private final JTextArea area = textArea();
     private final JScrollPane scroll = new JScrollPane(area);

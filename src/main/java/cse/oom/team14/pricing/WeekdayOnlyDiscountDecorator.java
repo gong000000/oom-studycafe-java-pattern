@@ -3,7 +3,9 @@ package cse.oom.team14.pricing;
 import java.time.DayOfWeek;
 import java.time.ZoneId;
 
-public record WeekdayOnlyDiscountDecorator(ZoneId zone, DiscountPolicy base) implements DiscountPolicy {
+/** 평일 조건을 추가하는 할인 정책 Decorator다. */
+public record WeekdayOnlyDiscountDecorator(ZoneId zone, DiscountPolicy base)
+        implements DiscountPolicyDecorator {
     public WeekdayOnlyDiscountDecorator {
         if (zone == null) throw new IllegalArgumentException("시간대가 필요합니다.");
         if (base == null) throw new IllegalArgumentException("기본 할인 정책이 필요합니다.");
@@ -15,15 +17,4 @@ public record WeekdayOnlyDiscountDecorator(ZoneId zone, DiscountPolicy base) imp
         if (day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY) return false;
         return base.appliesTo(reservation);
     }
-
-    @Override
-    public int percent() { return base.percent(); }
-
-    @Override
-    public long applyDiscount(long originalFeeWon, long currentFeeWon) {
-        return base.applyDiscount(originalFeeWon, currentFeeWon);
-    }
-
-    @Override
-    public String label() { return base.label(); }
 }

@@ -3,6 +3,7 @@ package cse.oom.team14.core.command;
 import cse.oom.team14.core.persistence.CommitHook;
 import java.util.function.Consumer;
 
+/** 검증·실행·저장·이력·통지를 하나의 트랜잭션으로 묶는다. */
 final class CommandTransaction {
     private final CommandHistory history;
     private final CommandNotifier notifier;
@@ -59,6 +60,7 @@ final class CommandTransaction {
                         Consumer<CommandListener> notifyListeners) {
     }
 
+/** 검증·실행·저장·이력·통지를 한 트랜잭션으로 처리한다. */
     private void transact(Step step) {
         CommitHook.Pending pending = commitHook.begin();
         perform(step.action(), step.command(), step.operation(), step.onOperationFailure());

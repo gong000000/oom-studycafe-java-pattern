@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import static cse.oom.team14.pricing.PricingRejectedException.Reason.UNSUPPORTED_TICKET;
 
+/** 이용권 타입에 맞는 요금 전략을 찾는다. */
 public final class PricingStrategyResolver {
     private final Map<Class<? extends TicketSelection>, PricingStrategy> byTicketType;
 

@@ -4,12 +4,16 @@ import cse.oom.team14.core.state.Restorable;
 import cse.oom.team14.option.OrderOption;
 import cse.oom.team14.order.state.OrderOperation;
 import cse.oom.team14.order.state.OrderState;
+import cse.oom.team14.order.state.OrderStates;
 import cse.oom.team14.order.state.OrderStatus;
-import cse.oom.team14.order.state.ReceivedState;
+import java.io.IOException;
+import java.io.InvalidObjectException;
+import java.io.ObjectInputStream;
 import java.io.Serializable;
 import java.util.Set;
 import java.util.UUID;
 
+/** 음료 주문과 주문 상태를 표현하는 도메인 객체다. */
 public class Order implements Serializable, Restorable<Order.OrderMemento> {
     private static final long serialVersionUID = 1L;
     private final int orderId;
@@ -44,13 +48,26 @@ public class Order implements Serializable, Restorable<Order.OrderMemento> {
         this.quantity = quantity;
         this.options = Set.copyOf(options == null ? Set.of() : options);
         this.stockEventKey = UUID.randomUUID().toString();
-        this.state = ReceivedState.INSTANCE;
+        this.state = OrderStates.received();
     }
 
-    public void startPreparing()  { state = state.startPreparing(); }
-    public void finishPreparing() { state = state.finishPreparing(); }
-    public void pickUp()          { state = state.pickUp(); }
-    public void cancel()          { state = state.cancel(); }
+/** 역직렬화된 주문 상태의 유효성을 검증한다. */
+    private void readObject(ObjectInputStream input) throws IOException, ClassNotFoundException {
+        input.defaultReadObject();
+        if (orderId <= 0 || memberId == null || memberId.isBlank() || memberName == null
+                || memberName.isBlank() || drink == null || quantity <= 0 || state == null
+                || (stockEventKey != null && stockEventKey.isBlank())) {
+            throw new InvalidObjectException("유효하지 않은 주문 저장 데이터입니다.");
+        }
+        if (options != null && options.stream().anyMatch(option -> option == null)) {
+            throw new InvalidObjectException("유효하지 않은 주문 옵션입니다.");
+        }
+    }
+
+    public void startPreparing()  { state = state.next(OrderOperation.START_PREPARING); }
+    public void finishPreparing() { state = state.next(OrderOperation.FINISH_PREPARING); }
+    public void pickUp()          { state = state.next(OrderOperation.PICK_UP); }
+    public void cancel()          { state = state.next(OrderOperation.CANCEL); }
 
     public sealed interface OrderMemento permits OrderSnapshot { }
 

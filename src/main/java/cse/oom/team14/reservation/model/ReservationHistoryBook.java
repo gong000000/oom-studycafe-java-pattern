@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 
+/** 예약 이력을 보관하고 회원별로 조회한다. */
 public final class ReservationHistoryBook implements Serializable {
     private static final long serialVersionUID = 1L;
     private final List<ReservationHistoryEntry> entries = new ArrayList<>();

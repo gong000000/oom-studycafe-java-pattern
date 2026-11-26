@@ -6,6 +6,7 @@ import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
+/** 예약 정보와 요금을 표현한다. */
 public record Reservation(String memberId, String seatKey, TimeRange period, Charge charge, String id)
         implements Serializable {
     private static final long serialVersionUID = 1L;

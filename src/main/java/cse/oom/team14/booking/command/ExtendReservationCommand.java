@@ -4,6 +4,7 @@ import cse.oom.team14.core.command.AbstractCommand;
 import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.reservation.model.ReservationBook;
 
+/** 예약 시간 변경을 기록한다. */
 public final class ExtendReservationCommand extends AbstractCommand {
     private final ReservationBook book;
     private final Reservation before;

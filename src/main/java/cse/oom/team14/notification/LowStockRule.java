@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
+/** 재고가 기준치 이하로 내려갈 때 관리자 알림을 만든다. */
 public final class LowStockRule implements NotificationRule {
     private final StockLedger stockLedger;
 

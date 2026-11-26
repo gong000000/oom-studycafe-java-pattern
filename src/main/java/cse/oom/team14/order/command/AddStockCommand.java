@@ -4,6 +4,7 @@ import cse.oom.team14.core.command.AbstractCommand;
 import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Inventory;
 
+/** 재고 추가와 Undo 차감을 처리한다. */
 public final class AddStockCommand extends AbstractCommand {
     private final Inventory inventory;
     private final Drink drink;

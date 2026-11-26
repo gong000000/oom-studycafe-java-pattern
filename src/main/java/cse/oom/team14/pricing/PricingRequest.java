@@ -1,5 +1,6 @@
 package cse.oom.team14.pricing;
 
+/** 요금 계산에 필요한 예약 구간·좌석·이용권을 담는다. */
 public record PricingRequest(TimeRange reservation, String seatKey, TicketSelection selection, long seatSurcharge) {
     public PricingRequest(TimeRange reservation, String seatKey, TicketSelection selection) {
         this(reservation, seatKey, selection, 0);

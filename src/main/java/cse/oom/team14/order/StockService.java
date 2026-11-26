@@ -6,6 +6,7 @@ import cse.oom.team14.order.model.Drink;
 import cse.oom.team14.order.model.Inventory;
 import java.util.Map;
 
+/** 관리자 재고 변경 기능을 제공한다. */
 public final class StockService {
     private final Inventory inventory;
     private final CommandExecutor commands;

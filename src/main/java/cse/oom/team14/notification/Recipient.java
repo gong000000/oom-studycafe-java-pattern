@@ -2,6 +2,7 @@ package cse.oom.team14.notification;
 
 import java.io.Serializable;
 
+/** 알림 수신자(회원·관리자)를 표현한다. */
 public sealed interface Recipient extends Serializable {
     record Member(String memberId) implements Recipient {
         public Member {

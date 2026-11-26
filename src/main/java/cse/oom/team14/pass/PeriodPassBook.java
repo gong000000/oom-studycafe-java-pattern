@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/** 정액권과 사용 이력을 관리한다. */
 public final class PeriodPassBook implements Serializable {
     private static final long serialVersionUID = 1L;
     private final List<PeriodPass> passes = new ArrayList<>();

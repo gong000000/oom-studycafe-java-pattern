@@ -4,6 +4,7 @@ import cse.oom.team14.core.command.AbstractCommand;
 import cse.oom.team14.pass.PeriodPassBook;
 import java.time.Instant;
 
+/** 예약 시 정액권 사용 횟수를 차감한다. */
 public final class UsePeriodPassCommand extends AbstractCommand {
     private final PeriodPassBook passes;
     private final String passId;

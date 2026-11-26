@@ -1,5 +1,6 @@
 package cse.oom.team14.core.command;
 
+/** 중복 실행과 Undo 가능 여부를 관리하는 Command 골격이다. */
 public abstract class AbstractCommand implements Command {
     private boolean executed;
 

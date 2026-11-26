@@ -9,7 +9,10 @@ import cse.oom.team14.payment.PaymentKind;
 import cse.oom.team14.payment.PaymentMethod;
 import cse.oom.team14.payment.Refund;
 import cse.oom.team14.reservation.model.Reservation;
+import cse.oom.team14.reservation.model.ReservationAction;
 import cse.oom.team14.reservation.model.ReservationBook;
+import cse.oom.team14.reservation.model.ReservationHistoryBook;
+import cse.oom.team14.reservation.model.ReservationHistoryEntry;
 import cse.oom.team14.seat.model.Building;
 import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.model.SeatComponent;
@@ -21,24 +24,39 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+/** 결제·예약·주문 데이터에서 매출 통계를 계산한다. */
 public final class SalesService {
     private final PaymentBook payments;
     private final OrderBook orders;
     private final ReservationBook reservations;
+    private final ReservationHistoryBook history;
     private final SeatComponent targetSeats;
     private final ZoneId zone;
 
     public SalesService(PaymentBook payments, OrderBook orders, ReservationBook reservations,
                         List<Seat> seats, ZoneId zone) {
-        this(payments, orders, reservations, seats == null ? null : Building.from(seats), zone);
+        this(payments, orders, reservations, null, seats, zone);
+    }
+
+    public SalesService(PaymentBook payments, OrderBook orders, ReservationBook reservations,
+                        ReservationHistoryBook history, List<Seat> seats, ZoneId zone) {
+        this(payments, orders, reservations, history,
+                seats == null ? null : Building.from(seats), zone);
     }
 
     public SalesService(PaymentBook payments, OrderBook orders, ReservationBook reservations,
                         SeatComponent targetSeats, ZoneId zone) {
+        this(payments, orders, reservations, null, targetSeats, zone);
+    }
+
+    public SalesService(PaymentBook payments, OrderBook orders, ReservationBook reservations,
+                        ReservationHistoryBook history, SeatComponent targetSeats, ZoneId zone) {
         if (payments == null) throw new IllegalArgumentException("결제 저장소가 필요합니다.");
         if (orders == null) throw new IllegalArgumentException("주문 저장소가 필요합니다.");
         if (reservations == null) throw new IllegalArgumentException("예약 저장소가 필요합니다.");
@@ -47,10 +65,12 @@ public final class SalesService {
         this.payments = payments;
         this.orders = orders;
         this.reservations = reservations;
+        this.history = history;
         this.targetSeats = targetSeats;
         this.zone = zone;
     }
 
+/** 기간별 결제·환불·이용률 통계를 계산한다. */
     public SalesReport report(LocalDate from, LocalDate to) {
         if (from == null || to == null) throw new IllegalArgumentException("조회 기간이 필요합니다.");
         if (to.isBefore(from)) throw new IllegalArgumentException("종료일은 시작일보다 빠를 수 없습니다.");
@@ -80,6 +100,7 @@ public final class SalesService {
 
     private List<DailySales> daily(LocalDate from, LocalDate to, List<Payment> paid, List<Refund> refunded) {
         List<DailySales> rows = new ArrayList<>();
+        List<UsageWindow> windows = usageWindows();
         for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
             Instant dayStart = date.atStartOfDay(zone).toInstant();
             Instant dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant();
@@ -93,9 +114,9 @@ public final class SalesService {
             long dayRefund = sumRefunds(dayRefunded);
             int reservationCount = 0;
             long reservedMinutes = 0;
-            for (Reservation reservation : reservations.all()) {
-                Instant overlapStart = later(reservation.period().start(), dayStart);
-                Instant overlapEnd = earlier(reservation.period().end(), dayEnd);
+            for (UsageWindow window : windows) {
+                Instant overlapStart = later(window.start(), dayStart);
+                Instant overlapEnd = earlier(window.end(), dayEnd);
                 if (overlapStart.isBefore(overlapEnd)) {
                     reservationCount++;
                     reservedMinutes += Duration.between(overlapStart, overlapEnd).toMinutes();
@@ -110,6 +131,28 @@ public final class SalesService {
         }
         return rows;
     }
+
+/** 활성 예약과 퇴실 이력을 이용률 계산용 구간으로 합친다. */
+    private List<UsageWindow> usageWindows() {
+        List<UsageWindow> windows = new ArrayList<>();
+        Set<String> activeIds = new HashSet<>();
+        for (Reservation reservation : reservations.all()) {
+            windows.add(new UsageWindow(reservation.period().start(), reservation.period().end()));
+            activeIds.add(reservation.id());
+        }
+        if (history != null) {
+            Set<String> seen = new HashSet<>(activeIds);
+            for (ReservationHistoryEntry entry : history.all()) {
+                if (entry.action() != ReservationAction.CHECKED_OUT) continue;
+                String key = entry.reservationId() != null ? entry.reservationId() : "history:" + entry.id();
+                if (!seen.add(key)) continue;
+                windows.add(new UsageWindow(entry.period().start(), entry.period().end()));
+            }
+        }
+        return windows;
+    }
+
+    private record UsageWindow(Instant start, Instant end) { }
 
     private static List<MonthlySales> monthly(List<DailySales> daily) {
         Map<YearMonth, List<DailySales>> grouped = new LinkedHashMap<>();

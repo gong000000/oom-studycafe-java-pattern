@@ -3,17 +3,11 @@ package cse.oom.team14.seat.state;
 import java.io.Serializable;
 import java.util.Optional;
 
+/** 좌석 상태와 next 전이 계약을 정의한다. */
 public interface SeatState extends Serializable {
     SeatStatus status();
 
-    SeatState reserve(SeatTransitionContext context);
-    SeatState cancel(SeatTransitionContext context);
-    SeatState checkIn(SeatTransitionContext context);
-    SeatState checkOut(SeatTransitionContext context);
-    SeatState goOut(SeatTransitionContext context);
-    SeatState back(SeatTransitionContext context);
-    SeatState clean(SeatTransitionContext context, String readyKey);
-    SeatState reset(SeatTransitionContext context);
+    SeatState next(SeatOperation operation, SeatTransitionContext context);
 
     boolean allows(SeatOperation operation);
 

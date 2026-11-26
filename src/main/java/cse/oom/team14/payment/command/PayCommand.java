@@ -11,6 +11,7 @@ import cse.oom.team14.payment.PaymentProcessor;
 import java.time.Instant;
 import java.util.UUID;
 
+/** 결제 처리·결제 기록·Undo를 하나의 Command로 묶는다. */
 public final class PayCommand extends AbstractCommand {
     private final PaymentBook payments;
     private final PaymentProcessor processor;
@@ -57,7 +58,8 @@ public final class PayCommand extends AbstractCommand {
 
     @Override
     public void validateExecute() {
-        if (!payment.memberId().equals(member.getMemberId())) {
+        if (!bill.memberId().equals(member.getMemberId())
+                || !payment.memberId().equals(member.getMemberId())) {
             throw new IllegalStateException("청구서 회원과 결제 회원이 다릅니다.");
         }
         if (payment.amountWon() != bill.totalWon()) {

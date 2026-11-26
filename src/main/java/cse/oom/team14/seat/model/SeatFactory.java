@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 @FunctionalInterface
+
+/** 좌석 생성 Factory Method 계약이다. */
 public interface SeatFactory {
     Seat createSeat(int seatNumber, int floor, int zone);
 

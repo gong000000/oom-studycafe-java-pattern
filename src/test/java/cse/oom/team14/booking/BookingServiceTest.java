@@ -1,6 +1,5 @@
 package cse.oom.team14.booking;
 
-
 import cse.oom.team14.core.command.CommandManager;
 import cse.oom.team14.core.persistence.CommitPhase;
 import cse.oom.team14.core.persistence.CommitHook;
@@ -8,6 +7,7 @@ import cse.oom.team14.pricing.HourlyStrategy;
 import cse.oom.team14.pricing.NightDiscountPolicy;
 import cse.oom.team14.pricing.PeriodPassStrategy;
 import cse.oom.team14.pricing.PriceList;
+import cse.oom.team14.pricing.PricingRejectedException;
 import cse.oom.team14.pricing.PricingService;
 import cse.oom.team14.pricing.StandardPriceList;
 import cse.oom.team14.pricing.TicketSelection;
@@ -71,6 +71,34 @@ class BookingServiceTest {
     }
 
     @Test
+    void hoursReservationStartsAtTheCurrentMinute() {
+        now.set(Instant.parse("2026-11-10T10:37:45Z"));
+        Seat seat = SeatFactories.open().createSeat(9, 1, 1);
+
+        Reservation reservation = service.reserve("m1", seat, 2, single(2));
+
+        assertEquals("2026-11-10T10:37:00Z", reservation.period().start().toString());
+        assertEquals("2026-11-10T12:37:00Z", reservation.period().end().toString());
+    }
+
+    @Test
+    void rejectsNullSeatBeforeReservation() {
+        assertThrows(IllegalArgumentException.class, () -> service.reserve("m1", null, 2, single(2)));
+    }
+
+    @Test
+    void passRedemptionCannotBeSelectedWithoutAnOwnedPass() {
+        Seat seat = SeatFactories.open().createSeat(9, 1, 1);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.reserve("m1", seat, service.periodOf(2), new TicketSelection.PassRedemption()));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.quote("m1", seat, service.periodOf(2), new TicketSelection.PassRedemption()));
+        assertTrue(seat.isEmpty());
+        assertTrue(book.all().isEmpty());
+    }
+
+    @Test
     void everySeatActionGoesThroughTheServiceAndIsUndoable() {
         Seat seat = SeatFactories.open().createSeat(8, 1, 1);
         reserve(seat);
@@ -116,7 +144,7 @@ class BookingServiceTest {
     void reserveKeepsTheSeatEmptyWhenThePricingRejectsTheRequest() {
         Seat seat = SeatFactories.open().createSeat(4, 1, 1);
 
-        assertThrows(RuntimeException.class, () -> service.reserve("m1", seat, 3, single(2)));
+        assertThrows(PricingRejectedException.class, () -> service.reserve("m1", seat, 3, single(2)));
 
         assertTrue(seat.isEmpty());
         assertTrue(book.all().isEmpty());

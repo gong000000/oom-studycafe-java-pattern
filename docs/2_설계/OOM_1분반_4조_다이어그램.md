@@ -19,6 +19,8 @@ PlantUML 원본은 `uml/`, 고해상도 PNG는 `uml-images/`에 있으며, `UML-
 - 관리자: 전체 예약 조회, 강제 취소·연장, 주문 상태·재고 조정, 환불, 매출 조회, 전체 알림
 - 시스템 스케줄러: 저장·복원, 시간 기반 알림 평가
 
+UML에서 액터는 서로 직접 연결하지 않고, 각 액터가 사용하는 유스케이스와만 연관된다. 따라서 액터끼리 화살표가 겹치지 않는 것이 정상이다.
+
 ![액터와 유스케이스](uml-images/17_actors_usecase.png)
 
 원본: `uml/01-actors-usecase.puml`
@@ -69,7 +71,9 @@ UI → Application Service → Ports/Command/Domain → Persistence 방향의 �
 
 `BillQuoter` 구현인 `BillCalculator`가 활성 예약·`CHECKED_OUT` 이력·미결제 음료를 모은다.
 `PaymentProcessor`는 `PaymentRequest`를 받는 동일한 계약으로 카드·현금·포인트를 처리한다.
-현금 부족 시 결제를 거부하고, 관리자 환불 취소는 `restore()`로 현금 재입력 없이 원결제를 복원한다.
+결제가 성공하면 `PaymentService.payWithReceipt()`가 `PaymentReceipt`로 결제와 `Bill` 스냅샷을 함께 반환하고
+`PaymentPanel`이 영수증을 표시한다. 현금 부족 시 결제를 거부하고, 관리자 환불 취소는 `restore()`로
+현금 재입력 없이 원결제를 복원한다.
 
 ![결제·환불 시퀀스](uml-images/22_seq_payment.png)
 
@@ -147,8 +151,9 @@ UI → Application Service → Ports/Command/Domain → Persistence 방향의 �
 
 ### 6.3 결제 모델
 
-`BillQuoter`·`BillCalculator`·`Bill`·`PaymentRequest`·`PaymentProcessor`·`PaymentBook`과
-`PayCommand`·`RefundCommand`의 관계를 보여 준다.
+`BillQuoter`·`BillCalculator`·`Bill`·`PaymentRequest`·`PaymentReceipt`·`PaymentProcessor`·`PaymentBook`과
+`PayCommand`·`RefundCommand`의 관계를 보여 준다. `PaymentService.payWithReceipt()`는 결제 성공 시
+`Payment`와 `Bill` 스냅샷을 `PaymentReceipt`로 묶어 반환한다.
 
 ![결제 모델](uml-images/30_payment_model.png)
 

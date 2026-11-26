@@ -3,6 +3,7 @@ package cse.oom.team14.core.state;
 import java.util.Map;
 import java.util.function.Supplier;
 
+/** 전이표에서 다음 상태와 허용 여부를 조회한다. */
 public final class TableTransitions {
     private TableTransitions() { }
 

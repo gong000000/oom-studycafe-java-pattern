@@ -6,6 +6,7 @@ import java.awt.Color;
 import java.util.EnumMap;
 import java.util.Map;
 
+/** 주문 상태별 색상을 제공한다. */
 public final class OrderPalette {
     private static final Map<OrderStatus, Color> COLORS = new EnumMap<>(OrderStatus.class);
 

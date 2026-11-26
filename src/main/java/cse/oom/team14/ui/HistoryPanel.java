@@ -14,6 +14,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -25,6 +26,7 @@ import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 
+/** 현재 예약·예약 이력·결제 내역 화면이다. */
 final class HistoryPanel extends JPanel {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
@@ -33,6 +35,7 @@ final class HistoryPanel extends JPanel {
     private final ReservationHistoryBook history;
     private final List<Seat> seats;
     private final ZoneId zone;
+    private final Consumer<Runnable> guard;
     private final JLabel status = new JLabel(" ");
     private final JButton cancel = new JButton("예약 취소");
     private final JButton extend = new JButton("예약 연장");
@@ -44,24 +47,26 @@ final class HistoryPanel extends JPanel {
     private Member user;
 
     HistoryPanel(BookingService booking, PaymentService payments, ReservationHistoryBook history,
-                 List<Seat> seats, ZoneId zone) {
+                 List<Seat> seats, ZoneId zone, Consumer<Runnable> guard) {
         super(new BorderLayout(6, 6));
         if (booking == null) throw new IllegalArgumentException("예약 서비스가 필요합니다.");
         if (payments == null) throw new IllegalArgumentException("결제 서비스가 필요합니다.");
         if (history == null) throw new IllegalArgumentException("예약 이력 저장소가 필요합니다.");
         if (seats == null) throw new IllegalArgumentException("좌석 목록이 필요합니다.");
         if (zone == null) throw new IllegalArgumentException("시간대가 필요합니다.");
+        if (guard == null) throw new IllegalArgumentException("예외 처리기가 필요합니다.");
         this.booking = booking;
         this.payments = payments;
         this.history = history;
         this.seats = List.copyOf(seats);
         this.zone = zone;
+        this.guard = guard;
         setBorder(BorderFactory.createTitledBorder("예약·이용 내역"));
 
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 3));
         controls.add(new JLabel("현재 예약과 결제 내역입니다."));
-        cancel.addActionListener(e -> cancelSelected());
-        extend.addActionListener(e -> extendSelected());
+        cancel.addActionListener(e -> guard.accept(this::cancelSelected));
+        extend.addActionListener(e -> guard.accept(this::extendSelected));
         controls.add(cancel);
         controls.add(extend);
         add(controls, BorderLayout.NORTH);
@@ -126,6 +131,7 @@ final class HistoryPanel extends JPanel {
     }
 
     private void cancelSelected() {
+        if (user == null) throw new IllegalStateException("로그인하세요.");
         Reservation reservation = selected();
         Seat seat = seatOf(reservation);
         if (user.isAdmin()) booking.cancelAsAdmin(seat);
@@ -135,6 +141,7 @@ final class HistoryPanel extends JPanel {
     }
 
     private void extendSelected() {
+        if (user == null) throw new IllegalStateException("로그인하세요.");
         Reservation reservation = selected();
         String value = JOptionPane.showInputDialog(this, "연장할 시간을 분 단위로 입력하세요.");
         if (value == null || value.isBlank()) return;

@@ -4,6 +4,7 @@ import cse.oom.team14.core.command.AbstractCommand;
 import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.reservation.model.ReservationBook;
 
+/** 예약 기록을 저장하고 Undo 시 제거한다. */
 public final class PutReservationCommand extends AbstractCommand {
     private final ReservationBook book;
     private final Reservation reservation;

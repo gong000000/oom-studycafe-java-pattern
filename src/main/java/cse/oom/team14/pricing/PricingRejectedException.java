@@ -1,5 +1,6 @@
 package cse.oom.team14.pricing;
 
+/** 지원하지 않는 이용권·할인 조건을 거부한다. */
 public final class PricingRejectedException extends RuntimeException {
     private static final long serialVersionUID = 1L;
     private final Reason reason;

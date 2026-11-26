@@ -17,6 +17,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -109,6 +110,79 @@ class PaymentServiceTest {
         assertEquals(1, service.paymentsFor(member).size());
         assertTrue(payments.coversReservation(payment.reservationIds().getFirst()));
         assertTrue(payments.coversOrder(1));
+    }
+
+    @Test
+    void cannotPayAnotherMembersBill() {
+        Bill other = new Bill("other", List.of(new BillLine(BillItemType.DRINK, "1", "음료", 1_000)));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.preparePayment(member, PaymentMethod.CARD, other, PaymentKind.SERVICE, 0));
+        assertTrue(payments.payments().isEmpty());
+    }
+
+    @Test
+    void refundUsesTheStoredPaymentMethod() {
+        Payment stored = service.pay(member, PaymentMethod.CARD);
+        Payment forged = new Payment(stored.id(), "other", 1, PaymentMethod.POINT, START,
+                "위조 결제", List.of(), List.of());
+
+        service.refund(admin, forged, 1_000, "환불");
+
+        assertEquals(10_000, member.getPointBalanceWon());
+        assertEquals(1_000, payments.refundedWon(stored.id()));
+    }
+
+    @Test
+    void receiptKeepsAllPaidItemsAfterTheBillChanges() {
+        Bill expected = service.bill(member);
+
+        PaymentReceipt receipt = service.payWithReceipt(member, PaymentMethod.CARD, 0);
+
+        assertEquals(payments.payments().getFirst(), receipt.payment());
+        assertEquals(expected, receipt.bill());
+        assertEquals(receipt.payment().amountWon(), receipt.bill().totalWon());
+        assertEquals(START, receipt.payment().paidAt());
+        assertTrue(service.bill(member).isEmpty());
+
+        orders.add(new Order(2, "m1", "회원", Drink.LATTE, 1));
+        assertEquals(3_500, service.bill(member).totalWon());
+        assertEquals(expected, receipt.bill());
+        assertEquals(2, receipt.bill().lines().size());
+        assertThrows(UnsupportedOperationException.class, () -> receipt.bill().lines().clear());
+    }
+
+    @Test
+    void receiptUsesTheSameBillAsThePaymentWithoutRecalculating() {
+        Bill expected = service.bill(member);
+        AtomicInteger calculations = new AtomicInteger();
+        PaymentService custom = new PaymentService(payer -> {
+            if (calculations.incrementAndGet() > 1) throw new AssertionError("청구서 중복 계산");
+            return expected;
+        }, payments, members, commands, Clock.fixed(START, SEOUL), List.of(new CardPaymentProcessor()));
+
+        PaymentReceipt receipt = custom.payWithReceipt(member, PaymentMethod.CARD, 0);
+
+        assertSame(expected, receipt.bill());
+        assertEquals(expected.totalWon(), receipt.payment().amountWon());
+        assertEquals(1, calculations.get());
+    }
+
+    @Test
+    void savingFailureDoesNotReturnAReceiptOrLeaveAPayment() {
+        CommandManager failing = CommandManager.withCommit(() -> phase -> {
+            throw new IllegalStateException("저장 실패");
+        });
+        BillCalculator bills = new BillCalculator(reservations, history, orders, payments, SEOUL);
+        PaymentService custom = new PaymentService(bills, payments, members, failing,
+                Clock.fixed(START, SEOUL), List.of(new PointPaymentProcessor()));
+
+        assertThrows(IllegalStateException.class,
+                () -> custom.payWithReceipt(member, PaymentMethod.POINT, 0));
+
+        assertTrue(payments.payments().isEmpty());
+        assertEquals(10_000, member.getPointBalanceWon());
+        assertEquals(10_000, custom.bill(member).totalWon());
     }
 
     @Test

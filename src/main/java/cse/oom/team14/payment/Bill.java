@@ -2,6 +2,7 @@ package cse.oom.team14.payment;
 
 import java.util.List;
 
+/** 회원의 미결제 청구 항목 목록이다. */
 public record Bill(String memberId, List<BillLine> lines) {
     public Bill {
         if (memberId == null || memberId.isBlank()) throw new IllegalArgumentException("회원 ID가 필요합니다.");

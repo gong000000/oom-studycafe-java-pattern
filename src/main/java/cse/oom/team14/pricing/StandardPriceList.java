@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/** standard·exam 가격표를 제공한다. */
 public final class StandardPriceList implements PriceList {
     private final Map<Integer, Long> singleUse;
     private final Map<Integer, Long> periodPass;

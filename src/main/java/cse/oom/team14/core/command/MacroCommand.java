@@ -2,6 +2,7 @@ package cse.oom.team14.core.command;
 
 import java.util.List;
 
+/** 여러 Command를 순서대로 실행하고 실패 시 역순 롤백한다. */
 public final class MacroCommand extends AbstractCommand {
     private final String description;
     private final List<Command> parts;

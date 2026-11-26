@@ -1,5 +1,6 @@
 package cse.oom.team14.seat.model;
 
+/** 좌석 종류별 Factory를 제공한다. */
 public final class SeatFactories {
     private SeatFactories() { }
 

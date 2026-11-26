@@ -17,6 +17,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
+/** 정액권 구매·조회를 제공한다. */
 public final class PeriodPassService {
     private final PeriodPassBook passes;
     private final PaymentService payments;

@@ -26,6 +26,7 @@ import javax.swing.JSpinner;
 import javax.swing.ListSelectionModel;
 import javax.swing.SpinnerNumberModel;
 
+/** 음료 주문·주문 상태 처리 화면이다. */
 public class OrderPanel extends JPanel {
     private final OrderService orderService;
     private final Consumer<Runnable> guard;

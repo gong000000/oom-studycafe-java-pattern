@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+/** 알림 규칙 평가에 필요한 예약·좌석·재고 스냅샷이다. */
 public record NotificationContext(List<Reservation> reservations, Map<String, String> readySeats,
                                   Map<Drink, Integer> stock, Map<String, SeatNotice> states,
                                   Predicate<String> notificationExists) {

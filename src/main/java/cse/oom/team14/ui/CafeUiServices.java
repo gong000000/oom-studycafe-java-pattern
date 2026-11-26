@@ -14,6 +14,7 @@ import cse.oom.team14.pricing.PriceList;
 import cse.oom.team14.sales.SalesService;
 import java.util.Objects;
 
+/** Swing UI가 사용하는 도메인 서비스 묶음이다. */
 public record CafeUiServices(CafeSession cafe, BookingService booking, CommandBus commands,
                              OrderService orders, StockService stock, MemberService members,
                              PriceList prices, NotificationRegistry notifications,

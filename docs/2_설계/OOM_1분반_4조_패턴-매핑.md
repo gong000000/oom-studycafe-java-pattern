@@ -23,5 +23,5 @@ Command의 `Command`·ConcreteCommand·Receiver·Invoker는 패턴의 핵심 참
 
 ## 검증
 
-- `mvn clean test` → 392개 통과
+- `mvn clean test` → 398개 통과
 - `git diff --check` 통과, 소스 주석 0건

@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/** 수신자별 알림함과 삭제된 알림 ID를 관리한다. */
 public final class NotificationInbox {
     private final List<Notification> notifications;
     private final Set<String> clearedIds;
@@ -29,6 +30,7 @@ public final class NotificationInbox {
         notifications.forEach(notification -> inbox.put(notification.id(), notification));
         List<Notification> added = new ArrayList<>();
         for (Notification candidate : candidates) {
+            if (candidate == null) throw new IllegalArgumentException("추가할 알림은 null일 수 없습니다.");
             if (!clearedIds.contains(candidate.id())
                     && inbox.putIfAbsent(candidate.id(), candidate) == null) {
                 added.add(candidate);

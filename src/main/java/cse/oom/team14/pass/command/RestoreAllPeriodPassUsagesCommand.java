@@ -5,6 +5,7 @@ import cse.oom.team14.pass.PassUsage;
 import cse.oom.team14.pass.PeriodPassBook;
 import java.util.List;
 
+/** 전체 정액권 사용 이력을 복원한다. */
 public final class RestoreAllPeriodPassUsagesCommand extends AbstractCommand {
     private final PeriodPassBook passes;
     private List<PassUsage> restored = List.of();

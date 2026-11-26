@@ -113,6 +113,27 @@ class PaymentServiceTest {
     }
 
     @Test
+    void cannotPayAnotherMembersBill() {
+        Bill other = new Bill("other", List.of(new BillLine(BillItemType.DRINK, "1", "음료", 1_000)));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.preparePayment(member, PaymentMethod.CARD, other, PaymentKind.SERVICE, 0));
+        assertTrue(payments.payments().isEmpty());
+    }
+
+    @Test
+    void refundUsesTheStoredPaymentMethod() {
+        Payment stored = service.pay(member, PaymentMethod.CARD);
+        Payment forged = new Payment(stored.id(), "other", 1, PaymentMethod.POINT, START,
+                "위조 결제", List.of(), List.of());
+
+        service.refund(admin, forged, 1_000, "환불");
+
+        assertEquals(10_000, member.getPointBalanceWon());
+        assertEquals(1_000, payments.refundedWon(stored.id()));
+    }
+
+    @Test
     void receiptKeepsAllPaidItemsAfterTheBillChanges() {
         Bill expected = service.bill(member);
 

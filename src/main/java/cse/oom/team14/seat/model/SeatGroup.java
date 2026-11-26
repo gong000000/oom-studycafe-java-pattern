@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
+/** 자식 좌석 구성 요소를 관리하는 Composite 골격이다. */
 public abstract class SeatGroup<C extends SeatComponent> implements SeatComponent {
     private final String name;
     private final List<C> children = new ArrayList<>();

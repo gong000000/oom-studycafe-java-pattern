@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
+/** 좌석과 좌석 그룹의 공통 Composite 계약이다. */
 public interface SeatComponent {
     String getName();
 

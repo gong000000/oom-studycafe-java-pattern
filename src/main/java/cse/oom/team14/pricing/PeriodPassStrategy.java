@@ -2,6 +2,7 @@ package cse.oom.team14.pricing;
 
 import static cse.oom.team14.pricing.PricingRejectedException.Reason.PERIOD_PASS_NOT_VALID;
 
+/** 정액권 구매 요금을 계산한다. */
 public final class PeriodPassStrategy extends TicketTypeStrategy<TicketSelection.PeriodPass> {
     private final PeriodPassPriceList prices;
 

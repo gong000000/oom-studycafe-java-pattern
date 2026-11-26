@@ -2,7 +2,8 @@ package cse.oom.team14.payment;
 
 import cse.oom.team14.member.model.Member;
 
-public final class CardPaymentProcessor implements PaymentProcessor {
+/** 카드 결제·환불·복원을 처리한다. */
+public final class CardPaymentProcessor extends AmountCheckedProcessor {
     @Override
     public PaymentMethod method() {
         return PaymentMethod.CARD;
@@ -19,7 +20,8 @@ public final class CardPaymentProcessor implements PaymentProcessor {
         requireAmount(amountWon);
     }
 
-    private static void requireAmount(long amountWon) {
-        if (amountWon <= 0) throw new IllegalArgumentException("결제 금액은 1원 이상이어야 합니다.");
+    @Override
+    public void restore(Member member, long amountWon) {
+        requireAmount(amountWon);
     }
 }

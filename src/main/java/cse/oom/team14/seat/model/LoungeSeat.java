@@ -1,5 +1,6 @@
 package cse.oom.team14.seat.model;
 
+/** 라운지 좌석 유형이다. */
 public final class LoungeSeat extends Seat {
     private static final long serialVersionUID = 1L;
 

@@ -23,6 +23,19 @@ class OrderBookTest {
     }
 
     @Test
+    void recordOrderAddsAndIssuesTheNextIdAtomically() {
+        OrderBook book = new OrderBook();
+
+        Order first = book.recordOrder(member, Drink.LATTE, 2, java.util.Set.of());
+        Order second = book.recordOrder(member, Drink.AMERICANO, 1, java.util.Set.of());
+
+        assertEquals(1, first.getOrderId());
+        assertEquals(2, second.getOrderId());
+        assertEquals(List.of(first, second), book.getOrders());
+        assertEquals(3, book.createOrder(member, Drink.LATTE).getOrderId());
+    }
+
+    @Test
     void idsContinueAfterLoadingSavedOrders() {
         Order a = new Order(3, "m1", "홍길동", Drink.LATTE);
         Order b = new Order(7, "m1", "홍길동", Drink.ICED_TEA);
@@ -52,7 +65,18 @@ class OrderBookTest {
     }
 
     @Test
+    void duplicateOrderIdsAreRejectedEvenForDifferentObjects() {
+        OrderBook book = new OrderBook();
+        book.add(new Order(5, "m1", "홍길동", Drink.LATTE));
+
+        assertThrows(IllegalStateException.class,
+                () -> book.add(new Order(5, "m1", "홍길동", Drink.ICED_TEA)));
+        assertEquals(1, book.size());
+    }
+
+    @Test
     void nullMemberRejected() {
         assertThrows(IllegalArgumentException.class, () -> new OrderBook().createOrder(null, Drink.LATTE));
+        assertThrows(IllegalArgumentException.class, () -> new OrderBook(null));
     }
 }

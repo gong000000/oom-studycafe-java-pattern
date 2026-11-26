@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/** 음료 주문·상태 전이·재고 서비스를 제공한다. */
 public final class OrderService {
     private final OrderBook book;
     private final CommandExecutor commands;

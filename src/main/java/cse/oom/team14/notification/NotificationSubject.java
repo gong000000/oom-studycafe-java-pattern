@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+/** 구독자에게 알림을 발행하는 Subject 구현이다. */
 public final class NotificationSubject implements NotificationPublisher, NotificationRegistry {
     private static final Logger LOG = Logger.getLogger(NotificationSubject.class.getName());
 

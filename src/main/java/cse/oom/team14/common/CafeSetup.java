@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+/** 카페 이름·좌석 배치·가격표·초기 재고·할인 정책 묶음이다. */
 public record CafeSetup(String name, SeatLayout seatLayout, PriceList priceList,
                         Map<Drink, Integer> initialStock, List<DiscountPolicy> discounts) {
     public CafeSetup {

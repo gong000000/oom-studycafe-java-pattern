@@ -1,5 +1,6 @@
 package cse.oom.team14.pricing;
 
+/** 보유 정액권 사용을 0원으로 계산한다. */
 public final class PassRedemptionStrategy extends TicketTypeStrategy<TicketSelection.PassRedemption> {
     public static final String DISPLAY_NAME = "정액권 사용";
 

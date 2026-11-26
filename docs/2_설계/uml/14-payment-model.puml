@@ -1,5 +1,5 @@
 @startuml
-skinparam defaultFontName "Arial"
+skinparam defaultFontName "Malgun Gothic"
 skinparam titleFontSize 26
 skinparam shadowing false
 skinparam classAttributeIconSize 0
@@ -8,7 +8,7 @@ skinparam classBorderColor #2D3748
 skinparam packageStyle rectangle
 skinparam arrowColor #4A5568
 hide empty members
-title 결제 모델 — Bill, PaymentRequest, Strategy, 환불
+title 결제 모델 — Bill, PaymentRequest, PaymentReceipt, Strategy, 환불
 
 package "결제 응용" {
   class PaymentService {
@@ -19,6 +19,7 @@ package "결제 응용" {
     -processors : EnumMap<PaymentMethod, PaymentProcessor>
     +bill(member) : Bill
     +pay(member, method, cashReceivedWon) : Payment
+    +payWithReceipt(member, method, cashReceivedWon) : PaymentReceipt
     +preparePayment(...) : PayCommand
     +refund(admin, payment, amount, reason) : Refund
   }
@@ -52,6 +53,11 @@ package "결제 응용" {
     DRINK
     PASS
     POINT_CHARGE
+  }
+
+  record PaymentReceipt {
+    +payment : Payment
+    +bill : Bill
   }
 }
 
@@ -126,6 +132,9 @@ PaymentProcessor <|.. PointPaymentProcessor
 PaymentProcessor --> PaymentRequest
 PaymentService --> PayCommand
 PaymentService --> RefundCommand
+PaymentService ..> PaymentReceipt : returns
+PaymentReceipt --> Payment
+PaymentReceipt --> Bill
 PayCommand --> PaymentBook
 PayCommand --> Payment
 RefundCommand --> PaymentBook
@@ -147,8 +156,15 @@ note right of BillCalculator
   coversReservation/coversOrder로 중복 결제를 제외한다.
 end note
 
+note right of PaymentReceipt
+  결제(Payment)와 결제 시점의
+  Bill 스냅샷을 함께 반환한다.
+end note
+
 note bottom of PaymentService
   모든 결제 수단은 동일한
   pay(Member, PaymentRequest) 계약을 사용한다.
+  payWithReceipt()는 결제 성공 시에만
+  PaymentReceipt를 반환한다.
 end note
 @enduml

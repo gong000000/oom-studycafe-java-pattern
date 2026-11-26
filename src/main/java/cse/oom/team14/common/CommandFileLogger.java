@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+/** Command 실행·Undo·Redo·실패 이력을 파일에 기록한다. */
 public final class CommandFileLogger implements CommandListener {
     private static final Logger LOG = Logger.getLogger(CommandFileLogger.class.getName());
 

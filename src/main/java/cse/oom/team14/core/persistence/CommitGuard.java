@@ -3,6 +3,7 @@ package cse.oom.team14.core.persistence;
 import java.util.Objects;
 import java.util.function.Supplier;
 
+/** 저장 실패 시 롤백하고 복구 필요 상태를 관리한다. */
 public final class CommitGuard implements CommitHook {
     private final Supplier<Pending> beginCommit;
     private boolean recoveryNeeded;

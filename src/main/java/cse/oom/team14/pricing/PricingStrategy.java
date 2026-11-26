@@ -1,5 +1,6 @@
 package cse.oom.team14.pricing;
 
+/** 이용권별 요금 계산 전략 계약이다. */
 public interface PricingStrategy {
 
     String id();

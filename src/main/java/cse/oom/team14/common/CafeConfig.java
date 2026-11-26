@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 
+/** 시스템 프로퍼티와 환경 변수에서 운영 설정을 읽는다. */
 public final class CafeConfig {
     private final Path dataDir;
     private final Map<Drink, Integer> initialStock;

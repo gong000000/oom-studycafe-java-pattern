@@ -1,5 +1,6 @@
 package cse.oom.team14.core.command;
 
+/** Command 실행·Undo 전에 시간·소유권 조건을 검사한다. */
 public interface CommandGuard {
     CommandGuard NONE = new CommandGuard() { };
 

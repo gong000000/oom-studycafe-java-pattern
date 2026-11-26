@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+/** 좌석 배치 슬롯을 정의하고 실제 좌석 목록을 만든다. */
 public final class SeatLayout {
     public record Slot(int floor, int zone, int from, int to, SeatFactory factory) {
         public Slot {

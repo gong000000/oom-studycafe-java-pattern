@@ -1,5 +1,6 @@
 package cse.oom.team14.seat.model;
 
+/** 전화부스 좌석 유형이다. */
 public final class PhoneBoothSeat extends Seat {
     private static final long serialVersionUID = 1L;
 

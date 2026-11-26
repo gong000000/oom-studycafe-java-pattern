@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 
+/** 재고 감소가 기준치를 넘을 때 알림을 만든다. */
 public final class StockLedger {
     private final int threshold;
 

@@ -2,6 +2,7 @@ package cse.oom.team14.seat.model;
 
 import java.io.Serializable;
 
+/** 청소 완료 후 좌석 준비 키를 값 객체로 표현한다. */
 public final class SeatReadiness implements Serializable {
     private static final long serialVersionUID = 1L;
     private static final SeatReadiness NONE = new SeatReadiness(null);

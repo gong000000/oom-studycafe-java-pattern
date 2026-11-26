@@ -1,5 +1,6 @@
 package cse.oom.team14.order.state;
 
+/** 주문 상태 라벨과 접수 여부를 정의한다. */
 public enum OrderStatus {
     RECEIVED("접수", true),
     PREPARING("제조중", false),

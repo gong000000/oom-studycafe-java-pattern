@@ -9,6 +9,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 
+/** 예약 소유권·시간·연장 가능 여부를 검사하는 예약 정책이다. */
 public final class ReservationPolicy {
     private final ReservationBook book;
     private final Clock clock;

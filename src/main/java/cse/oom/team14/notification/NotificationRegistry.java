@@ -1,5 +1,6 @@
 package cse.oom.team14.notification;
 
+/** 수신자별 구독 등록 계약이다. */
 public interface NotificationRegistry {
     Subscription subscribe(Recipient recipient, NotificationObserver observer);
 

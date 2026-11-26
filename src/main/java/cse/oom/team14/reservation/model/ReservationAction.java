@@ -1,5 +1,6 @@
 package cse.oom.team14.reservation.model;
 
+/** 예약·취소·연장·퇴실 이력 종류를 정의한다. */
 public enum ReservationAction {
     RESERVED("예약"),
     CANCELED("예약 취소"),

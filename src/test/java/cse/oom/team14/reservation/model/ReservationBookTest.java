@@ -28,6 +28,18 @@ class ReservationBookTest {
     }
 
     @Test
+    void rejectsTheSameReservationIdOnAnotherSeat() {
+        ReservationBook book = new ReservationBook();
+        Reservation first = reservation("1F/A/1");
+        book.put(first);
+        Reservation duplicate = new Reservation(first.memberId(), "1F/A/2", first.period(),
+                first.charge(), first.id());
+
+        assertThrows(IllegalStateException.class, () -> book.put(duplicate));
+        assertEquals(1, book.all().size());
+    }
+
+    @Test
     void clearReturnsWhatItRemovedSoItCanBePutBack() {
         ReservationBook book = new ReservationBook(List.of(reservation("1F/A/1"), reservation("1F/A/2")));
 

@@ -2,6 +2,7 @@ package cse.oom.team14.seat.state;
 
 import cse.oom.team14.core.state.StateOperation;
 
+/** 좌석 상태 전이 연산을 정의한다. */
 public enum SeatOperation implements StateOperation {
     RESERVE("예약"),
     CANCEL("예약 취소"),

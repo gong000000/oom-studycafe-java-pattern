@@ -4,6 +4,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 
+/** 평일 해피아워 시간대 할인 정책이다. */
 public record HappyHourDiscountPolicy(ZoneId zone, LocalTime startsAt, LocalTime endsAt, int discountPercent)
         implements DiscountPolicy {
     public HappyHourDiscountPolicy {

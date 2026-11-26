@@ -7,6 +7,7 @@ import cse.oom.team14.payment.command.AddPointsCommand;
 import cse.oom.team14.payment.command.PayCommand;
 import java.util.List;
 
+/** 포인트 충전 상품 구매를 제공한다. */
 public final class PointChargeService {
     private final PaymentService payments;
     private final CommandExecutor commands;

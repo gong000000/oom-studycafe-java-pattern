@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 
+/** 예약된 좌석 상태다. */
 public final class ReservedState extends AbstractSeatState {
     private static final long serialVersionUID = 1L;
     private static final Map<SeatOperation, Supplier<SeatState>> TRANSITIONS = Map.of(

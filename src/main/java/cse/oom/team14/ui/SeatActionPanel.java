@@ -14,6 +14,7 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 
+/** 선택 좌석의 상태 작업과 Undo/Redo 버튼을 제공한다. */
 final class SeatActionPanel extends JPanel {
     interface Actions {
         void reserve();
@@ -50,6 +51,8 @@ final class SeatActionPanel extends JPanel {
     private boolean customer;
     private boolean manager;
     private boolean loggedIn;
+    private boolean canUndo;
+    private boolean canRedo;
 
     SeatActionPanel(PriceList prices, ZoneId zone, Actions actions, Consumer<Runnable> guard,
                      Runnable onSelectionChanged) {
@@ -103,6 +106,8 @@ final class SeatActionPanel extends JPanel {
         manager = member != null && member.isAdmin();
         customer = member != null && !manager;
         loggedIn = member != null;
+        canUndo = false;
+        canRedo = false;
         bookingBar.setBookingEnabled(customer);
         refreshButtons();
     }
@@ -118,10 +123,17 @@ final class SeatActionPanel extends JPanel {
         save.setText(text);
     }
 
+    void setHistoryState(boolean canUndo, boolean canRedo) {
+        this.canUndo = canUndo;
+        this.canRedo = canRedo;
+        refreshButtons();
+    }
+
     void showQuote(String text) {
         bookingBar.showQuote(text);
     }
 
+/** 선택 좌석 상태와 Undo/Redo 이력에 맞춰 버튼을 활성화한다. */
     private void refreshButtons() {
         reserveButton.setEnabled(customer && can(SeatOperation.RESERVE));
         checkInButton.setEnabled(customer && can(SeatOperation.CHECK_IN));
@@ -131,8 +143,8 @@ final class SeatActionPanel extends JPanel {
         cancelButton.setEnabled(loggedIn && can(SeatOperation.CANCEL));
         extendButton.setEnabled(loggedIn && seat != null && seat.allowsExtension());
         cleanButton.setEnabled(manager && can(SeatOperation.CLEAN));
-        undoButton.setEnabled(loggedIn);
-        redoButton.setEnabled(loggedIn);
+        undoButton.setEnabled(manager && canUndo);
+        redoButton.setEnabled(manager && canRedo);
         saveButton.setEnabled(manager);
         resetButton.setEnabled(manager);
     }

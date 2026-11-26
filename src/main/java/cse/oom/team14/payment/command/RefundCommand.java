@@ -9,6 +9,7 @@ import cse.oom.team14.payment.Refund;
 import java.time.Instant;
 import java.util.UUID;
 
+/** 결제 환불과 Undo 복원을 처리한다. */
 public final class RefundCommand extends AbstractCommand {
     private final PaymentBook payments;
     private final PaymentProcessor processor;
@@ -58,10 +59,6 @@ public final class RefundCommand extends AbstractCommand {
 
     @Override
     protected void doUndo() {
-        if (processor.method() == cse.oom.team14.payment.PaymentMethod.POINT
-                && payer.getPointBalanceWon() < refund.amountWon()) {
-            throw new IllegalStateException("환불 취소에 필요한 포인트가 부족합니다.");
-        }
         processor.restore(payer, refund.amountWon());
         payments.removeRefund(refund);
     }

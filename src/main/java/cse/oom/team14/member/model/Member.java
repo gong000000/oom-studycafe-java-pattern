@@ -1,5 +1,8 @@
 package cse.oom.team14.member.model;
 
+import java.io.IOException;
+import java.io.InvalidObjectException;
+import java.io.ObjectInputStream;
 import java.io.Serializable;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
@@ -8,6 +11,7 @@ import java.util.Arrays;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
+/** 회원 정보·포인트·PBKDF2 비밀번호를 관리한다. */
 public class Member implements Serializable {
     private static final long serialVersionUID = 1L;
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -82,6 +86,15 @@ public class Member implements Serializable {
             throw new IllegalStateException("비밀번호를 처리할 수 없습니다.", e);
         } finally {
             key.clearPassword();
+        }
+    }
+
+    private void readObject(ObjectInputStream input) throws IOException, ClassNotFoundException {
+        input.defaultReadObject();
+        if (memberId == null || memberId.isBlank() || pointBalanceWon < 0
+                || (!admin && (phone == null || phone.isBlank()))
+                || (passwordSalt == null) != (passwordHash == null)) {
+            throw new InvalidObjectException("유효하지 않은 회원 저장 데이터입니다.");
         }
     }
 

@@ -7,6 +7,7 @@ import cse.oom.team14.pricing.TimeRange;
 import java.time.Clock;
 import java.util.Optional;
 
+/** 회원의 정액권 보유 여부에 따라 이용권을 PassRedemption으로 치환한다. */
 final class TicketResolver {
     record Resolved(TicketSelection forPricing, Optional<PeriodPass> redeemedPass) { }
 
@@ -21,6 +22,7 @@ final class TicketResolver {
     }
 
     Resolved resolveForQuote(String memberId, TicketSelection selection, TimeRange period) {
+        requireNotDirectRedemption(selection);
         if (!(selection instanceof TicketSelection.PeriodPass requested) || memberId == null) {
             return new Resolved(selection, Optional.empty());
         }
@@ -29,11 +31,19 @@ final class TicketResolver {
                 .orElseGet(() -> new Resolved(selection, Optional.empty()));
     }
 
+/** 사용 가능한 정액권이 있을 때만 PassRedemption으로 치환한다. */
     Resolved resolveForReserve(String memberId, TicketSelection selection, TimeRange period) {
+        requireNotDirectRedemption(selection);
         if (!(selection instanceof TicketSelection.PeriodPass requested)) {
             return new Resolved(selection, Optional.empty());
         }
         PeriodPass pass = passes.requireActive(memberId, requested.weeks(), clock.instant(), period);
         return new Resolved(new TicketSelection.PassRedemption(), Optional.of(pass));
+    }
+
+    private static void requireNotDirectRedemption(TicketSelection selection) {
+        if (selection instanceof TicketSelection.PassRedemption) {
+            throw new IllegalArgumentException("정액권 사용은 보유한 정액권을 선택해야 합니다.");
+        }
     }
 }

@@ -10,6 +10,7 @@
 - `04-sequence-reservation.puml` — 좌석 예약
 - `05-sequence-order.puml` — 음료 주문·재고
 - `06-sequence-payment.puml` — 결제·환불·퇴실 후 청구
+- `06-sequence-payment-simple.puml` — 결과보고서용 결제·영수증 요약 시퀀스
 - `07-sequence-pass.puml` — 정액권 구매·사용·복원
 - `08-sequence-notification.puml` — 알림 생성과 구독
 - `09-sequence-command.puml` — Command 실행·Undo·롤백

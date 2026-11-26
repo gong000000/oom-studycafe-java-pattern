@@ -1,5 +1,6 @@
 package cse.oom.team14.order.model;
 
+/** 음료 카테고리와 표시명을 정의한다. */
 public enum DrinkCategory {
     COFFEE("커피"),
     TEA("차"),

@@ -35,6 +35,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 
+/** 전체 Swing 화면과 탭·세션·Command 리스너를 조립한다. */
 public class StudyCafeFrame extends JFrame {
     private static final String NOTIFICATION_TAB_TITLE = "알림";
 
@@ -88,7 +89,7 @@ public class StudyCafeFrame extends JFrame {
                 });
         this.salesPanel = new SalesPanel(services.sales(), zone);
         this.historyPanel = new HistoryPanel(services.booking(), services.payments(), cafe.reservationHistory(),
-                cafe.seats(), zone);
+                cafe.seats(), zone, this::guarded);
         this.sessionBar = new SessionBar(new SessionBar.Actions() {
             @Override public void login() { guarded(StudyCafeFrame.this::login); }
             @Override public void registerMember() { guarded(StudyCafeFrame.this::registerMember); }
@@ -104,8 +105,8 @@ public class StudyCafeFrame extends JFrame {
             @Override public void back() { bookingService.back(requireMember().getMemberId(), requireSeat()); }
             @Override public void checkOut() { bookingService.checkOut(requireMember().getMemberId(), requireSeat()); }
             @Override public void clean() { requireManager(); bookingService.clean(requireSeat()); }
-            @Override public void undo() { requireLogin(); commandManager.undo(); }
-            @Override public void redo() { requireLogin(); commandManager.redo(); }
+            @Override public void undo() { requireManager(); commandManager.undo(); }
+            @Override public void redo() { requireManager(); commandManager.redo(); }
             @Override public void save() { requireManager(); saveData("수동"); }
             @Override public void resetSeats() { requireManager(); bookingService.resetSeats(cafe.seats()); }
         }, this::guarded, this::refreshQuote);
@@ -306,6 +307,7 @@ public class StudyCafeFrame extends JFrame {
             public void onFailed(CommandAction action, Command command, RuntimeException cause) {
                 if (cause instanceof CommitHook.SaveFailure) seatActions.setSaveText("저장 실패");
                 activityLog.append(command.getDescription() + " " + action.label() + " 실패: " + cause.getMessage());
+                seatActions.setHistoryState(commandManager.canUndo(), commandManager.canRedo());
             }
         };
         commandManager.addListener(commandListener);
@@ -389,6 +391,7 @@ public class StudyCafeFrame extends JFrame {
         stockPanel.refresh(orderService.stock(), orderService.lowStockThreshold());
     }
 
+/** 현재 세션의 좌석·주문·결제·알림 화면을 갱신한다. */
     private void refreshAll() {
         if (cafe.seats().isEmpty()) {
             selectedSeat = null;
@@ -404,6 +407,7 @@ public class StudyCafeFrame extends JFrame {
         salesPanel.refresh();
         refreshStock();
         refreshQuote();
+        seatActions.setHistoryState(commandManager.canUndo(), commandManager.canRedo());
     }
 
     private void guarded(Runnable action) {

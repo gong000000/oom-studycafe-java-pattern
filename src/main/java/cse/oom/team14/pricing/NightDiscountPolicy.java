@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 
+/** 심야 시간대 할인 정책이다. */
 public record NightDiscountPolicy(ZoneId zone, LocalTime startsAt, LocalTime endsAt, int discountPercent)
         implements DiscountPolicy {
     public NightDiscountPolicy {

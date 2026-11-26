@@ -2,6 +2,7 @@ package cse.oom.team14.pricing;
 
 import java.util.List;
 
+/** 할인 정책 목록을 Decorator 체인으로 조립한다. */
 public final class PricingStrategies {
     private PricingStrategies() { }
 

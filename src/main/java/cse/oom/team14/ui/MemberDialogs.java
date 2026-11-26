@@ -11,6 +11,7 @@ import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 
+/** 로그인·회원 등록 입력 대화상자다. */
 final class MemberDialogs {
     private MemberDialogs() { }
 

@@ -10,6 +10,7 @@ import cse.oom.team14.order.model.OrderBook;
 import java.util.Objects;
 import java.util.Set;
 
+/** 주문 생성·등록과 재고 차감을 하나의 Command로 처리한다. */
 public final class PlaceOrderCommand extends AbstractCommand {
     private final OrderBook orderBook;
     private final Inventory inventory;
@@ -45,8 +46,11 @@ public final class PlaceOrderCommand extends AbstractCommand {
 
     @Override
     protected void doExecute() {
-        if (order == null) order = orderBook.createOrder(member, drink, quantity, options);
-        orderBook.add(order);
+        if (order == null) {
+            order = orderBook.recordOrder(member, drink, quantity, options);
+        } else {
+            orderBook.add(order);
+        }
         try {
             inventory.take(drink, quantity);
         } catch (RuntimeException failure) {

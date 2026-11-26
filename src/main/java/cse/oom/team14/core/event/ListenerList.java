@@ -7,6 +7,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
+/** 리스너 목록을 순회하며 예외를 격리하는 이벤트 유틸이다. */
 public final class ListenerList<L> {
     private final List<L> listeners = new CopyOnWriteArrayList<>();
 

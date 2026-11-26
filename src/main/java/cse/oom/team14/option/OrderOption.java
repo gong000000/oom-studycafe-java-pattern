@@ -1,5 +1,6 @@
 package cse.oom.team14.option;
 
+/** 음료 주문 시 선택하는 부가 옵션과 가격을 정의한다. */
 public enum OrderOption {
     MONITOR("모니터", 1_000),
     SILENT_KEYBOARD("무소음 키보드", 500),

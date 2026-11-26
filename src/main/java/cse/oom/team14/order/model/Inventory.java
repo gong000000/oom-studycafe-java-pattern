@@ -4,6 +4,7 @@ import cse.oom.team14.core.state.Restorable;
 import java.util.EnumMap;
 import java.util.Map;
 
+/** 음료 재고를 조회·차감·복원한다. */
 public final class Inventory implements Restorable<Map<Drink, Integer>> {
     private final EnumMap<Drink, Integer> stock = new EnumMap<>(Drink.class);
 

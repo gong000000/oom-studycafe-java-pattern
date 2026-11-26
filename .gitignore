@@ -27,6 +27,3 @@ nbproject/private/
 /data/.operational.lock
 /data/.pending-*/
 /data/generation-*/
-
-# 첨부 파일
-*.zip

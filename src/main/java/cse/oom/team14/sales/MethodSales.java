@@ -2,6 +2,7 @@ package cse.oom.team14.sales;
 
 import cse.oom.team14.payment.PaymentMethod;
 
+/** 결제 수단별 매출과 환불을 표현한다. */
 public record MethodSales(PaymentMethod method, int paymentCount, long revenueWon, long refundWon,
                           long netRevenueWon) {
     public MethodSales {

@@ -4,6 +4,7 @@ import cse.oom.team14.seat.state.SeatState;
 import cse.oom.team14.seat.state.SeatStatus;
 import java.awt.Color;
 
+/** 좌석 상태별 색상을 제공한다. */
 public final class SeatPalette {
     private SeatPalette() { }
 

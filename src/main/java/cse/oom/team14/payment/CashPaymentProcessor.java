@@ -2,7 +2,8 @@ package cse.oom.team14.payment;
 
 import cse.oom.team14.member.model.Member;
 
-public final class CashPaymentProcessor implements PaymentProcessor {
+/** 현금 결제와 수납액 검증을 처리한다. */
+public final class CashPaymentProcessor extends AmountCheckedProcessor {
     @Override
     public PaymentMethod method() {
         return PaymentMethod.CASH;
@@ -25,9 +26,5 @@ public final class CashPaymentProcessor implements PaymentProcessor {
     @Override
     public void restore(Member member, long amountWon) {
         requireAmount(amountWon);
-    }
-
-    private static void requireAmount(long amountWon) {
-        if (amountWon <= 0) throw new IllegalArgumentException("결제 금액은 1원 이상이어야 합니다.");
     }
 }

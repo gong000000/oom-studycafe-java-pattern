@@ -1,5 +1,6 @@
 package cse.oom.team14.seat.state;
 
+/** 좌석 상태 라벨을 정의한다. */
 public enum SeatStatus {
     EMPTY("빈좌석"),
     RESERVED("예약"),

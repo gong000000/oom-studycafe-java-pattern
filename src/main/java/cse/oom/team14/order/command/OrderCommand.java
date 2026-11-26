@@ -3,6 +3,7 @@ package cse.oom.team14.order.command;
 import cse.oom.team14.core.command.SnapshotCommand;
 import cse.oom.team14.order.model.Order;
 
+/** 주문 상태 변경 Command의 공통 스냅샷 골격이다. */
 public abstract class OrderCommand extends SnapshotCommand<Order.OrderMemento> {
     protected final Order order;
 

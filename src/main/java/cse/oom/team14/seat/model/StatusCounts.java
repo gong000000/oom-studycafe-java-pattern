@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
 
+/** 좌석 상태별 개수를 계산한다. */
 final class StatusCounts {
     private StatusCounts() {
     }

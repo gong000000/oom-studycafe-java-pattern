@@ -3,6 +3,7 @@ package cse.oom.team14.payment.command;
 import cse.oom.team14.core.command.AbstractCommand;
 import cse.oom.team14.member.model.Member;
 
+/** 회원 포인트 충전과 Undo 차감을 처리한다. */
 public final class AddPointsCommand extends AbstractCommand {
     private final Member member;
     private final long amountWon;

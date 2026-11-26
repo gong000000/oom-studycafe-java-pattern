@@ -1,5 +1,6 @@
 package cse.oom.team14.pricing;
 
+/** 할인 적용 조건과 할인액 계산 계약이다. */
 public interface DiscountPolicy {
     boolean appliesTo(TimeRange reservation);
 

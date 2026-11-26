@@ -7,11 +7,15 @@ import cse.oom.team14.seat.state.SeatOperation;
 import cse.oom.team14.seat.state.SeatState;
 import cse.oom.team14.seat.state.SeatStatus;
 import cse.oom.team14.seat.state.SeatTransitionContext;
+import java.io.IOException;
+import java.io.InvalidObjectException;
+import java.io.ObjectInputStream;
 import java.io.Serializable;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+/** 좌석 상태·준비 키·예약 시간 규칙을 관리하는 State Context다. */
 public abstract class Seat implements Serializable, Restorable<Seat.SeatMemento>, SeatComponent {
     private static final long serialVersionUID = 1L;
     private final int seatNumber;
@@ -31,41 +35,61 @@ public abstract class Seat implements Serializable, Restorable<Seat.SeatMemento>
     }
 
     public void reserve() {
-        state = state.reserve(transitionContext());
+        apply(SeatOperation.RESERVE, null);
     }
-    public void cancel()   { state = state.cancel(transitionContext()); }
-    public void checkIn()  { state = state.checkIn(transitionContext()); }
-    public void checkOut() { state = state.checkOut(transitionContext()); }
-    public void goOut()    { state = state.goOut(transitionContext()); }
-    public void back()     { state = state.back(transitionContext()); }
+
+    public void cancel() {
+        apply(SeatOperation.CANCEL, null);
+    }
+
+    public void checkIn() {
+        apply(SeatOperation.CHECK_IN, null);
+    }
+
+    public void checkOut() {
+        apply(SeatOperation.CHECK_OUT, null);
+    }
+
+    public void goOut() {
+        apply(SeatOperation.GO_OUT, null);
+    }
+
+    public void back() {
+        apply(SeatOperation.BACK, null);
+    }
+
     public void clean(String readyKey) {
-        state = state.clean(transitionContext(), readyKey);
+        apply(SeatOperation.CLEAN, readyKey);
     }
 
     public void reset() {
-        state = state.reset(transitionContext());
+        apply(SeatOperation.RESET, null);
     }
 
-    private SeatTransitionContext transitionContext() {
+/** 상태 전이와 준비 키 갱신을 한 경로로 처리한다. */
+    private void apply(SeatOperation operation, String readyKey) {
+        state = state.next(operation, transitionContext(readyKey));
+    }
+
+    private SeatTransitionContext transitionContext(String readyKey) {
         return new SeatTransitionContext() {
-            @Override
-            public void clearReadyAfterCleanKey() {
-                clearReadiness();
+            @Override public void clearReadyAfterCleanKey() {
+                readiness = SeatReadiness.none();
             }
 
-            @Override
-            public void markReadyAfterCleanKey(String readyKey) {
-                markReadiness(readyKey);
+            @Override public void markReadyAfterCleanKey() {
+                readiness = SeatReadiness.ready(readyKey);
             }
         };
     }
 
-    private void clearReadiness() {
-        readiness = SeatReadiness.none();
-    }
-
-    private void markReadiness(String readyKey) {
-        readiness = SeatReadiness.ready(readyKey);
+/** 역직렬화된 좌석 상태의 유효성을 검증한다. */
+    private void readObject(ObjectInputStream input) throws IOException, ClassNotFoundException {
+        input.defaultReadObject();
+        if (readiness == null) readiness = SeatReadiness.none();
+        if (seatNumber <= 0 || floor <= 0 || zone <= 0 || state == null) {
+            throw new InvalidObjectException("유효하지 않은 좌석 저장 데이터입니다.");
+        }
     }
 
     public sealed interface SeatMemento permits BookingSnapshot { }

@@ -7,6 +7,7 @@ import cse.oom.team14.order.model.Order;
 import java.util.ArrayList;
 import java.util.List;
 
+/** 주문 상태 전이·취소 명령을 생성한다. */
 public final class OrderCommands {
     private OrderCommands() { }
 

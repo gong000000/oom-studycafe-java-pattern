@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 
+/** 데이터 경로별 DataStore와 lock을 공유하는 전역 Registry다. */
 public final class DataStoreRegistry {
     private static final DataStoreRegistry INSTANCE = new DataStoreRegistry();
 

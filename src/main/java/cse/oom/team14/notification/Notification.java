@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.time.Instant;
 import java.util.Objects;
 
+/** 한 건의 알림을 표현하는 불변 값 객체다. */
 public record Notification(String id, NotificationType type, Recipient recipient, Instant occurredAt, String message)
         implements Serializable {
     private static final long serialVersionUID = 1L;

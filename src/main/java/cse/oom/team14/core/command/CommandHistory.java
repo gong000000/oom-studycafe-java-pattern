@@ -3,6 +3,7 @@ package cse.oom.team14.core.command;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
+/** Undo/Redo 스택을 관리한다. */
 final class CommandHistory {
     private final Deque<Command> undoStack = new ArrayDeque<>();
     private final Deque<Command> redoStack = new ArrayDeque<>();

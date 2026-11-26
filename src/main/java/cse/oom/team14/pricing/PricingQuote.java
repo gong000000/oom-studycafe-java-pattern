@@ -1,5 +1,6 @@
 package cse.oom.team14.pricing;
 
+/** 요금 계산 결과와 원가·요청 스냅샷을 담는다. */
 public record PricingQuote(Charge charge, long originalFeeWon, PricingRequest request) {
     public PricingQuote {
         if (charge == null) {

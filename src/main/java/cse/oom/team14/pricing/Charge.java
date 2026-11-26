@@ -2,6 +2,7 @@ package cse.oom.team14.pricing;
 
 import java.io.Serializable;
 
+/** 요금 정책 코드·이름·금액을 표현한다. */
 public record Charge(String strategyId, String policyName, long feeWon) implements Serializable {
     private static final long serialVersionUID = 1L;
 

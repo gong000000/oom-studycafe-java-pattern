@@ -12,6 +12,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
+/** 수신자별 알림 목록을 보여 준다. */
 final class NotificationPanel extends JPanel {
     private final JLabel status = new JLabel(" ");
     private final JTextArea area = textArea();

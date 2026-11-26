@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
+/** 현재 도메인 상태에서 알림 컨텍스트를 캡처한다. */
 public final class NotificationContexts {
     private NotificationContexts() { }
 

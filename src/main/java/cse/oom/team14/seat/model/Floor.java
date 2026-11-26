@@ -2,6 +2,7 @@ package cse.oom.team14.seat.model;
 
 import java.util.List;
 
+/** 층별 Zone을 묶는 Composite다. */
 public final class Floor extends SeatGroup<Zone> {
     private final int number;
 

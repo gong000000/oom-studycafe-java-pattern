@@ -11,7 +11,10 @@ import cse.oom.team14.payment.Refund;
 import cse.oom.team14.pricing.Charge;
 import cse.oom.team14.pricing.TimeRange;
 import cse.oom.team14.reservation.model.Reservation;
+import cse.oom.team14.reservation.model.ReservationAction;
 import cse.oom.team14.reservation.model.ReservationBook;
+import cse.oom.team14.reservation.model.ReservationHistoryBook;
+import cse.oom.team14.reservation.model.ReservationHistoryEntry;
 import cse.oom.team14.seat.model.Building;
 import cse.oom.team14.seat.model.Seat;
 import cse.oom.team14.seat.model.SeatFactories;
@@ -21,7 +24,6 @@ import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
-import cse.oom.team14.seat.model.SeatFactories;
 
 class SalesServiceTest {
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
@@ -136,6 +138,23 @@ class SalesServiceTest {
 
         assertEquals(1, report.daily().size());
         assertEquals(0, report.daily().getFirst().utilizationPercent());
+    }
+
+    @Test
+    void checkedOutReservationsRemainInHistoricalUtilization() {
+        ReservationHistoryBook history = new ReservationHistoryBook(List.of(
+                new ReservationHistoryEntry("h1", "m1", "1F/A/1",
+                        new TimeRange(DAY1, DAY1.plusSeconds(7_200)), 3_000, "시간제",
+                        ReservationAction.CHECKED_OUT, DAY1.plusSeconds(8_000), "r1")));
+        Seat first = SeatFactories.open().createSeat(1, 1, 1);
+        Seat second = SeatFactories.open().createSeat(2, 1, 1);
+        SalesService scoped = new SalesService(new PaymentBook(), new OrderBook(),
+                new ReservationBook(), history, List.of(first, second), SEOUL);
+
+        SalesReport report = scoped.report(LocalDate.of(2026, 11, 20), LocalDate.of(2026, 11, 20));
+
+        assertEquals(1, report.daily().getFirst().reservationCount());
+        assertTrue(report.daily().getFirst().utilizationPercent() > 0);
     }
 
     @Test

@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
+/** 새 예약과 좌석 준비 완료 알림을 만든다. */
 public final class ReservationConfirmedRule implements NotificationRule {
     private final NotificationService notifications;
 

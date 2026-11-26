@@ -1,5 +1,6 @@
 package cse.oom.team14.seat.model;
 
+/** 구역별 좌석을 묶는 Composite다. */
 public final class Zone extends SeatGroup<Seat> {
     private final int floor;
     private final int zone;

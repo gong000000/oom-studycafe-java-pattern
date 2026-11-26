@@ -4,6 +4,7 @@ import cse.oom.team14.core.command.AbstractCommand;
 import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.reservation.model.ReservationBook;
 
+/** 예약 기록을 제거하고 Undo 시 복원한다. */
 public final class RemoveReservationCommand extends AbstractCommand {
     private final ReservationBook book;
     private final String seatKey;

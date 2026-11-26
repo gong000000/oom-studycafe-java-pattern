@@ -4,6 +4,7 @@ import cse.oom.team14.core.command.AbstractCommand;
 import cse.oom.team14.reservation.model.ReservationHistoryBook;
 import cse.oom.team14.reservation.model.ReservationHistoryEntry;
 
+/** 예약 이력 추가·Undo 제거를 처리한다. */
 public final class RecordReservationHistoryCommand extends AbstractCommand {
     private final ReservationHistoryBook history;
     private final ReservationHistoryEntry entry;

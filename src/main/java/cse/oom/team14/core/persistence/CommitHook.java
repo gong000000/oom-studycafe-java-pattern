@@ -1,5 +1,6 @@
 package cse.oom.team14.core.persistence;
 
+/** Command 저장 전후의 커밋 훅 계약이다. */
 public interface CommitHook {
     CommitHook NONE = new CommitHook() {
         @Override public Pending begin() { return phase -> PostCommit.NOOP; }

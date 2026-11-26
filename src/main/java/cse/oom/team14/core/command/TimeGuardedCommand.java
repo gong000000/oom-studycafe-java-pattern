@@ -1,5 +1,6 @@
 package cse.oom.team14.core.command;
 
+/** Command 실행 전에 CommandGuard를 적용하는 Decorator다. */
 public record TimeGuardedCommand(Command command, CommandGuard guard) implements Command {
     public TimeGuardedCommand {
         if (command == null) throw new IllegalArgumentException("command must not be null");

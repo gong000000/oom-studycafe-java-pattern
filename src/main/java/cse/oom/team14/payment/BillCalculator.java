@@ -17,6 +17,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+/** 예약·퇴실 이력·주문에서 미결제 청구서를 계산한다. */
 public final class BillCalculator implements BillQuoter {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("MM-dd HH:mm");
 

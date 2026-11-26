@@ -1,5 +1,6 @@
 package cse.oom.team14.pricing;
 
+/** 시간제·정액권·정액권 사용 선택을 표현한다. */
 public sealed interface TicketSelection permits TicketSelection.SingleUse, TicketSelection.PeriodPass,
         TicketSelection.PassRedemption {
 

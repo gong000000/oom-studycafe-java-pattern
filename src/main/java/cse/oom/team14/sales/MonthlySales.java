@@ -2,6 +2,7 @@ package cse.oom.team14.sales;
 
 import java.time.YearMonth;
 
+/** 월별 매출과 평균 이용률을 표현한다. */
 public record MonthlySales(YearMonth month, int paymentCount, long revenueWon, long refundWon,
                            long netRevenueWon, double averageUtilizationPercent) {
     public MonthlySales {

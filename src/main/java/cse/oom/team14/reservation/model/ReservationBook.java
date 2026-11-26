@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+/** 좌석별 활성 예약을 관리한다. */
 public final class ReservationBook {
     private final Map<String, Reservation> bySeat = new LinkedHashMap<>();
 
@@ -20,6 +21,9 @@ public final class ReservationBook {
         if (reservation == null) throw new IllegalArgumentException("reservation must not be null");
         if (bySeat.containsKey(reservation.seatKey())) {
             throw new IllegalStateException("이미 예약 기록이 있는 좌석입니다.");
+        }
+        if (bySeat.values().stream().anyMatch(existing -> existing.id().equals(reservation.id()))) {
+            throw new IllegalStateException("이미 같은 예약 ID가 등록되어 있습니다.");
         }
         bySeat.put(reservation.seatKey(), reservation);
     }

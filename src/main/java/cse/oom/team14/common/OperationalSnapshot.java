@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/** 한 리비전의 전체 운영 상태를 담는 불변 스냅샷이다. */
 public record OperationalSnapshot(long revision, List<Seat> seats, List<Member> members,
         List<Order> orders, List<Reservation> reservations, List<Notification> notifications,
         Map<Drink, Integer> stock, Set<String> clearedNotificationIds,

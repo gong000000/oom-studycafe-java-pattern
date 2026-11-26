@@ -23,6 +23,7 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 
+/** 관리자 매출 통계 화면이다. */
 final class SalesPanel extends JPanel {
     private final SalesService sales;
     private final ZoneId zone;
@@ -97,7 +98,13 @@ final class SalesPanel extends JPanel {
             summary.setText("종료일은 시작일보다 빠를 수 없습니다.");
             return;
         }
-        SalesReport report = sales.report(start, end);
+        SalesReport report;
+        try {
+            report = sales.report(start, end);
+        } catch (RuntimeException ex) {
+            summary.setText("매출 조회 실패: " + ex.getMessage());
+            return;
+        }
         for (DailySales row : report.daily()) {
             dailyModel.addRow(new Object[]{
                     row.date(), row.paymentCount(), won(row.revenueWon()), won(row.refundWon()),

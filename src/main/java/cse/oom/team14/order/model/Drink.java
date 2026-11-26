@@ -1,5 +1,6 @@
 package cse.oom.team14.order.model;
 
+/** 음료 메뉴·가격·카테고리를 정의한다. */
 public enum Drink {
     AMERICANO("아메리카노", 3000, DrinkCategory.COFFEE),
     LATTE("카페라떼", 3500, DrinkCategory.COFFEE),

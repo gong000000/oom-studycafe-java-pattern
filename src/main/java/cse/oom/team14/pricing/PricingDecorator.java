@@ -1,5 +1,6 @@
 package cse.oom.team14.pricing;
 
+/** PricingStrategy를 감싸는 Decorator 기반 클래스다. */
 public abstract class PricingDecorator implements PricingStrategy {
     protected final PricingStrategy base;
 

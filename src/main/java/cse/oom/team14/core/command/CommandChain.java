@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+/** Optional 단계를 조립해 하나의 Command로 만드는 Builder다. */
 public final class CommandChain {
     private final List<Command> steps = new ArrayList<>();
 

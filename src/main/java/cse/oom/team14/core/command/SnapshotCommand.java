@@ -2,6 +2,7 @@ package cse.oom.team14.core.command;
 
 import java.util.Objects;
 
+/** 전이 전후 스냅샷을 비교해 안전하게 Undo하는 골격이다. */
 public abstract class SnapshotCommand<S> extends AbstractCommand {
     private final String label;
     private S stateBefore;

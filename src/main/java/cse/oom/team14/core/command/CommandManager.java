@@ -3,12 +3,15 @@ package cse.oom.team14.core.command;
 import cse.oom.team14.core.persistence.CommitGuard;
 import cse.oom.team14.core.persistence.CommitHook;
 import java.util.Objects;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 
+/** Command 실행·이력·Undo/Redo를 직렬화하는 Invoker 구현이다. */
 public class CommandManager implements CommandBus {
     private final CommandHistory history = new CommandHistory();
     private final CommandNotifier notifier = new CommandNotifier();
     private final CommandTransaction transaction;
+    private final ReentrantLock lock = new ReentrantLock();
 
     public CommandManager() {
         this(CommitHook.NONE);
@@ -34,31 +37,75 @@ public class CommandManager implements CommandBus {
     }
 
     @Override
+/** 전역 락 안에서 Command 트랜잭션을 실행한다. */
     public void execute(Command command) {
         if (command == null) throw new IllegalArgumentException("command must not be null");
-        transaction.execute(command);
+        lock.lock();
+        try {
+            transaction.execute(command);
+        } finally {
+            lock.unlock();
+        }
     }
 
     @Override
+/** 가장 최근 Command를 Undo하고 Redo 스택으로 이동한다. */
     public Command undo() {
-        return transaction.undo();
+        lock.lock();
+        try {
+            return transaction.undo();
+        } finally {
+            lock.unlock();
+        }
     }
 
     @Override
+/** Redo 스택의 Command를 다시 실행한다. */
     public Command redo() {
-        return transaction.redo();
+        lock.lock();
+        try {
+            return transaction.redo();
+        } finally {
+            lock.unlock();
+        }
     }
 
     @Override
-    public boolean canUndo() { return history.canUndo(); }
+    public boolean canUndo() {
+        lock.lock();
+        try {
+            return history.canUndo();
+        } finally {
+            lock.unlock();
+        }
+    }
 
     @Override
-    public boolean canRedo() { return history.canRedo(); }
+    public boolean canRedo() {
+        lock.lock();
+        try {
+            return history.canRedo();
+        } finally {
+            lock.unlock();
+        }
+    }
 
-    public int size() { return history.size(); }
+    public int size() {
+        lock.lock();
+        try {
+            return history.size();
+        } finally {
+            lock.unlock();
+        }
+    }
 
     @Override
     public void clear() {
-        history.clear();
+        lock.lock();
+        try {
+            history.clear();
+        } finally {
+            lock.unlock();
+        }
     }
 }

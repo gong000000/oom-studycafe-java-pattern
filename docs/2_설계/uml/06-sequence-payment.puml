@@ -1,10 +1,10 @@
 @startuml
-skinparam defaultFontName "Arial"
+skinparam defaultFontName "Malgun Gothic"
 skinparam titleFontSize 26
 skinparam shadowing false
 skinparam sequenceMessageAlign left
 autonumber
-title 결제·환불 — Bill 계산, PaymentRequest, 저장과 복구
+title 결제·환불 — Bill 계산, PaymentReceipt, 저장과 복구
 
 actor "회원" as User
 actor "관리자" as Admin
@@ -24,7 +24,7 @@ participant "CommitHook" as Hook
 participant "CafeSession\n+ FileDataStore" as Store
 
 User -> UI : 결제 수단·받은 현금 선택
-UI -> Service : pay(member, method, cashReceivedWon)
+UI -> Service : payWithReceipt(member, method, cashReceivedWon)
 Service -> Bills : calculate(member)
 activate Bills
 Bills -> Reservations : 미결제 예약·CHECKED_OUT 이력 조회
@@ -63,6 +63,8 @@ else 청구 항목 있음
     Hook --> Tx : PostCommit(publish)
     Tx -> Manager : history.executed(payment command)
     Tx -> UI : onExecuted → 결제 내역·미결제 갱신
+    Service --> UI : PaymentReceipt(payment, bill)
+    UI -> UI : 영수증 다이얼로그 표시
   end
   deactivate Pay
   deactivate Tx
@@ -83,6 +85,12 @@ group 관리자 환불과 Undo
     원결제를 복원하며, 포인트는 잔액을 다시 차감한다.
   end note
 end
+
+note over UI,Service
+  payWithReceipt()는 결제 성공 시 Payment와
+  Bill 스냅샷을 PaymentReceipt로 함께 반환한다.
+  청구서가 이후 바뀌어도 영수증 내용은 유지된다.
+end note
 
 note over Service,Bills
   BillCalculator는 활성 예약뿐 아니라

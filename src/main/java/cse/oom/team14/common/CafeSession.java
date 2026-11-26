@@ -23,6 +23,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
+/** 좌석·회원·예약·주문·결제·알림 상태를 보관하고 운영 스냅샷을 저장·복원한다. */
 public final class CafeSession {
     private final DataStore store;
     private final List<Seat> seats = new ArrayList<>();
@@ -54,6 +55,7 @@ public final class CafeSession {
         return session;
     }
 
+/** 저장 스냅샷 또는 레거시 파일에서 운영 상태를 복원한다. */
     private void restore(SeatLayout layout, Map<Drink, Integer> initialStock) {
         try {
             var saved = store.loadOperationalSnapshot();
@@ -91,6 +93,7 @@ public final class CafeSession {
         commit(List.of());
     }
 
+/** 알림 후보를 포함해 현재 세션을 다음 스냅샷으로 저장한다. */
     List<Notification> commit(List<Notification> candidates) throws IOException {
         return commit(inbox, candidates);
     }
@@ -109,6 +112,7 @@ public final class CafeSession {
         };
     }
 
+/** 알림 저장과 운영 스냅샷 저장을 함께 수행한다. */
     private List<Notification> commit(NotificationInbox currentInbox, List<Notification> candidates)
             throws IOException {
         NotificationInbox.AddResult result = currentInbox.addAll(candidates);

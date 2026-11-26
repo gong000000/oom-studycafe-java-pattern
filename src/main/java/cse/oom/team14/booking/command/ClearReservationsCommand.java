@@ -5,6 +5,7 @@ import cse.oom.team14.reservation.model.Reservation;
 import cse.oom.team14.reservation.model.ReservationBook;
 import java.util.List;
 
+/** 전체 예약 기록을 비우고 Undo 시 복원한다. */
 public final class ClearReservationsCommand extends AbstractCommand {
     private final ReservationBook book;
     private List<Reservation> removed = List.of();

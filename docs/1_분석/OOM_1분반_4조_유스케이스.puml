@@ -1,0 +1,112 @@
+@startuml
+skinparam defaultFontName "Arial"
+skinparam titleFontSize 26
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor #EEF5FB
+  BorderColor #2E75B6
+  ArrowColor #2E75B6
+}
+skinparam actor {
+  BackgroundColor #FFF2E5
+  BorderColor #C55A11
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #7F8C8D
+}
+left to right direction
+title 무인 스터디카페 — 액터와 유스케이스
+
+actor "회원" as Member
+actor "관리자" as Admin
+actor "시스템 스케줄러" as Scheduler
+
+rectangle "무인 스터디카페 시스템" {
+  package "인증·회원" {
+    usecase "로그인·회원가입" as UC_LOGIN
+    usecase "내 정보·포인트 조회" as UC_ME
+  }
+  package "좌석·예약" {
+    usecase "좌석 현황 조회" as UC_SEAT
+    usecase "좌석 예약" as UC_RESERVE
+    usecase "예약 취소·연장" as UC_CANCEL
+    usecase "입실·퇴실·외출·복귀" as UC_STAY
+    usecase "좌석 정리·전체 초기화" as UC_RESET
+    usecase "요금 계산" as UC_PRICE
+  }
+  package "음료·재고" {
+    usecase "음료 주문·옵션 선택" as UC_ORDER
+    usecase "주문 상태 변경·취소" as UC_ORDER_STATE
+    usecase "재고 조정" as UC_STOCK
+  }
+  package "결제·상품" {
+    usecase "결제" as UC_PAY
+    usecase "환불" as UC_REFUND
+    usecase "정액권 구매" as UC_PASS_BUY
+    usecase "정액권 사용" as UC_PASS_USE
+    usecase "포인트 충전" as UC_POINT
+    usecase "청구서 계산" as UC_BILL
+  }
+  package "내역·운영" {
+    usecase "예약·결제 내역 조회" as UC_HISTORY
+    usecase "매출 조회" as UC_SALES
+    usecase "알림 조회·구독" as UC_NOTICE
+    usecase "저장·복원" as UC_STORE
+    usecase "시간 기반 알림" as UC_DUE
+  }
+}
+
+Member --> UC_LOGIN
+Member --> UC_ME
+Member --> UC_SEAT
+Member --> UC_RESERVE
+Member --> UC_CANCEL
+Member --> UC_STAY
+Member --> UC_ORDER
+Member --> UC_PAY
+Member --> UC_PASS_BUY
+Member --> UC_PASS_USE
+Member --> UC_POINT
+Member --> UC_HISTORY
+Member --> UC_NOTICE
+
+Admin --> UC_LOGIN
+Admin --> UC_HISTORY
+Admin --> UC_CANCEL
+Admin --> UC_RESET
+Admin --> UC_ORDER_STATE
+Admin --> UC_STOCK
+Admin --> UC_REFUND
+Admin --> UC_SALES
+Admin --> UC_NOTICE
+
+Scheduler --> UC_STORE
+Scheduler --> UC_DUE
+
+UC_RESERVE ..> UC_PRICE : <<include>>
+UC_PASS_BUY ..> UC_PAY
+UC_PASS_USE ..> UC_RESERVE : <<extend>>
+UC_POINT ..> UC_PAY
+UC_PAY ..> UC_BILL : <<include>>
+UC_REFUND ..> UC_PAY
+UC_SEAT ..> UC_PRICE
+UC_NOTICE ..> UC_DUE : <<extend>>
+
+note right of UC_PAY
+  카드·현금·포인트 Strategy를 선택하고
+  PayCommand가 결제와 저장을 하나로 묶는다.
+  외부 PG 연동은 승인 시뮬레이션이다.
+end note
+
+note bottom of UC_STORE
+  OperationalSnapshot 단위로
+  generation-N 디렉터리에 원자 저장한다.
+end note
+
+note bottom of UC_DUE
+  NotificationCoordinator가
+  1초 주기로 시간 기반 알림을 평가한다.
+end note
+@enduml
